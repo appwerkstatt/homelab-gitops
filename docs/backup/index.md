@@ -55,7 +55,15 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
    und `forgejo dump`, gepackt mit `zstd --rsyncable` (dedupliziert gut). Lokal 14 Tage aufbewahrt.
 2. **restic** (als Einmal-Container) sichert Dumps (inkl. Konfig-Export), Paperless-`media` und -`export`,
    `data/homes`, `backup/HomeFolders` und Plane-Uploads nach B2.
-3. **Aufbewahrung**: 14 täglich, 8 wöchentlich, 12 monatlich (gruppiert nach Host + Tag).
+3. **Aufbewahrung**: 14 täglich, 8 wöchentlich, 12 monatlich (gruppiert nach Host + Tag). Das Aufräumen
+   (`forget --prune`) läuft **nicht** auf dem NAS, sondern monatlich vom Mac mit
+   [`restic-prune.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/restic-prune.sh):
+   `op run --env-file=docs/nas-backup/restic-prune.env.tpl -- docs/nas-backup/restic-prune.sh`.
+
+!!! warning "Der NAS-Key darf nicht löschen"
+    Der B2-Key in `restic-b2.env` hat kein `deleteFiles`, der Bucket hält gelöschte (versteckte) Versionen
+    30 Tage (Lifecycle-Regel). Ein Angreifer mit Root auf dem NAS kann das Offsite-Backup so weder löschen
+    noch überschreiben. Der Prune-Key mit vollen Rechten liegt nur in 1Password (`homelab-backup`).
 4. **Metriken** für die Alarme `OffsiteBackupStale` (36 h ohne Erfolg) und `ReplicaBackupStale`.
 
 Zugangsdaten stehen in `/mnt/fast/appdata/_secrets/restic-b2.env` und in 1Password.

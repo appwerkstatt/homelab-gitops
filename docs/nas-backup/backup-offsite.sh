@@ -85,11 +85,9 @@ find "$DUMPS" -type f \( -name '*.sql.zst' -o -name '*.tar.zst' \) -mtime +14 -d
 restic_run snapshots >/dev/null 2>&1 || restic_run init
 restic_run backup --host nas --tag nas-offsite \
   /data/dumps /data/paperless-media /data/paperless-export /data/homes /data/HomeFolders /data/plane-uploads
-# --group-by host,tags: restic gruppiert sonst nach host+paths. Jede neue Quelle (z. B.
-# plane-uploads, 2026-11) eröffnet dann eine neue Gruppe, und die alte behält ihre
-# 14+8+12 Snapshots für immer.
-restic_run forget --host nas --tag nas-offsite --group-by host,tags \
-  --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+# Kein forget/prune hier: der B2-Key des NAS hat absichtlich kein deleteFiles, damit ein
+# kompromittiertes NAS das Offsite-Backup nicht löschen kann (Review 2026-11-28, #1).
+# Aufbewahrung macht docs/nas-backup/restic-prune.sh monatlich vom Mac mit eigenem Key.
 
 # sonntags Integritätsprüfung inkl. 5 % der Daten (Rest rotiert über die Wochen). Schlägt
 # sie fehl, bricht set -e ab -> kein Erfolgs-Zeitstempel -> OffsiteBackupStale.

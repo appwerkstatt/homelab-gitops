@@ -84,6 +84,22 @@ docker run --rm -e RESTIC_REPOSITORY -e RESTIC_PASSWORD -e B2_ACCOUNT_ID -e B2_A
 # DB: zstd -d keycloak/<ts>.sql.zst | docker exec -i keycloak-keycloak-db-1 psql -U "$POSTGRES_USER" -d keycloak
 ```
 
+### Key ohne Löschrecht (Review 2026-11-28, #1)
+
+Das NAS pruned nicht mehr. Umstellung, einmalig:
+
+1. **Spike** mit Wegwerf-Bucket (Plan `docs/plans/2026-11-28-review-massnahmen.md`, Task A1): klären,
+   dass `restic backup` mit einem Key ohne `deleteFiles` Exit 0 liefert. Ergebnis hier eintragen.
+2. Im echten Bucket Lifecycle „Keep prior versions for 30 days“ setzen.
+3. Neuer NAS-Key: `listBuckets,listFiles,readFiles,writeFiles`, nur dieser Bucket → 1Password
+   `homelab-backup` + `/mnt/fast/appdata/_secrets/restic-b2.env`. Alten Key in B2 löschen.
+4. Prune-Key mit allen Rechten → nur 1Password (`homelab-backup/b2-prune-key-id`, `…/b2-prune-key`),
+   dazu `restic-repository` und `restic-password` im selben Eintrag.
+5. Skripte ausrollen (`deploy.sh`), monatliche Erinnerung für `restic-prune.sh`.
+6. Prüfen: auf dem NAS `restic forget --keep-last 1` von Hand → muss mit Berechtigungsfehler scheitern.
+
+**Spike-Ergebnis:** _noch offen_
+
 ## Later phases (separate plans)
 - Phase 4 — Velero→Garage + fold `velero` bucket into B2 + first restore drill.
 

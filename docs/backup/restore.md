@@ -70,6 +70,10 @@ r snapshots --host nas --tag nas-offsite
 r restore latest --host nas --tag nas-offsite --target /restore --include /data/dumps
 ```
 
+Wurden Dateien im Bucket „gelöscht“ (etwa von einem kompromittierten NAS), sind sie nur versteckt: im
+B2-Web unter *Browse Files* → *Show all versions* die Version vor dem Verstecken wiederherstellen
+(Lifecycle hält sie 30 Tage).
+
 Pfade im Repository: `/data/dumps`, `/data/paperless-media`, `/data/paperless-export`, `/data/homes`,
 `/data/HomeFolders`, `/data/plane-uploads`. Die restic-Version im Befehl an die in `backup-offsite.sh` angleichen.
 

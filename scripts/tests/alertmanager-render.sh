@@ -10,7 +10,8 @@ if command -v amtool >/dev/null; then
   check() { amtool check-config "$tmp/am.yml"; }
 elif command -v docker >/dev/null; then   # CI: amtool aus dem Image in compose.yaml
   am=$(grep -oE 'prom/alertmanager:[^ ]+' stacks/20-observability/compose.yaml)
-  check() { docker run --rm -v "$tmp:/c:ro" --entrypoint amtool "$am" check-config /c/am.yml; }
+  # mktemp -d ist 0700, das Image läuft als nobody -> lesbar machen
+  check() { chmod a+rx "$tmp"; chmod a+r "$tmp/am.yml"; docker run --rm -v "$tmp:/c:ro" --entrypoint amtool "$am" check-config /c/am.yml; }
 else
   echo "skip: weder amtool noch docker"; exit 0
 fi

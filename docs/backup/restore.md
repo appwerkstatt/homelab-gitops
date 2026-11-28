@@ -93,7 +93,7 @@ op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.
 
 Das Skript holt den neuesten Dump aus B2, spielt ihn in eine Wegwerf-Postgres und zählt die Kerntabelle
 (`user_entity`, `documents_document`, `workflow_entity`, `issues`). Es liest nur; der Container wird am Ende
-gelöscht, die Dateien bleiben unter `./drill/` (danach löschen, sie enthalten echte Daten).
+gelöscht, die geholten Dateien liegen nur in einem Temp-Ordner außerhalb des Repos und werden am Ende gelöscht.
 
 Dazu von Hand:
 

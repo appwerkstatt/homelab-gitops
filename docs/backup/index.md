@@ -62,9 +62,11 @@ was es merged, deployt Arcane sofort.
    [`restic-prune.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/restic-prune.sh):
    `op run --env-file=docs/nas-backup/restic-prune.env.tpl -- docs/nas-backup/restic-prune.sh`.
 
-!!! warning "Der NAS-Key darf nicht löschen"
-    Der B2-Key in `restic-b2.env` hat kein `deleteFiles`, der Bucket hält gelöschte (versteckte) Versionen
-    30 Tage (Lifecycle-Regel). Ein Angreifer mit Root auf dem NAS kann das Offsite-Backup so weder löschen
+!!! warning "Ziel: der NAS-Key darf nicht löschen (Umstellung offen, `SECURITY.md` N)"
+    Der B2-Key in `restic-b2.env` soll kein `deleteFiles` haben, der Bucket gelöschte (versteckte) Versionen
+    30 Tage halten (Lifecycle-Regel). Bis Spike und Key-Tausch nach
+    [`docs/nas-backup/README.md`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/README.md)
+    erledigt sind, darf der aktuelle Key noch löschen. Ein Angreifer mit Root auf dem NAS kann das Offsite-Backup so weder löschen
     noch überschreiben. Der Prune-Key mit vollen Rechten liegt nur in 1Password (`homelab-backup`).
 4. **Metriken** für die Alarme `OffsiteBackupStale` (36 h ohne Erfolg) und `ReplicaBackupStale`.
 

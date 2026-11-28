@@ -23,10 +23,10 @@ for c in docker zstd; do command -v "$c" >/dev/null || { echo "FEHLER: $c fehlt 
 
 RESTIC_IMAGE="restic/restic:0.20.0"   # Renovate-tracked, gleiche Version wie backup-offsite.sh
 PG_IMAGE="postgres:17"
-work="$PWD/drill/$app"; pg="drill-pg-$app"
-cleanup() { docker rm -f "$pg" >/dev/null 2>&1 || true; }
+# Arbeitsordner außerhalb des Repos (die Dumps sind entschlüsselte Produktivdaten), am Ende weg.
+work=$(mktemp -d "${TMPDIR:-/tmp}/restore-drill-$app.XXXXXX"); pg="drill-pg-$app"
+cleanup() { docker rm -f "$pg" >/dev/null 2>&1 || true; rm -rf -- "${work:?}"; }
 trap cleanup EXIT
-mkdir -p "$work"
 start=$(date +%s)
 
 echo "== 1/3 neuesten $app-Dump aus B2 holen"
@@ -38,13 +38,14 @@ dump=$(find "$work/data/dumps/$app" -name '*.sql.zst' | sort | tail -1)
 echo "   $dump ($(du -h "$dump" | cut -f1))"
 
 echo "== 2/3 in Wegwerf-Postgres einspielen"
-cleanup
+docker rm -f "$pg" >/dev/null 2>&1 || true
 docker run -d --name "$pg" -e POSTGRES_PASSWORD=drill "$PG_IMAGE" >/dev/null
 until docker exec "$pg" pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
 sleep 2
 # Fehler zu fehlenden Rollen (Owner aus dem Original) sind erwartbar und harmlos.
 zstd -dc "$dump" | docker exec -i "$pg" psql -q -U postgres -d postgres >"$work/psql.log" 2>&1 || true
-echo "   psql-Meldungen: $(grep -c ERROR "$work/psql.log" || true) ERROR (Details: $work/psql.log)"
+echo "   psql-Meldungen: $(grep -c ERROR "$work/psql.log" || true) ERROR, erste davon:"
+grep ERROR "$work/psql.log" | head -3 | sed 's/^/     /' || true
 
 echo "== 3/3 prüfen"
 rows=$(docker exec "$pg" psql -U postgres -d postgres -tAc "SELECT count(*) FROM $table" 2>/dev/null || echo 0)

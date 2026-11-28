@@ -76,7 +76,7 @@
           "parameters": [
             {
               "name": "query",
-              "value": "count_over_time(ALERTS{alertstate=\"firing\"}[24h])"
+              "value": "count_over_time(ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}[24h])"
             }
           ]
         },
@@ -107,7 +107,7 @@
           "parameters": [
             {
               "name": "query",
-              "value": "ALERTS{alertstate=\"firing\"}"
+              "value": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}"
             }
           ]
         },

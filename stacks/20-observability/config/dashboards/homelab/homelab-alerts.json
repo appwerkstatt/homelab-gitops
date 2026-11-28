@@ -56,7 +56,7 @@
         "enable": false,
         "iconColor": "red",
         "name": "Alerts (firing)",
-        "expr": "ALERTS{alertstate=\"firing\"}",
+        "expr": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}",
         "step": "60s",
         "titleFormat": "{{alertname}}",
         "textFormat": "{{severity}} {{instance}}{{name}}{{mountpoint}}{{zpool}}",
@@ -90,7 +90,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"critical\"}) or vector(0)",
+          "expr": "count(ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\",severity=\"critical\"}) or vector(0)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
@@ -154,7 +154,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "count(ALERTS{alertstate=\"firing\",severity=\"warning\"}) or vector(0)",
+          "expr": "count(ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\",severity=\"warning\"}) or vector(0)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
@@ -218,7 +218,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "count(ALERTS{alertstate=\"pending\"}) or vector(0)",
+          "expr": "count(ALERTS{alertname!=\"Watchdog\",alertstate=\"pending\"}) or vector(0)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
@@ -560,7 +560,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "ALERTS{alertstate=\"firing\"}",
+          "expr": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
@@ -706,7 +706,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "max by (alertname, severity, instance, name, mountpoint, zpool) (ALERTS{alertstate=\"firing\"})",
+          "expr": "max by (alertname, severity, instance, name, mountpoint, zpool) (ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"})",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{alertname}} {{instance}}{{name}}{{mountpoint}}{{zpool}}",
@@ -773,7 +773,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "count by (severity) (ALERTS{alertstate=\"firing\"})",
+          "expr": "count by (severity) (ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"})",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{severity}}",
@@ -886,7 +886,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sort_desc(sum by (alertname) (count_over_time(ALERTS{alertstate=\"firing\"}[$__range])) * 60)",
+          "expr": "sort_desc(sum by (alertname) (count_over_time(ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}[$__range])) * 60)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{alertname}}",

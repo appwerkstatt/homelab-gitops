@@ -56,7 +56,7 @@
         "enable": false,
         "iconColor": "red",
         "name": "Alerts (firing)",
-        "expr": "ALERTS{alertstate=\"firing\"}",
+        "expr": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}",
         "step": "60s",
         "titleFormat": "{{alertname}}",
         "textFormat": "{{severity}} {{instance}}{{name}}{{mountpoint}}{{zpool}}",
@@ -154,7 +154,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+          "expr": "count(ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}) or vector(0)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
@@ -724,7 +724,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "ALERTS{alertstate=\"firing\"}",
+          "expr": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",

@@ -83,6 +83,27 @@ Siehe [Neuaufbau (DR)](../betrieb/neuaufbau.md).
 
 ## Restore üben
 
-Ein Restore-Test ist erst wirklich einer, wenn er geübt wurde. Vorschlag: einmal pro Quartal einen Dump aus B2
-in eine Wegwerf-Postgres einspielen und eine Datei aus `paperless-media` zurückholen. Ein formaler Drill steht
-noch aus ([Roadmap](../roadmap.md)).
+Ein Restore ist erst sicher, wenn er geübt wurde. Einmal pro Quartal, auf dem Mac (Docker + `zstd`):
+
+```bash
+op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh keycloak
+op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh paperless
+op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh n8n
+```
+
+Das Skript holt den neuesten Dump aus B2, spielt ihn in eine Wegwerf-Postgres und zählt die Kerntabelle
+(`user_entity`, `documents_document`, `workflow_entity`, `issues`). Es liest nur; der Container wird am Ende
+gelöscht, die Dateien bleiben unter `./drill/` (danach löschen, sie enthalten echte Daten).
+
+Dazu von Hand:
+
+1. Eine Paperless-Datei aus `/data/paperless-media` zurückholen ([Abschnitt 5](#5-aus-backblaze-b2-restic)) und öffnen.
+2. Prüfen, dass `homelab-n8n/encryption-key` in 1Password existiert; ohne ihn sind n8n-Credentials aus dem
+   Dump unbrauchbar.
+3. Ergebnis unten eintragen, auch was gehakt hat.
+
+### Drill-Protokoll
+
+| Datum | Was | Dauer | Ergebnis / Probleme |
+|---|---|---|---|
+| _offen_ | erster Drill | | |

@@ -106,7 +106,13 @@ Das NAS pruned nicht mehr. Umstellung, einmalig:
    zurücklassen). Stattdessen im B2-Web die Capabilities des NAS-Keys ansehen, oder mit dem NAS-Key eine
    Dummy-Datei hochladen und `b2 delete-file-version` darauf versuchen → muss verweigert werden.
 
-**Spike-Ergebnis:** _noch offen_
+**Spike-Ergebnis (2026-11-28, restic 0.20.0, Bucket `appsfab-restic-spike`, Key ohne `deleteFiles`):**
+`init`, zwei `backup` und `check` (exklusiver Lock) mit rc 0; ein 27-Minuten-Lauf hielt den Lock per Refresh;
+danach `list locks` leer. restic **versteckt** statt zu löschen: jede Lock- und jede vergessene
+Snapshot-Datei steht in `b2 ls --versions` zweimal (Upload + Hide-Marker); `forget --keep-last 1` lief mit
+rc 0 und „entfernte“ 2 Snapshots, die als Versionen erhalten blieben. Folge: Variante „Key ohne
+Löschrecht + Lifecycle 30 Tage“ funktioniert. Ein kompromittiertes NAS kann Snapshots verstecken, aber
+nicht löschen; deshalb hat `restic-prune.sh` den Snapshot-Guard (`MIN_SNAPSHOTS`).
 
 ## Later phases (separate plans)
 - Phase 4 — Velero→Garage + fold `velero` bucket into B2 + first restore drill.

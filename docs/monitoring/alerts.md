@@ -50,6 +50,21 @@ Telegram-Nachricht.
 
 Meldet healthchecks.io „DOWN“: NAS per Ping/SSH prüfen, dann Arcane → Stack `observability` → Alertmanager-Log.
 
+## TrueNAS-eigene Alarme
+
+vmalert sieht Pools erst, wenn sie degradiert sind (`ZpoolUnhealthy`). Frühwarnungen zu Platten kennt nur
+TrueNAS selbst: SMART-Fehler, Scrub-Ergebnisse, Temperatur, fehlgeschlagene Cron- und Replikationsjobs,
+Updates. Die gehen über TrueNAS' eigenen Alarmdienst an denselben Telegram-Chat.
+
+1. TrueNAS → *System → Alert Settings → Add*: Typ **Telegram**, Bot-Token und Chat-ID aus 1Password
+   `homelab-alerting`, Level **Warning**.
+2. *Data Protection*: SMART-Tests je Platte (kurz wöchentlich, lang monatlich) und ein Scrub-Task je Pool
+   (Schwelle 35 Tage). Keine Startzeit um 04:00 (middlewared-Neustart).
+3. Prüfen: *Send Test Alert* muss in Telegram ankommen.
+
+Besonders wichtig für den Pool `backup`: er hat nur eine Platte, ohne Frühwarnung fällt ein Ausfall erst auf,
+wenn `ReplicaBackupStale` feuert.
+
 ## Stummschalten
 
 Alertmanager-UI ist nicht veröffentlicht. Für eine Wartung vom NAS aus:

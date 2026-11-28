@@ -3,6 +3,16 @@
 Checkliste für einen neuen Dienst `<name>` mit Web-Oberfläche. Vorbilder: `14-plane` (groß, mit DB) und
 `40-homepage` (klein, ohne Daten).
 
+## Vorher: Komplexitätsbudget
+
+Das NAS hat 24 GB RAM und ist mit 15 Stacks gut gefüllt; jeder Stack ist Update- und Pflegearbeit.
+Ein neuer Stack kommt nur dazu, wenn
+
+- er einen bestehenden ersetzt oder etwas abschaltet, **oder**
+- `HostMemoryLow` in den letzten 30 Tagen nie gefeuert hat und danach noch mindestens 6 GB RAM frei sind
+  (Dashboard *Container & Stacks*), **und**
+- er ohne eigenen Patch am Upstream-Code auskommt (heute schon drei: Plane-OIDC, n8n-SSO-Hook, `paperless-setup`).
+
 ## Im Repo (ein PR)
 
 - [ ] **Netz** `edge-<name>` in `stacks/00-traefik/compose.yaml` anlegen **und** Traefik daran hängen

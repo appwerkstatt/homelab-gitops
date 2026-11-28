@@ -17,3 +17,5 @@ age.key
 
 # Python-Bytecode (Setup-/Check-Skripte)
 __pycache__/
+# scripts/restore-drill.sh (Absicherung, das Skript schreibt nach $TMPDIR)
+drill/

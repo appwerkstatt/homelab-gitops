@@ -56,7 +56,7 @@
         "enable": false,
         "iconColor": "red",
         "name": "Alerts (firing)",
-        "expr": "ALERTS{alertstate=\"firing\"}",
+        "expr": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}",
         "step": "60s",
         "titleFormat": "{{alertname}}",
         "textFormat": "{{severity}} {{instance}}{{name}}{{mountpoint}}{{zpool}}",

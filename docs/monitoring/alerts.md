@@ -28,10 +28,46 @@ Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h.
 | `AlertmanagerNotificationsFailing` | warning | Telegram nicht erreichbar | Bot-Token und Chat-ID in 1Password `homelab-alerting` |
 | `KeycloakLoginFailures` | warning | gehäufte Fehl-Logins in 15 min | in Loki bei `compose_service="keycloak"` nach `LOGIN_ERROR` suchen |
 | `KeycloakUserLockedOut` | warning | Konto per Brute-Force-Schutz gesperrt (15 min) | Warst du es nicht, läuft ein Angriff. Quelle in Loki prüfen |
+| `Watchdog` | none | feuert **immer**; Herzschlag an healthchecks.io, nie an Telegram | nichts tun. Kommt von healthchecks.io „DOWN“, siehe unten |
 | `N8nSsoHookDisabled` | warning | n8n-Keycloak-Login nach Start abgeschaltet, nur noch n8n-Passwort | Grund in Loki (`compose_service="n8n"`, `keycloak-sso`), [n8n](../dienste/n8n.md#keycloak-login) |
 
 !!! note "Quell-IP bei Internet-Logins"
     Logins über den Tunnel zeigen die IP von cloudflared, nicht die des Angreifers (siehe [Roadmap](../roadmap.md)).
+
+## Wenn gar nichts mehr kommt (Dead-Man's-Switch)
+
+Alertmanager läuft auf dem NAS. Fällt das NAS, der Strom oder das Internet aus, kann er nichts melden.
+Deshalb feuert der Alarm `Watchdog` ständig, und Alertmanager schickt ihn alle 5 min an
+[healthchecks.io](https://healthchecks.io) (Receiver `healthchecks`, URL aus 1Password
+`homelab-alerting/hc-watchdog-url`). Bleibt der Ping 10 min aus, schickt healthchecks.io selbst eine
+Telegram-Nachricht.
+
+- Check `homelab-watchdog`: Period 5 min, Grace 10 min, Integration Telegram.
+- Check `nas-offsite-backup`: Period 1 Tag, Grace 3 h; `backup-offsite.sh` pingt ihn über `HC_PING_URL`
+  in `restic-b2.env` (Start, Erfolg, Fehler).
+- Alle Abfragen der `ALERTS`-Serie (Dashboards, Homepage, n8n-Tagesbericht) filtern
+  `alertname!="Watchdog"`; der CI-Test `scripts/tests/watchdog-hidden.sh` hält das fest.
+
+**Reihenfolge beim Einrichten:** erst den Check bei healthchecks.io anlegen und `HC_WATCHDOG_URL` in der
+Arcane-Env setzen, dann deployen. Fehlt die Variable, startet Alertmanager trotzdem (Platzhalter-URL),
+nur der Herzschlag fehlt und healthchecks.io meldet „DOWN“.
+
+Meldet healthchecks.io „DOWN“: NAS per Ping/SSH prüfen, dann Arcane → Stack `observability` → Alertmanager-Log.
+
+## TrueNAS-eigene Alarme
+
+vmalert sieht Pools erst, wenn sie degradiert sind (`ZpoolUnhealthy`). Frühwarnungen zu Platten kennt nur
+TrueNAS selbst: SMART-Fehler, Scrub-Ergebnisse, Temperatur, fehlgeschlagene Cron- und Replikationsjobs,
+Updates. Die gehen über TrueNAS' eigenen Alarmdienst an denselben Telegram-Chat.
+
+1. TrueNAS → *System → Alert Settings → Add*: Typ **Telegram**, Bot-Token und Chat-ID aus 1Password
+   `homelab-alerting`, Level **Warning**.
+2. *Data Protection*: SMART-Tests je Platte (kurz wöchentlich, lang monatlich) und ein Scrub-Task je Pool
+   (Schwelle 35 Tage). Keine Startzeit um 04:00 (middlewared-Neustart).
+3. Prüfen: *Send Test Alert* muss in Telegram ankommen.
+
+Besonders wichtig für den Pool `backup`: er hat nur eine Platte, ohne Frühwarnung fällt ein Ausfall erst auf,
+wenn `ReplicaBackupStale` feuert.
 
 ## Stummschalten
 

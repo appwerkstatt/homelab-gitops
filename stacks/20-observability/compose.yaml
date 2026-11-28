@@ -183,7 +183,7 @@ services:
     command:
       - >-
         sed -e "s|__TELEGRAM_BOT_TOKEN__|$$TELEGRAM_BOT_TOKEN|" -e "s|__TELEGRAM_CHAT_ID__|$$TELEGRAM_CHAT_ID|"
-        -e "s|__N8N_ALERT_WEBHOOK_TOKEN__|$$N8N_ALERT_WEBHOOK_TOKEN|"
+        -e "s|__N8N_ALERT_WEBHOOK_TOKEN__|$$N8N_ALERT_WEBHOOK_TOKEN|" -e "s|__HC_WATCHDOG_URL__|$${HC_WATCHDOG_URL:-http://127.0.0.1:9/unset}|"
         /etc/alertmanager/alertmanager.tmpl.yml > /tmp/alertmanager.yml &&
         exec /bin/alertmanager --config.file=/tmp/alertmanager.yml
         --storage.path=/alertmanager --web.external-url=http://alertmanager:9093
@@ -191,6 +191,7 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
       N8N_ALERT_WEBHOOK_TOKEN: ${N8N_ALERT_WEBHOOK_TOKEN}
+      HC_WATCHDOG_URL: ${HC_WATCHDOG_URL}
     volumes:
       - ./config/alertmanager.tmpl.yml:/etc/alertmanager/alertmanager.tmpl.yml:ro
       # Silences + Notification-Log. Image läuft als nobody -> Verzeichnis einmalig anlegen:

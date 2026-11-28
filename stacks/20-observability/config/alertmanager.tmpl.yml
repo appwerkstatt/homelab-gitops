@@ -1,4 +1,4 @@
-# Alertmanager-Config (Template). __TELEGRAM_*__ und __N8N_ALERT_WEBHOOK_TOKEN__ werden beim Container-Start per sed aus der
+# Alertmanager-Config (Template). __TELEGRAM_*__, __N8N_ALERT_WEBHOOK_TOKEN__ und __HC_WATCHDOG_URL__ werden beim Container-Start per sed aus der
 # Env ersetzt (siehe compose.yaml) -> keine Secrets in Git. Werte: 1Password homelab-alerting.
 route:
   receiver: telegram
@@ -7,6 +7,12 @@ route:
   group_interval: 5m
   repeat_interval: 12h
   routes:
+    # Watchdog (immer aktiv) nur an healthchecks.io, alle 5 min; kein continue -> nie Telegram/n8n.
+    - matchers: [alertname="Watchdog"]
+      receiver: healthchecks
+      group_wait: 0s
+      group_interval: 1m
+      repeat_interval: 5m
     # Alert-Erklärer: warning/critical zusätzlich an n8n (Logs + LLM -> Telegram). continue = danach normal weiter.
     - matchers: [severity=~"warning|critical"]
       receiver: n8n-alert-explainer
@@ -46,3 +52,8 @@ receivers:
           authorization:
             type: Bearer
             credentials: "__N8N_ALERT_WEBHOOK_TOKEN__"     # 1Password homelab-alerting/n8n-webhook-token
+
+  - name: healthchecks
+    webhook_configs:
+      - url: "__HC_WATCHDOG_URL__"     # 1Password homelab-alerting/hc-watchdog-url (https://hc-ping.com/<uuid>)
+        send_resolved: false

@@ -198,7 +198,7 @@ class Dash:
                  "hide": True, "iconColor": "rgba(0, 211, 255, 1)", "name": "Annotations & Alerts",
                  "type": "dashboard"},
                 {"datasource": VM, "enable": False, "iconColor": "red", "name": "Alerts (firing)",
-                 "expr": 'ALERTS{alertstate="firing"}', "step": "60s", "titleFormat": "{{alertname}}",
+                 "expr": 'ALERTS{alertname!="Watchdog",alertstate="firing"}', "step": "60s", "titleFormat": "{{alertname}}",
                  "textFormat": "{{severity}} {{instance}}{{name}}{{mountpoint}}{{zpool}}",
                  "useValueForTime": False, "hide": False},
             ]},
@@ -248,7 +248,7 @@ def overview():
              tags=["overview"], time="now-24h")
     d.stat("Dienste down", f"count(probe_success{{{PROBE_SERVICES}}} == 0) or vector(0)", graph=False,
            colormode="background", th=steps("green", 1, "red"), desc="Blackbox-Healthchecks mit Status DOWN.")
-    d.stat("Aktive Alerts", 'count(ALERTS{alertstate="firing"}) or vector(0)', graph=False,
+    d.stat("Aktive Alerts", 'count(ALERTS{alertname!="Watchdog",alertstate="firing"}) or vector(0)', graph=False,
            colormode="background", th=steps("green", 1, "orange"), desc="Feuernde vmalert-Regeln (config/alerts.yml).")
     d.stat("CPU", f'1 - avg(rate(node_cpu_seconds_total{{mode="idle"}}[$__rate_interval]))', unit="percentunit",
            decimals=0, th=steps("green", 0.7, "orange", 0.9, "red"), color="thresholds")
@@ -304,7 +304,7 @@ def overview():
 
 
 def alerts_table(d, w, h, title="Aktive Alerts"):
-    return d.panel("table", title, [q('ALERTS{alertstate="firing"}', instant=True, fmt="table")], w, h,
+    return d.panel("table", title, [q('ALERTS{alertname!="Watchdog",alertstate="firing"}', instant=True, fmt="table")], w, h,
                    desc="Aktuell feuernde Alerts aus vmalert. Zugestellt per Telegram (Alertmanager).",
                    options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False},
                             "sortBy": [{"displayName": "Schwere", "desc": False}]},
@@ -561,11 +561,11 @@ def alerts():
     d = Dash("homelab-alerts", "Homelab · Alerts",
              "vmalert-Regeln (config/alerts.yml), ihr Verlauf und die Zustellkette Alertmanager → Telegram / n8n.",
              tags=["alerts"], time="now-7d")
-    d.stat("Critical", 'count(ALERTS{alertstate="firing",severity="critical"}) or vector(0)', graph=False,
+    d.stat("Critical", 'count(ALERTS{alertname!="Watchdog",alertstate="firing",severity="critical"}) or vector(0)', graph=False,
            colormode="background", th=steps("green", 1, "red"))
-    d.stat("Warning", 'count(ALERTS{alertstate="firing",severity="warning"}) or vector(0)', graph=False,
+    d.stat("Warning", 'count(ALERTS{alertname!="Watchdog",alertstate="firing",severity="warning"}) or vector(0)', graph=False,
            colormode="background", th=steps("green", 1, "orange"))
-    d.stat("Pending", 'count(ALERTS{alertstate="pending"}) or vector(0)', graph=False, th=steps("text", 1, "yellow"),
+    d.stat("Pending", 'count(ALERTS{alertname!="Watchdog",alertstate="pending"}) or vector(0)', graph=False, th=steps("text", 1, "yellow"),
            color="thresholds", desc="Bedingung erfüllt, aber 'for' noch nicht abgelaufen.")
     d.stat("Stummgeschaltet", 'sum(alertmanager_silences{state="active"}) or vector(0)', graph=False,
            th=steps("text", 1, "purple"), color="thresholds", desc="Aktive Silences im Alertmanager.")
@@ -583,20 +583,20 @@ def alerts():
 
     d.row("Verlauf")
     d.panel("state-timeline", "Alert-Historie", [q(
-        'max by (alertname, severity, instance, name, mountpoint, zpool) (ALERTS{alertstate="firing"})',
+        'max by (alertname, severity, instance, name, mountpoint, zpool) (ALERTS{alertname!="Watchdog",alertstate="firing"})',
         "{{alertname}} {{instance}}{{name}}{{mountpoint}}{{zpool}}")], 24, 10,
         mappings=[{"type": "value", "options": {"1": {"text": "firing", "color": "red", "index": 0}}}],
         color="fixed", custom={"fillOpacity": 80, "lineWidth": 0}, interval="1m",
         options={"showValue": "never", "mergeValues": True, "alignValue": "left", "rowHeight": 0.8,
                  "legend": {"showLegend": False}, "tooltip": {"mode": "single"}},
         desc="Jede Zeile ist ein Alert; Balken = Zeit im Zustand firing. Lücken = gelöst.")
-    d.timeseries("Feuernde Alerts nach Schwere", [q('count by (severity) (ALERTS{alertstate="firing"})', "{{severity}}")],
+    d.timeseries("Feuernde Alerts nach Schwere", [q('count by (severity) (ALERTS{alertname!="Watchdog",alertstate="firing"})', "{{severity}}")],
                  stack=True, fill=40, unit="short", interval="5m",
                  overrides=[{"matcher": {"id": "byName", "options": n}, "properties": [
                      {"id": "color", "value": {"mode": "fixed", "fixedColor": c}}]}
                      for n, c in (("critical", "red"), ("warning", "orange"), ("info", "blue"))])
     d.bargauge("Häufigste Alerts im Zeitraum", [q(
-        'sort_desc(sum by (alertname) (count_over_time(ALERTS{alertstate="firing"}[$__range])) * 60)', "{{alertname}}",
+        'sort_desc(sum by (alertname) (count_over_time(ALERTS{alertname!="Watchdog",alertstate="firing"}[$__range])) * 60)', "{{alertname}}",
         instant=True)], w=12, unit="s", decimals=0, th=steps("orange"), display="basic",
         desc="Summierte Dauer im Zustand firing (Auswertung jede Minute).")
 

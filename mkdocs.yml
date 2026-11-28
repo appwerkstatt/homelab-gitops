@@ -128,6 +128,7 @@ nav:
       - Deploy & Updates: betrieb/deploy.md
       - Neuen Stack anlegen: betrieb/neuer-stack.md
       - Neuaufbau (DR): betrieb/neuaufbau.md
+      - Notfallbrief: betrieb/notfallbrief.md
       - Fehlersuche: betrieb/fehlersuche.md
   - Außerhalb des NAS:
       - extern/index.md

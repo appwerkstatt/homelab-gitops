@@ -29,7 +29,7 @@
             https://grafana.lab.appsfab.org/api/datasources/proxy/uid/victoriametrics/api/v1/query?query=sort_by_label(union(
             label_set(count(probe_success%7Bjob=~"probe-.*"%7D == 1) or vector(0), "k", "1"),
             label_set(count(probe_success%7Bjob=~"probe-.*"%7D) or vector(0), "k", "2"),
-            label_set(count(ALERTS%7Balertstate="firing"%7D) or vector(0), "k", "3")), "k")
+            label_set(count(ALERTS%7Balertname!="Watchdog",alertstate="firing"%7D) or vector(0), "k", "3")), "k")
           headers:
             Authorization: Bearer {{HOMEPAGE_VAR_GRAFANA_TOKEN}}
           refreshInterval: 60000
@@ -49,7 +49,7 @@
         widget:
           type: customapi
           url: >-
-            https://grafana.lab.appsfab.org/api/datasources/proxy/uid/victoriametrics/api/v1/query?query=ALERTS%7Balertstate="firing"%7D
+            https://grafana.lab.appsfab.org/api/datasources/proxy/uid/victoriametrics/api/v1/query?query=ALERTS%7Balertname!="Watchdog",alertstate="firing"%7D
           headers:
             Authorization: Bearer {{HOMEPAGE_VAR_GRAFANA_TOKEN}}
           refreshInterval: 60000

@@ -75,6 +75,15 @@ sequenceDiagram
 
 Jeder öffentliche Webhook sichert sich selbst ab (Header-Auth oder Signaturprüfung im Webhook-Node).
 
+**Regel:** Kein Workflow mit Webhook-Node wird aktiviert, bevor dort *Authentication* auf *Header Auth*
+steht (oder der Workflow die Signatur des Absenders prüft, etwa GitHubs `X-Hub-Signature-256`).
+Prüfen: n8n → *Workflows*, jeden aktiven Workflow mit Webhook öffnen und die Einstellung ansehen; von außen
+muss ein Aufruf ohne Header `403` liefern:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://hooks.appsfab.org/webhook/<pfad>
+```
+
 ## Workflows im Repo
 
 Die JSON-Dateien in [`stacks/13-n8n/workflows/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/13-n8n/workflows) werden **von Hand** importiert;

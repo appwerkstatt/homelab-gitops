@@ -11,6 +11,16 @@
   },
   "packageRules": [
     {
+      "description": "Compose-Images per Digest pinnen (Review 2026-11-28, #7): Tags sind veränderlich, Arcane deployt main sofort. Digest-Updates laufen wie Patches (Automerge nach 3 Tagen). Die lokale Zot-Registry erreicht Renovate nicht.",
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchPackageNames": [
+        "!127.0.0.1:5000/**"
+      ],
+      "pinDigests": true
+    },
+    {
       "description": "Major-Updates nur nach manueller Freigabe (verhindert Überraschungs-Breaks)",
       "matchUpdateTypes": [
         "major"
@@ -24,6 +34,30 @@
         "digest",
         "pin",
         "pinDigest"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true,
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "Minor zustandslos: Exporter, Monitoring-Agenten, Homepage, Handbuch, Socket-Proxy automatisch mergen (Review 2026-11-28, #8). Apps mit DB-Migration (Keycloak, Paperless, n8n, Plane, Forgejo), Datenbanken, Traefik (Kante), Grafana und Loki bleiben manuell; scripts/tests/renovate-automerge-list.sh hält das fest.",
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchPackageNames": [
+        "prom/alertmanager",
+        "prom/blackbox-exporter",
+        "prom/node-exporter",
+        "ghcr.io/google/cadvisor",
+        "victoriametrics/**",
+        "grafana/alloy",
+        "ghcr.io/gethomepage/homepage",
+        "squidfunk/mkdocs-material",
+        "mkdocs-material",
+        "tecnativa/docker-socket-proxy",
+        "searxng/searxng"
       ],
       "automerge": true,
       "automergeType": "pr",
@@ -86,10 +120,10 @@
   ],
   "customManagers": [
     {
-      "description": "restic-Image im Offsite-Backup-Skript (kein compose → eigener Regex-Manager)",
+      "description": "restic-Image in den Backup-Skripten (kein compose → eigener Regex-Manager)",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^docs/nas-backup/backup-offsite\\.sh$/"
+        "/^docs/nas-backup/(backup-offsite|restic-prune)\\.sh$/"
       ],
       "matchStrings": [
         "RESTIC_IMAGE=\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""

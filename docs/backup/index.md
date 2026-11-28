@@ -38,7 +38,6 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
 | Zeit | Job | Quelle |
 |---|---|---|
 | 00:00, 12:00 | Tier-1-Snapshots | `snapshot-tasks.py` |
-| 02:00–06:00 | Renovate-Zeitfenster (GitHub) | `renovate.json` |
 | 02:30 | TrueNAS-Konfig-Export nach `backup/dumps/truenas-config` | `config-export.sh` |
 | 03:00 | Tier-2- und Tier-3-Snapshots | `snapshot-tasks.py` |
 | 03:30 | DB-Dumps + restic → B2, sonntags zusätzlich `restic check` (5 % der Daten) | `backup-offsite.sh` |
@@ -46,6 +45,9 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
 | 04:30 | lokale Replikation nach `backup/replica` | `replication-tasks.py` |
 | 05:00 (So) | Wochen-Snapshots | `snapshot-tasks.py` |
 | 07:30 | Tagesbericht per Telegram | n8n |
+
+Renovate hat kein Zeitfenster mehr und läuft 4× täglich (01:41, 07:41, 13:41, 19:41 UTC, `.github/workflows/renovate.yml`);
+was es merged, deployt Arcane sofort.
 
 ## Offsite im Detail
 
@@ -55,7 +57,17 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
    und `forgejo dump`, gepackt mit `zstd --rsyncable` (dedupliziert gut). Lokal 14 Tage aufbewahrt.
 2. **restic** (als Einmal-Container) sichert Dumps (inkl. Konfig-Export), Paperless-`media` und -`export`,
    `data/homes`, `backup/HomeFolders` und Plane-Uploads nach B2.
-3. **Aufbewahrung**: 14 täglich, 8 wöchentlich, 12 monatlich (gruppiert nach Host + Tag).
+3. **Aufbewahrung**: 14 täglich, 8 wöchentlich, 12 monatlich (gruppiert nach Host + Tag). Das Aufräumen
+   (`forget --prune`) läuft **nicht** auf dem NAS, sondern monatlich vom Mac mit
+   [`restic-prune.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/restic-prune.sh):
+   `op run --env-file=docs/nas-backup/restic-prune.env.tpl -- docs/nas-backup/restic-prune.sh`.
+
+!!! warning "Ziel: der NAS-Key darf nicht löschen (Umstellung offen, `SECURITY.md` N)"
+    Der B2-Key in `restic-b2.env` soll kein `deleteFiles` haben, der Bucket gelöschte (versteckte) Versionen
+    30 Tage halten (Lifecycle-Regel). Bis Spike und Key-Tausch nach
+    [`docs/nas-backup/README.md`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/README.md)
+    erledigt sind, darf der aktuelle Key noch löschen. Ein Angreifer mit Root auf dem NAS kann das Offsite-Backup so weder löschen
+    noch überschreiben. Der Prune-Key mit vollen Rechten liegt nur in 1Password (`homelab-backup`).
 4. **Metriken** für die Alarme `OffsiteBackupStale` (36 h ohne Erfolg) und `ReplicaBackupStale`.
 
 Zugangsdaten stehen in `/mnt/fast/appdata/_secrets/restic-b2.env` und in 1Password.

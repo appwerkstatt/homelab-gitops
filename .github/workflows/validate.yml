@@ -74,8 +74,11 @@ jobs:
           docker run --rm -v "$PWD/$cfg:/c:ro" "$vm" -rule=/c/alerts.yml -dryRun
           # Template mit Dummy-Werten rendern, wie es der Container beim Start tut
           mkdir -p /tmp/am
-          sed -e 's|__TELEGRAM_BOT_TOKEN__|000:dummy|' -e 's|__TELEGRAM_CHAT_ID__|-1|' -e 's|__N8N_ALERT_WEBHOOK_TOKEN__|dummy|' "$cfg/alertmanager.tmpl.yml" > /tmp/am/alertmanager.yml
+          sed -e 's|__TELEGRAM_BOT_TOKEN__|000:dummy|' -e 's|__TELEGRAM_CHAT_ID__|-1|' -e 's|__N8N_ALERT_WEBHOOK_TOKEN__|dummy|' -e 's|__HC_WATCHDOG_URL__|https://hc-ping.com/dummy|' "$cfg/alertmanager.tmpl.yml" > /tmp/am/alertmanager.yml
           docker run --rm -v /tmp/am:/c:ro --entrypoint amtool "$am" check-config /c/alertmanager.yml
+          # Watchdog nur an healthchecks.io (nie Telegram), normale Alarme weiter an n8n + Telegram
+          docker run --rm -v /tmp/am:/c:ro --entrypoint amtool "$am" config routes test --config.file=/c/alertmanager.yml --verify.receivers=healthchecks alertname=Watchdog severity=none
+          docker run --rm -v /tmp/am:/c:ro --entrypoint amtool "$am" config routes test --config.file=/c/alertmanager.yml --verify.receivers=n8n-alert-explainer,telegram alertname=ServiceDown severity=critical
           docker run --rm -v "$PWD/$cfg:/c:ro" "$bb" --config.file=/c/blackbox.yml --config.check
           va=$(grep -oE 'victoriametrics/vmauth:[^ ]+' stacks/20-observability/compose.yaml)
           docker run --rm -e N8N_OBS_READ_TOKEN=dummy -v "$PWD/$cfg:/c:ro" "$va" -auth.config=/c/vmauth.yml -dryRun
@@ -83,6 +86,9 @@ jobs:
           docker run --rm -v "$PWD/$cfg:/c:ro" "$al" fmt /c/config.alloy >/dev/null
           lk=$(grep -oE 'grafana/loki:[^ ]+' stacks/20-observability/compose.yaml)
           docker run --rm -v "$PWD/$cfg:/c:ro" "$lk" -config.file=/c/loki.yaml -verify-config
+
+      - name: Shell-Tests (scripts/tests/*.sh)
+        run: for t in scripts/tests/*.sh; do echo "::group::$t"; bash "$t"; echo "::endgroup::"; done
 
       - name: Build handbook (mkdocs --strict, broken links fail)
         env:

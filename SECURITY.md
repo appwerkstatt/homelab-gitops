@@ -1,6 +1,6 @@
 # Security- & Best-Practice-Review
 
-Stand: 2026-11-24 (Erstreview 2026-05-25, Security-Check 2026-11-22). Review der `homelab-gitops`-Stacks + `cluster-integration`.
+Stand: 2026-11-28 (Erstreview 2026-05-25, Security-Check 2026-11-22, Expert-Review 2026-11-28). Review der `homelab-gitops`-Stacks + `cluster-integration`.
 Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 
 ## Behoben
@@ -46,13 +46,15 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 | C | ~~Loki↔Garage intern über `http`~~ | – | entfallen: Loki speichert auf dem Dateisystem (`fast/appdata/loki`, Retention per Compactor), nicht in Garage |
 | D | democratic-csi `allowInsecure: true` (selbstsigniertes TrueNAS-Cert) | 🟢 | akzeptiert intern; optional interne CA + Pinning |
 | E | `backup`-Pool ohne Redundanz (Single-Disk) | 🟢 | bekannt; keine Live-RWX-Daten drauf (Phase 4 verschiebt k8s-NFS auf `data`) |
-| F | Version-Pins von VictoriaMetrics/Garage/Zot/dnsmasq | 🟢 | Renovate hält sie aktuell (auch das restic-Image in `docs/nas-backup/backup-offsite.sh`, Regex-Manager) |
+| F | Version-Pins von VictoriaMetrics/Garage/Zot/dnsmasq | 🟢 | Renovate hält sie aktuell (auch das restic-Image in `docs/nas-backup/*.sh`, Regex-Manager); seit 2026-11-28 zusätzlich per Digest gepinnt (`pinDigests`) |
 | H | Garage (`data/garage`: etcd- + Longhorn-Backups des Clusters) ohne Snapshot/Replikation/Offsite | 🟡 | offen |
 | I | Sandbox-VM über VLAN 40 im übrigen LAN (Mac Studio, UniFi-UI); VLAN 40 → 80 in UniFi offen | 🔴 | offen: UniFi-Regel (VM-IP nur Internet), später VLAN „Sandbox“ |
 | J | Mac Studio: Ollama/LM Studio ohne Auth, pf aus `docs/mac-studio-llm.md` noch nicht eingerichtet | 🔴 | zurückgestellt (Christian, 2026-11-22) |
 | K | TrueNAS: 2FA aus, SSH mit Passwort, UI auch per HTTP ohne Umleitung | 🟡 | offen: in TrueNAS einschalten (2FA, HTTPS-Umleitung, `ssh.update passwordauth=false`) |
 | L | Cluster-VLAN 80 = NAS-Management, Traefik, Mac Studio | 🟡 | vor dem Cluster-Neuaufbau UniFi-Regeln |
-| M | Öffentliches Repo ohne Secret Scanning/Push Protection/Dependabot-Alerts; alte SOPS-Secrets in der Historie | 🟡 | offen: in GitHub einschalten; age-Key vernichten oder alte Secrets rotieren |
+| M | Öffentliches Repo: alte SOPS-Secrets in der Historie | 🟢 | Secret Scanning + Push Protection seit 2026-11-22 an; offen: age-Key vernichten oder die alten Secrets rotieren |
+| N | B2-Key des NAS durfte löschen (`restic forget --prune` auf dem NAS): Root auf dem NAS = Offsite-Backup weg | 🔴 | 2026-11-28: NAS pruned nicht mehr (`restic-prune.sh` vom Mac); offen: Key ohne `deleteFiles` + Lifecycle in B2 ([Umstellung](docs/nas-backup/README.md)) |
+| O | Kein Dead-Man's-Switch: Alertmanager läuft auf dem NAS, ein toter NAS meldet nichts | 🟡 | 2026-11-28: `Watchdog` → healthchecks.io; offen: Checks bei healthchecks.io anlegen |
 
 ## Grundsätzlich gut (bestätigt)
 

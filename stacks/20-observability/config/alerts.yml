@@ -1,6 +1,18 @@
 # vmalert-Regeln (Prometheus-Format). Severity: critical = sofort handeln, warning = heute,
 # info = bei Gelegenheit. Zustellung: Alertmanager -> Telegram.
 groups:
+  - name: meta
+    rules:
+      # Herzschlag: feuert immer. Alertmanager schickt ihn alle 5 min an healthchecks.io
+      # (Receiver healthchecks). Bleibt der Ping aus (NAS, Strom, Internet oder Alerting tot),
+      # meldet healthchecks.io das per Telegram. Alle ALERTS-Abfragen blenden ihn aus
+      # (scripts/tests/watchdog-hidden.sh).
+      - alert: Watchdog
+        expr: vector(1)
+        labels: { severity: none }
+        annotations:
+          summary: "Immer aktiv — Herzschlag an healthchecks.io (Dead-Man's-Switch)"
+
   - name: availability
     rules:
       - alert: TargetDown

@@ -46,7 +46,7 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 | C | ~~Loki↔Garage intern über `http`~~ | – | entfallen: Loki speichert auf dem Dateisystem (`fast/appdata/loki`, Retention per Compactor), nicht in Garage |
 | D | democratic-csi `allowInsecure: true` (selbstsigniertes TrueNAS-Cert) | 🟢 | akzeptiert intern; optional interne CA + Pinning |
 | E | `backup`-Pool ohne Redundanz (Single-Disk) | 🟢 | bekannt; keine Live-RWX-Daten drauf (Phase 4 verschiebt k8s-NFS auf `data`) |
-| F | Version-Pins von VictoriaMetrics/Garage/Zot/dnsmasq | 🟢 | Renovate hält sie aktuell (auch das restic-Image in `docs/nas-backup/backup-offsite.sh`, Regex-Manager) |
+| F | Version-Pins von VictoriaMetrics/Garage/Zot/dnsmasq | 🟢 | Renovate hält sie aktuell (auch das restic-Image in `docs/nas-backup/*.sh`, Regex-Manager); seit 2026-11-28 zusätzlich per Digest gepinnt (`pinDigests`) |
 | H | Garage (`data/garage`: etcd- + Longhorn-Backups des Clusters) ohne Snapshot/Replikation/Offsite | 🟡 | offen |
 | I | Sandbox-VM über VLAN 40 im übrigen LAN (Mac Studio, UniFi-UI); VLAN 40 → 80 in UniFi offen | 🔴 | offen: UniFi-Regel (VM-IP nur Internet), später VLAN „Sandbox“ |
 | J | Mac Studio: Ollama/LM Studio ohne Auth, pf aus `docs/mac-studio-llm.md` noch nicht eingerichtet | 🔴 | zurückgestellt (Christian, 2026-11-22) |

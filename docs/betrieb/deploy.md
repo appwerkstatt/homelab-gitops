@@ -59,7 +59,14 @@ Dienst, damit Client und Secret schon existieren.
   sonst den ganzen Lauf mit `Repository has changed during renovation` ab (siehe [Fehlersuche](fehlersuche.md#renovate-legt-keine-prs-mehr-an)).
 - Manueller Lauf: *Actions → renovate → Run workflow*, bei Problemen mit `log_level: debug`.
 - GitHub Actions sind auf Commit-Digests gepinnt (`helpers:pinGitHubActionDigests`).
-- **Minor** als PR zum Prüfen, **Major** erst nach Freigabe im Dependency-Dashboard.
+- **Compose-Images sind per Digest gepinnt** (`image: name:tag@sha256:…`, Regel `pinDigests`). Ein neu
+  gepushter Tag landet so nie ungesehen auf dem NAS; jede Änderung ist ein Renovate-Commit. Ausnahme: die
+  lokale Zot-Registry (`127.0.0.1:5000/…`), die Renovate nicht erreicht.
+- **Minor** für zustandslose Images (Exporter, VictoriaMetrics, Alloy, Homepage, Handbuch, Socket-Proxy,
+  SearXNG) wird wie Patch automatisch gemergt. Alle anderen Minors als PR zum Prüfen: Apps mit
+  DB-Migration, Datenbanken, Traefik, Grafana, Loki. Die Liste hält `scripts/tests/renovate-automerge-list.sh` fest.
+- **Major** erst nach Freigabe im Dependency-Dashboard.
+- Einmal pro Woche 15 Minuten fürs Dependency-Dashboard (Issue #11) einplanen, sonst staut es sich am PR-Limit.
 - **Postgres und Redis**: Majors sind abgeschaltet (Datenmigration nötig, Vorfall 2026-06-05).
 - Gruppen: alle `makeplane/*`-Images gemeinsam; SearXNG mit eigenem Versionsschema.
 - Das restic-Image im Backup-Skript wird über einen Regex-Manager mitgepflegt.

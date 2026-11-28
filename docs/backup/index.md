@@ -38,7 +38,6 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
 | Zeit | Job | Quelle |
 |---|---|---|
 | 00:00, 12:00 | Tier-1-Snapshots | `snapshot-tasks.py` |
-| 02:00–06:00 | Renovate-Zeitfenster (GitHub) | `renovate.json` |
 | 02:30 | TrueNAS-Konfig-Export nach `backup/dumps/truenas-config` | `config-export.sh` |
 | 03:00 | Tier-2- und Tier-3-Snapshots | `snapshot-tasks.py` |
 | 03:30 | DB-Dumps + restic → B2, sonntags zusätzlich `restic check` (5 % der Daten) | `backup-offsite.sh` |
@@ -46,6 +45,9 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
 | 04:30 | lokale Replikation nach `backup/replica` | `replication-tasks.py` |
 | 05:00 (So) | Wochen-Snapshots | `snapshot-tasks.py` |
 | 07:30 | Tagesbericht per Telegram | n8n |
+
+Renovate hat kein Zeitfenster mehr und läuft 4× täglich (01:41, 07:41, 13:41, 19:41 UTC, `.github/workflows/renovate.yml`);
+was es merged, deployt Arcane sofort.
 
 ## Offsite im Detail
 

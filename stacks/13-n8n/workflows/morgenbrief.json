@@ -114,6 +114,12 @@
               "type": "string"
             },
             {
+              "id": "m21",
+              "name": "allowedChatIds",
+              "value": "TELEGRAM_FAMILY_CHAT_ID TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
               "id": "m14",
               "name": "useLlm",
               "value": true,
@@ -154,11 +160,41 @@
         "options": {}
       },
       "id": "f6000000-0000-4000-8000-000000000002",
-      "name": "Config",
+      "name": "Einstellungen",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
         220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "f6000000-0000-4000-8000-000000000014",
+      "name": "Telegram-Befehl",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        160
+      ],
+      "webhookId": "f6000000-0000-4000-8000-000000000015"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Effektive Einstellungen: Werte aus \"Einstellungen\", bei einem Telegram-Befehl (/verkehr) angepasst:\n// Antwort in den Chat, aus dem der Befehl kam (nur allowedChatIds), Verkehr/Bahn auch am Wochenende, Bahn ab jetzt.\nconst c = { ...$('Einstellungen').first().json, onDemand: false };\nlet msg = null;\ntry { msg = $('Telegram-Befehl').first().json.message; } catch (e) { /* lief per Zeitplan */ }\nif (msg) {\n  const text = String(msg.text || '').trim();\n  if (!/^\\/(verkehr|morgenbrief)(@\\w+)?(\\s|$)/i.test(text)) return [];\n  const allowed = String(c.allowedChatIds).split(/[\\s,]+/).filter(Boolean);\n  if (!allowed.includes(String(msg.chat?.id))) return [];   // fremde Chats ignorieren\n  c.chatId = String(msg.chat.id);\n  c.forceWorkday = true;\n  c.onDemand = true;\n  c.trainTime = new Date().toLocaleTimeString('de-DE', { timeZone: c.timezone, hour: '2-digit', minute: '2-digit' });\n}\nreturn [{ json: c }];\n"
+      },
+      "id": "f6000000-0000-4000-8000-000000000016",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
         0
       ]
     },
@@ -171,7 +207,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        440,
+        660,
         0
       ]
     },
@@ -202,7 +238,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
+        880,
         0
       ],
       "onError": "continueRegularOutput"
@@ -216,7 +252,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        880,
+        1100,
         0
       ]
     },
@@ -251,7 +287,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1100,
+        1320,
         0
       ]
     },
@@ -288,8 +324,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
-        -100
+        1540,
+        -120
       ],
       "credentials": {
         "httpCustomAuth": {
@@ -307,7 +343,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1760,
         0
       ]
     },
@@ -342,7 +378,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1760,
+        1980,
         0
       ]
     },
@@ -362,21 +398,21 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
-        -100
+        2200,
+        -120
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// Baut die Telegram-Nachricht. Der Satz von LM Studio steht oben; fällt LM Studio aus, fehlt nur er.\nconst cfg = $('Config').first().json;\nconst a = $('Auswerten').first().json;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst day = new Date().toLocaleDateString('de-DE', { timeZone: cfg.timezone, weekday: 'long', day: '2-digit', month: '2-digit' });\nconst home = String(cfg.places).split(';')[0].split('=')[0].trim();\nconst L = ['<b>🌤 Morgenbrief ' + esc(home) + ', ' + esc(day) + '</b>'];\nlet tip = '';\nif (a.useLlm && !$json.error) tip = String($json.choices?.[0]?.message?.content || '').replace(/<think>[\\s\\S]*?(<\\/think>|$)/g, '').replace(/\\*\\*/g, '').trim().slice(0, 400);\nif (tip) L.push('', '💡 ' + esc(tip));\nconst p = a.parts;\nif (p.weather) L.push('', ...p.weather);\nL.push('', '<b>⚠️ DWD-Warnungen</b>', ...(p.warnings.length ? p.warnings : ['✅ Keine']));\nif (a.workday) {\n  L.push('', '<b>🛣 Autobahn (' + esc(String(cfg.roads)) + ')</b>', ...(p.traffic?.length ? p.traffic : ['✅ Keine Staus, Sperrungen oder neuen Baustellen']));\n  if (p.trafficTotal > (p.traffic?.length || 0)) L.push('<i>… und ' + (p.trafficTotal - p.traffic.length) + ' weitere</i>');\n  if (p.trains) L.push('', '<b>🚆 ' + esc(cfg.trainStopName) + ' ab ' + esc(cfg.trainTime) + '</b>', ...p.trains);\n}\nif (a.failed.length) L.push('', '<i>⚠️ Nicht erreichbar: ' + esc(a.failed.join(', ')) + '</i>');\nlet text = L.join('\\n');\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n…';\nreturn [{ json: { text } }];\n"
+        "jsCode": "// Baut die Telegram-Nachricht. Der Satz von LM Studio steht oben; fällt LM Studio aus, fehlt nur er.\nconst cfg = $('Config').first().json;\nconst a = $('Auswerten').first().json;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst day = new Date().toLocaleDateString('de-DE', { timeZone: cfg.timezone, weekday: 'long', day: '2-digit', month: '2-digit' });\nconst home = String(cfg.places).split(';')[0].split('=')[0].trim();\nconst L = [cfg.onDemand ? '<b>🚦 Verkehr jetzt, ' + esc(day) + ' ' + esc(cfg.trainTime) + '</b>' : '<b>🌤 Morgenbrief ' + esc(home) + ', ' + esc(day) + '</b>'];\nlet tip = '';\nif (a.useLlm && !$json.error) tip = String($json.choices?.[0]?.message?.content || '').replace(/<think>[\\s\\S]*?(<\\/think>|$)/g, '').replace(/\\*\\*/g, '').trim().slice(0, 400);\nif (tip) L.push('', '💡 ' + esc(tip));\nconst p = a.parts;\nif (p.weather) L.push('', ...p.weather);\nL.push('', '<b>⚠️ DWD-Warnungen</b>', ...(p.warnings.length ? p.warnings : ['✅ Keine']));\nif (a.workday) {\n  L.push('', '<b>🛣 Autobahn (' + esc(String(cfg.roads)) + ')</b>', ...(p.traffic?.length ? p.traffic : ['✅ Keine Staus, Sperrungen oder neuen Baustellen']));\n  if (p.trafficTotal > (p.traffic?.length || 0)) L.push('<i>… und ' + (p.trafficTotal - p.traffic.length) + ' weitere</i>');\n  if (p.trains) L.push('', '<b>🚆 ' + esc(cfg.trainStopName) + ' ab ' + esc(cfg.trainTime) + '</b>', ...p.trains);\n}\nif (a.failed.length) L.push('', '<i>⚠️ Nicht erreichbar: ' + esc(a.failed.join(', ')) + '</i>');\nlet text = L.join('\\n');\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n…';\nreturn [{ json: { text } }];\n"
       },
       "id": "f6000000-0000-4000-8000-000000000008",
       "name": "Bericht bauen",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
+        2420,
         0
       ]
     },
@@ -395,7 +431,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        2420,
+        2640,
         0
       ],
       "webhookId": "f6000000-0000-4000-8000-000000000010"
@@ -403,6 +439,28 @@
   ],
   "connections": {
     "Werktags 6:15, Wochenende 8:00": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram-Befehl": {
+      "main": [
+        [
+          {
+            "node": "Einstellungen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einstellungen": {
       "main": [
         [
           {

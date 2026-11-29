@@ -192,6 +192,14 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
 - Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab;
   ist LM Studio aus, fehlt nur dieser Satz.
 
+**Auf Abruf:** `/verkehr` (oder `/morgenbrief`) im Familien- oder Admin-Chat schickt sofort einen Brief „🚦 Verkehr jetzt“
+mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende. Nur Chats in `allowedChatIds`
+(Node **Einstellungen**, durch Leerzeichen getrennt) bekommen eine Antwort, alles andere ignoriert der Node **Config**.
+Der Node **Telegram-Befehl** registriert beim Aktivieren den Webhook des Bots auf
+`https://hooks.appsfab.org/webhook/<id>/webhook` (Tunnel, Pfad `/webhook/` ist freigegeben). Ein Bot kann nur einen Webhook
+haben: Danach liefert `getUpdates` (Chat-IDs holen, siehe oben) nichts mehr; Chat-IDs stehen dann in den Executions dieses
+Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine normalen Nachrichten.
+
 Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
 (`v6.db.transport.rest` gibt es nicht mehr, und die DB Timetables API nimmt seit 2026-11 keine neuen Abos an und wird
 etwa Mitte 2027 abgeschaltet; deshalb OpenBoards.)
@@ -203,9 +211,11 @@ Einrichtung nach dem Import:
    `homelab-n8n/db-api-client-id` und `db-api-key`.
 2. In n8n als **Owner** ein Credential *Custom Auth* anlegen, Name **DB API**, JSON:
    `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. Im Node **Bahn abrufen** wählen.
-3. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` (Familie) eintragen.
+3. In den Nodes **Telegram** und **Telegram-Befehl** das Telegram-Credential wählen, im Node **Einstellungen** die `chatId`
+   (Familie) und `allowedChatIds` (Familie und Admin) eintragen.
 4. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
-5. Test am Wochenende: `forceWorkday` auf true, *Execute workflow*, danach wieder false. Dann **Active**.
+5. Test am Wochenende: `forceWorkday` (Node **Einstellungen**) auf true, *Execute workflow*, danach wieder false. Dann **Active**
+   und in der Familiengruppe `/verkehr` schreiben.
 
 ## backup-wochenbericht.json: Backup-Wochenbericht
 

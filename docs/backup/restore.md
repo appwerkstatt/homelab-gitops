@@ -60,15 +60,19 @@ zstd -dc /mnt/backup/dumps/keycloak/<ts>.sql.zst | docker exec -i keycloak-keycl
 
 ## 5. Aus Backblaze B2 (restic)
 
-Wenn NAS und `backup`-Disk verloren sind. Braucht `restic-b2.env` (1Password) auf einem beliebigen Rechner
-mit Docker:
+Wenn NAS und `backup`-Disk verloren sind. Braucht nur 1Password (Eintrag `homelab-backup`: Repo, Passwort,
+Prune-Key) und einen Rechner mit Docker, im Repo-Checkout:
 
 ```bash
-set -a; . ./restic-b2.env; set +a
-alias r='docker run --rm -e RESTIC_REPOSITORY -e RESTIC_PASSWORD -e B2_ACCOUNT_ID -e B2_ACCOUNT_KEY -v "$PWD/restore:/restore" restic/restic:0.18.0'
-r snapshots --host nas --tag nas-offsite
-r restore latest --host nas --tag nas-offsite --target /restore --include /data/dumps
+op run --env-file=docs/nas-backup/restic-prune.env.tpl -- sh -c '
+  rs() { docker run --rm -e RESTIC_REPOSITORY -e RESTIC_PASSWORD -e B2_ACCOUNT_ID -e B2_ACCOUNT_KEY \
+    -v "$HOME/restore-b2:/restore" restic/restic:0.20.0 "$@"; }
+  rs snapshots --host nas --tag nas-offsite
+  rs restore latest --host nas --tag nas-offsite --target /restore --include /data/dumps'
 ```
+
+`~/restore-b2` danach löschen, es sind entschlüsselte Produktivdaten (bewusst nicht im Repo-Checkout). Funktion statt `alias r`: in zsh ist
+`r` ein eingebauter Befehl.
 
 Wurden Dateien im Bucket „gelöscht“ (etwa von einem kompromittierten NAS), sind sie nur versteckt: im
 B2-Web unter *Browse Files* → *Show all versions* die Version vor dem Verstecken wiederherstellen
@@ -97,7 +101,15 @@ gelöscht, die geholten Dateien liegen nur in einem Temp-Ordner außerhalb des R
 
 Dazu von Hand:
 
-1. Eine Paperless-Datei aus `/data/paperless-media` zurückholen ([Abschnitt 5](#5-aus-backblaze-b2-restic)) und öffnen.
+1. Eine Paperless-Datei aus B2 zurückholen und öffnen (danach vom Schreibtisch löschen):
+
+    ```bash
+    op run --env-file=docs/nas-backup/restic-prune.env.tpl -- sh -c 'rs() { docker run --rm -i -e RESTIC_REPOSITORY -e RESTIC_PASSWORD -e B2_ACCOUNT_ID -e B2_ACCOUNT_KEY restic/restic:0.20.0 "$@"; }
+      f=$(rs ls --recursive latest --host nas --tag nas-offsite /data/paperless-media | grep -m1 "originals/.*\.pdf$"); echo "Datei: $f"
+      [ -n "$f" ] && rs dump latest --host nas --tag nas-offsite "$f" > "$HOME/Desktop/restore-test.pdf" && open "$HOME/Desktop/restore-test.pdf"'
+    ```
+
+    `restic ls` mit Pfad listet ohne `--recursive` nur die oberste Ebene.
 2. Prüfen, dass `homelab-n8n/encryption-key` in 1Password existiert; ohne ihn sind n8n-Credentials aus dem
    Dump unbrauchbar.
 3. Ergebnis unten eintragen, auch was gehakt hat.
@@ -106,4 +118,8 @@ Dazu von Hand:
 
 | Datum | Was | Dauer | Ergebnis / Probleme |
 |---|---|---|---|
-| _offen_ | erster Drill | | |
+| 2026-11-29 | erster Drill: keycloak | 19 s | ok, 8 User. 101 psql-Fehler, alle `role "keycloak" does not exist` (Owner/GRANTs aus dem Original, harmlos) |
+| 2026-11-29 | paperless | 24 s | ok, 86 Dokumente (nur DB, ohne Dateien). 75 Rollenfehler, harmlos |
+| 2026-11-29 | n8n | 16 s | ok, 4 Workflows. 205 Rollenfehler, harmlos |
+| 2026-11-29 | Datei + n8n-Key | | `originals/0000001.pdf` aus B2 geholt, öffnet sich korrekt. `homelab-n8n/encryption-key` in 1Password vorhanden |
+| 2026-11-29 | Befund | | `restic-repository`/`restic-password` lagen nur auf dem NAS, nicht in 1Password; nachgetragen. Ohne sie wäre B2 nach NAS-Totalverlust unlesbar gewesen. Skript zählt Rollenfehler jetzt getrennt |

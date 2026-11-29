@@ -36,6 +36,7 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 | 27 | cadvisor mit `/var/run:ro` = voller Docker-Socket (ro schützt Sockets nicht) | 🟡 | 2026-11-22: cadvisor über `socket-proxy-logs` (`POST=0`) |
 | 28 | Nur eine SSO-Schranke (`lab-users`) für Nutzer-Apps und Admin-Werkzeuge; Grafana ließ jeden Realm-User als Viewer rein, Forgejo ohne Gruppenpflicht | 🟡 | 2026-11-24: Middleware `sso-admin@docker` (nur `lab-admins`) für Traefik-Dashboard, paperless-ai, n8n, Plane-God-Mode; Grafana `ALLOWED_GROUPS`; Forgejo `--required-claim-*` ([Rechtekonzept](docs/sicherheit/rechtekonzept.md)) |
 | 29 | VictoriaMetrics/Loki/Alertmanager ohne Auth im Netz `edge-n8n`: jeder n8n-Member hätte alle Logs gesehen und Alerts stummschalten können | 🟡 | 2026-11-24: nur noch vmauth (Lese-Pfade, Bearer-Token) in `edge-n8n`; Alertmanager → n8n über Traefik; n8n hinter `sso-devs@docker` |
+| 30 | B2-Key des NAS durfte löschen (`restic forget --prune` auf dem NAS): Root auf dem NAS = Offsite-Backup weg | 🔴 | 2026-11-28: NAS pruned nicht mehr, neuer NAS-Key ohne `deleteFiles`, Lifecycle 30 Tage (versteckte Versionen); Prune monatlich vom Mac mit eigenem Key und Snapshot-Guard ([Spike](docs/nas-backup/README.md)) |
 
 ## Verbleibend — beim Deploy / bewusst akzeptiert
 
@@ -53,7 +54,6 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 | K | TrueNAS: 2FA aus, SSH mit Passwort, UI auch per HTTP ohne Umleitung | 🟡 | offen: in TrueNAS einschalten (2FA, HTTPS-Umleitung, `ssh.update passwordauth=false`) |
 | L | Cluster-VLAN 80 = NAS-Management, Traefik, Mac Studio | 🟡 | vor dem Cluster-Neuaufbau UniFi-Regeln |
 | M | Öffentliches Repo: alte SOPS-Secrets in der Historie | 🟢 | Secret Scanning + Push Protection seit 2026-11-22 an; offen: age-Key vernichten oder die alten Secrets rotieren |
-| N | B2-Key des NAS durfte löschen (`restic forget --prune` auf dem NAS): Root auf dem NAS = Offsite-Backup weg | 🔴 | 2026-11-28: NAS pruned nicht mehr (`restic-prune.sh` vom Mac); offen: Key ohne `deleteFiles` + Lifecycle in B2 ([Umstellung](docs/nas-backup/README.md)) |
 | O | Kein Dead-Man's-Switch: Alertmanager läuft auf dem NAS, ein toter NAS meldet nichts | 🟡 | 2026-11-28: `Watchdog` → healthchecks.io; offen: Checks bei healthchecks.io anlegen |
 
 ## Grundsätzlich gut (bestätigt)

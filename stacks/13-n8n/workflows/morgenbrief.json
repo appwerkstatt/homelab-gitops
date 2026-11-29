@@ -121,8 +121,8 @@
             },
             {
               "id": "m23",
-              "name": "overpassUrl",
-              "value": "https://overpass-api.de/api/interpreter",
+              "name": "overpassUrls",
+              "value": "https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass.kumi.systems/api/interpreter",
               "type": "string"
             },
             {
@@ -253,7 +253,7 @@
     },
     {
       "parameters": {
-        "url": "={{ $json.overpassUrl }}?data={{ encodeURIComponent('[out:json][timeout:20];nwr(around:' + $json.stationRadius + ',' + $json.locLat + ',' + $json.locLon + ')[railway~\"^(station|halt)$\"][uic_ref];out center tags;') }}",
+        "url": "={{ $json.url }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -278,10 +278,26 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        880,
+        1100,
         -120
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ein Item je Overpass-Server aus overpassUrls; \"Bahn-Quellen\" nimmt die erste gültige Antwort.\nconst c = $('Config').first().json;\nconst q = '[out:json][timeout:15];nwr(around:' + c.stationRadius + ',' + c.locLat + ',' + c.locLon + ')[railway~\"^(station|halt)$\"][uic_ref];out center tags;';\nreturn String(c.overpassUrls).split(/\\s+/).filter(Boolean).map(u => ({ json: { url: u + '?data=' + encodeURIComponent(q) } }));\n"
+      },
+      "id": "f6000000-0000-4000-8000-000000000019",
+      "name": "Overpass-Server",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
     },
     {
       "parameters": {
@@ -292,7 +308,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1320,
         0
       ]
     },
@@ -323,21 +339,21 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1540,
         0
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// DB OpenBoards (DB API Marketplace, Plan Free): Abfahrten samt Echtzeit in einer Abfrage. Ein Aufruf liefert\n// 30 Minuten ab timeStart, deshalb ein Item je 30 Minuten des Zeitfensters. Eigener HTTP-Node, damit Client-ID und\n// API-Key nur an apis.deutschebahn.com gehen. Am Wochenende (ohne forceWorkday): ein Item {skip}.\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);\nlet eva = cfg.trainStopEva, stationName = cfg.trainStopName, stationKm = null;\nif (cfg.located) {\n  // Nächster Bahnhof aus OpenStreetMap (Overpass): Bahnhöfe/Haltepunkte mit uic_ref (= EVA-Nummer der DB).\n  let r = {}; try { r = $('Bahnhof suchen').first().json; } catch (e) {}\n  let j = null; try { j = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (e) {}\n  const list = (j && j.elements) || [];\n  const cand = list.map(e => ({ t: e.tags || {}, la: Number(e.lat ?? e.center?.lat), lo: Number(e.lon ?? e.center?.lon) }))\n    .filter(x => /^80\\d{5}$/.test(String(x.t.uic_ref || '').split(';')[0]) && x.t.station !== 'subway' && isFinite(x.la) && isFinite(x.lo))\n    .map(x => { const R = 6371, dl = (x.la - cfg.locLat) * Math.PI / 180, dn = (x.lo - cfg.locLon) * Math.PI / 180;\n      x.km = 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(x.la * Math.PI / 180) * Math.cos(cfg.locLat * Math.PI / 180) * Math.sin(dn / 2) ** 2));\n      // Gewicht: richtiger Bahnhof vor Haltepunkt, Regio/Fern (train=yes) vor reiner S-Bahn\n      x.w = (x.t.railway === 'station' ? 1 : 0) + (x.t.train === 'yes' || (x.t.station !== 'light_rail' && !x.t.light_rail) ? 1 : 0);\n      return x; })\n    .sort((a, b) => a.km - b.km);\n  if (!cand.length) return [{ json: { skip: true, stationError: r.error ? 'Bahnhofsuche OSM (' + String(r.error.message || r.error).slice(0, 80) + ')' : 'Bahnhofsuche (kein Bahnhof in ' + (cfg.stationRadius / 1000) + ' km)' } }];\n  // Liegt ein größerer Bahnhof höchstens 500 m weiter als der nächste Halt (Harburg neben Harburg S), den nehmen.\n  const best = cand.filter(x => x.km <= cand[0].km + 0.5).sort((a, b) => b.w - a.w || a.km - b.km)[0];\n  eva = String(best.t.uic_ref).split(';')[0];\n  stationName = best.t.name || eva;\n  stationKm = Math.round(best.km * 10) / 10;\n}\nif (!workday || !eva) return [{ json: { skip: true } }];\nconst off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\nconst day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\nconst start = Date.parse(day + 'T' + cfg.trainTime + ':00' + off);\nconst out = [];\nfor (let t = 0; t < Number(cfg.trainWindowMin); t += 30) {\n  const d = new Date(start + t * 60e3);\n  const local = new Date(d.getTime() + (Number(off.slice(0, 3)) * 60 + Math.sign(Number(off.slice(0, 3)) || 1) * Number(off.slice(4))) * 60e3).toISOString().slice(0, 19) + off;\n  out.push({ json: { skip: false, stationName, stationKm, url: cfg.dbApi + '/departures', body: {\n    stopPlaceOrStation: { evaNumbers: [String(eva)] },\n    timeWindow: { timeStart: local }, maxViaStops: 3, maxEntriesPerTransportType: 50, languages: ['deu'] } } });\n}\nreturn out;\n"
+        "jsCode": "// DB OpenBoards (DB API Marketplace, Plan Free): Abfahrten samt Echtzeit in einer Abfrage. Ein Aufruf liefert\n// 30 Minuten ab timeStart, deshalb ein Item je 30 Minuten des Zeitfensters. Eigener HTTP-Node, damit Client-ID und\n// API-Key nur an apis.deutschebahn.com gehen. Am Wochenende (ohne forceWorkday): ein Item {skip}.\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);\nlet eva = cfg.trainStopEva, stationName = cfg.trainStopName, stationKm = null;\nif (cfg.located) {\n  // Nächster Bahnhof aus OpenStreetMap (Overpass): Bahnhöfe/Haltepunkte mit uic_ref (= EVA-Nummer der DB).\n  // Mehrere Overpass-Server parallel (öffentliche Server sind oft voll): die erste gültige Antwort zählt.\n  let rs = []; try { rs = $('Bahnhof suchen').all().map(i => i.json); } catch (e) {}\n  let list = null, r = rs[0] || {};\n  for (const x of rs) { try { const j = typeof x.data === 'string' ? JSON.parse(x.data) : x.data; if (j && Array.isArray(j.elements)) { list = j.elements; break; } } catch (e) {} }\n  if (!list) { if (!r.error) r = { error: { message: 'kein Overpass-Server antwortet' } }; list = []; }\n  const cand = list.map(e => ({ t: e.tags || {}, la: Number(e.lat ?? e.center?.lat), lo: Number(e.lon ?? e.center?.lon) }))\n    .filter(x => /^80\\d{5}$/.test(String(x.t.uic_ref || '').split(';')[0]) && x.t.station !== 'subway' && isFinite(x.la) && isFinite(x.lo))\n    .map(x => { const R = 6371, dl = (x.la - cfg.locLat) * Math.PI / 180, dn = (x.lo - cfg.locLon) * Math.PI / 180;\n      x.km = 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(x.la * Math.PI / 180) * Math.cos(cfg.locLat * Math.PI / 180) * Math.sin(dn / 2) ** 2));\n      // Gewicht: richtiger Bahnhof vor Haltepunkt, Regio/Fern (train=yes) vor reiner S-Bahn\n      x.w = (x.t.railway === 'station' ? 1 : 0) + (x.t.train === 'yes' || (x.t.station !== 'light_rail' && !x.t.light_rail) ? 1 : 0);\n      return x; })\n    .sort((a, b) => a.km - b.km);\n  if (!cand.length) return [{ json: { skip: true, stationError: r.error ? 'Bahnhofsuche OSM (' + String(r.error.message || r.error).slice(0, 80) + ')' : 'Bahnhofsuche (kein Bahnhof in ' + (cfg.stationRadius / 1000) + ' km)' } }];\n  // Liegt ein größerer Bahnhof höchstens 500 m weiter als der nächste Halt (Harburg neben Harburg S), den nehmen.\n  const best = cand.filter(x => x.km <= cand[0].km + 0.5).sort((a, b) => b.w - a.w || a.km - b.km)[0];\n  eva = String(best.t.uic_ref).split(';')[0];\n  stationName = best.t.name || eva;\n  stationKm = Math.round(best.km * 10) / 10;\n}\nif (!workday || !eva) return [{ json: { skip: true } }];\nconst off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\nconst day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\nconst start = Date.parse(day + 'T' + cfg.trainTime + ':00' + off);\nconst out = [];\nfor (let t = 0; t < Number(cfg.trainWindowMin); t += 30) {\n  const d = new Date(start + t * 60e3);\n  const local = new Date(d.getTime() + (Number(off.slice(0, 3)) * 60 + Math.sign(Number(off.slice(0, 3)) || 1) * Number(off.slice(4))) * 60e3).toISOString().slice(0, 19) + off;\n  out.push({ json: { skip: false, stationName, stationKm, url: cfg.dbApi + '/departures', body: {\n    stopPlaceOrStation: { evaNumbers: [String(eva)] },\n    timeWindow: { timeStart: local }, maxViaStops: 3, maxEntriesPerTransportType: 50, languages: ['deu'] } } });\n}\nreturn out;\n"
       },
       "id": "f6000000-0000-4000-8000-000000000011",
       "name": "Bahn-Quellen",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1760,
         0
       ]
     },
@@ -372,7 +388,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1760,
+        1980,
         0
       ]
     },
@@ -409,7 +425,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
+        2200,
         -120
       ],
       "credentials": {
@@ -428,7 +444,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
+        2420,
         0
       ]
     },
@@ -463,7 +479,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2420,
+        2640,
         0
       ]
     },
@@ -483,7 +499,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2640,
+        2860,
         -120
       ],
       "onError": "continueRegularOutput"
@@ -497,7 +513,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2860,
+        3080,
         0
       ]
     },
@@ -516,7 +532,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        3080,
+        3300,
         0
       ],
       "webhookId": "f6000000-0000-4000-8000-000000000010"
@@ -571,7 +587,7 @@
       "main": [
         [
           {
-            "node": "Bahnhof suchen",
+            "node": "Overpass-Server",
             "type": "main",
             "index": 0
           }
@@ -579,6 +595,17 @@
         [
           {
             "node": "Quellen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Overpass-Server": {
+      "main": [
+        [
+          {
+            "node": "Bahnhof suchen",
             "type": "main",
             "index": 0
           }

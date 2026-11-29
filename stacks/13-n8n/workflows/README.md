@@ -221,7 +221,8 @@ Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine norma
 Privatchat reichen auch Koordinaten ohne `/verkehr`). Dann kommt „📍 Verkehr am Standort“ mit Wetter und DWD-Warnungen für
 diesen Punkt, Autobahn-Meldungen im Umkreis von ca. 15 km (Autobahnen aus `locationRoads`) und den Abfahrten am nächsten
 Bahnhof im Umkreis von `stationRadius` Metern, ohne Richtungsgruppen. Den Bahnhof findet der Node **Bahnhof suchen** in
-OpenStreetMap (Overpass API, ohne Konto): Bahnhöfe und Haltepunkte mit `uic_ref` (= EVA-Nummer), keine U-Bahn; liegt ein
+OpenStreetMap (Overpass API, ohne Konto; die Server aus `overpassUrls` werden parallel gefragt, weil öffentliche
+Server oft voll sind, die erste gültige Antwort zählt): Bahnhöfe und Haltepunkte mit `uic_ref` (= EVA-Nummer), keine U-Bahn; liegt ein
 größerer Bahnhof höchstens 500 m weiter als der nächste Halt, gewinnt er. Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
 (BotFather → `/setprivacy` → Disable); `/verkehr <Koordinaten>` geht immer.
 

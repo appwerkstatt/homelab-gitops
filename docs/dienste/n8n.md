@@ -88,6 +88,9 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST https://hooks.appsfab.org/webho
 
 Die JSON-Dateien in [`stacks/13-n8n/workflows/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/13-n8n/workflows) werden **von Hand** importiert;
 Arcane deployt sie nicht. Einrichtung steht im [README](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/13-n8n/workflows/README.md).
+Zum Import `scripts/render-n8n-workflows.sh [name]` auf dem Mac ausführen: Es setzt die Telegram-Chat-IDs aus 1Password
+ein und legt importfertige Dateien in `~/Downloads/n8n-workflows/` ab (danach löschen, echte IDs). Vor einem Update den
+alten Workflow gleichen Namens in n8n löschen.
 Telegram hat drei Chats: **Admin** (Homelab, Alerts), **Familie** (Morgenbrief, Lokalnachrichten) und **Haushalt**
 (Christian + Frau: Paperless-Fristen und -Monatsbericht), siehe README → *Telegram-Chats*.
 
@@ -99,7 +102,7 @@ Telegram hat drei Chats: **Admin** (Homelab, Alerts), **Familie** (Morgenbrief, 
 | `paperless-fristen.json` | 08:00 Telegram: fällige/überfällige Rechnungen (7 Tage) und Vertragsfristen aus Paperless, nur wenn etwas ansteht |
 | `paperless-monatsbericht.json` | am 1. um 08:15: Rechnungen des Vormonats mit Summe, offene Rechnungen, Fristen in 90 Tagen, Steuer-Stand |
 | `lokalnachrichten.json` | 07:00 Telegram: neue Meldungen über Ramelsloh und Seevetal (Google News, SearXNG, harburg-aktuell.de), von LM Studio nach Themen zusammengefasst |
-| `morgenbrief.json` | werktags 06:15 (Wochenende 08:00): Wetter Ramelsloh, DWD-Warnungen, Autobahn A1/A7/A39/A253, S-Bahn ab Harburg (DB OpenBoards API), ein Satz von LM Studio |
+| `morgenbrief.json` | werktags 06:15 (Wochenende 08:00): Wetter Ramelsloh, DWD-Warnungen, Autobahn A1/A7/A39/A253, S-Bahn ab Harburg (DB OpenBoards API), ein Satz von LM Studio (`qwen2.5-14b-instruct`) |
 | `backup-wochenbericht.json` | sonntags 09:00: restic → B2, ZFS-Snapshots und Replikation, Pools, nächster Restore-Drill |
 
 ## Stolperfallen

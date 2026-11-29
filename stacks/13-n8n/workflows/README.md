@@ -36,7 +36,9 @@ scripts/render-n8n-workflows.sh               # alle Vorlagen nach ~/Downloads/n
 scripts/render-n8n-workflows.sh morgenbrief   # nur eine
 ```
 
-Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/`. Nur noch die Credentials zuordnen.
+Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/` (nicht die Datei im Repo, dort stehen
+nur Platzhalter). Nur noch die Credentials zuordnen; der Schritt „`chatId` eintragen“ in den Anleitungen unten entfällt.
+Bei einem Update den alten Workflow mit gleichem Namen vorher **löschen**, sonst verwechselt man die beiden leicht.
 Die erzeugten Dateien enthalten echte Chat-IDs: nach dem Import löschen und nicht ins Repo kopieren.
 
 ## tagesbericht.json — täglicher Alert- und Renovate-Bericht

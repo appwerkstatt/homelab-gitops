@@ -217,6 +217,16 @@ Der Node **Telegram-Befehl** registriert beim Aktivieren den Webhook des Bots au
 haben: Danach liefert `getUpdates` (Chat-IDs holen, siehe oben) nichts mehr; Chat-IDs stehen dann in den Executions dieses
 Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine normalen Nachrichten.
 
+**Für einen Ort:** `/verkehr 53.46, 9.98` (auch `53,46 9,98`) oder im Chat mit dem Bot 📎 → **Standort** teilen (im
+Privatchat reichen auch Koordinaten ohne `/verkehr`). Dann kommt „📍 Verkehr am Standort“ mit Wetter und DWD-Warnungen für
+diesen Punkt, Autobahn-Meldungen im Umkreis von ca. 15 km (Autobahnen aus `locationRoads`) und den Abfahrten am nächsten
+Bahnhof aus der festen Liste `stations` (`Name=EVA@Breite,Länge; …`, Raum Hamburg, Harburg, Stade, Lüneburg, Buchholz),
+höchstens `stationRadius` Meter (15 km) entfernt, ohne Richtungsgruppen. Weiter weg steht „kein Bahnhof aus der Liste“.
+Einen Bahnhof ergänzen (z. B. Maschen oder Stelle): EVA-Nummer aus einer OpenBoards-Antwort (`stopPlaces[].evaNumber`)
+oder der DB-Bahnhofsliste nehmen, Koordinaten aus einer Karte, und in `stations` anhängen. (Öffentliche Overpass-Server
+waren zu oft voll, RIS::Stations und StaDa haben keinen kostenlosen Plan.) Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
+(BotFather → `/setprivacy` → Disable); `/verkehr <Koordinaten>` geht immer.
+
 Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
 (`v6.db.transport.rest` gibt es nicht mehr, und die DB Timetables API nimmt seit 2026-11 keine neuen Abos an und wird
 etwa Mitte 2027 abgeschaltet; deshalb OpenBoards.)

@@ -79,8 +79,15 @@ keine gelöschten Tags mehr enthalten und die neu getaggten Dokumente Felder und
 In paperless-ai unter *Einstellungen → Verarbeitung* *Restrict to existing tags* einschalten, sonst wächst die
 Liste wieder. Neuer Tag gewünscht: in `TAGS` eintragen, nicht in der UI anlegen.
 
-**Reihenfolge mit der KI:** Der UI-Workflow „AI Kategorisierung“ (*Apply AI Suggestions*) muss eine **kleinere**
-Sortierung haben als die Workflows hier (z. B. 5), sonst prüfen diese die Tags, bevor die KI sie setzt.
+**Wer taggt:** Nur paperless-ai, mit dem Prompt aus
+[`stacks/11-paperless/paperless-ai-prompt.txt`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/11-paperless/paperless-ai-prompt.txt)
+(in paperless-ai unter *Einstellungen* einfügen; Änderungen hier pflegen, dann rüberkopieren). Er kennt die
+Positivliste mit Beschreibungen und füllt die Custom Fields (Regeln im Abschnitt ZUSATZFELDER). In paperless-ai
+müssen alle Felder unter *Custom Fields* angelegt sein, sonst fragt es sie nicht ab.
+Der Paperless-Workflow „AI Kategorisierung“ (*Apply AI Suggestions*) bleibt **aus**: Die eingebaute KI kennt nur die
+Tag-Namen und riet z. B. „Kinder“ für eine Kreditkartenabrechnung (2026-11-28). Sie bleibt für Chat und den
+Vorschlag-Button. paperless-ai bearbeitet ein Dokument nur einmal: zum Wiederholen in paperless-ai unter *History*
+den Eintrag löschen oder unter *Manual* analysieren.
 
 Die Tag-Workflows laufen beim Hinzufügen **und** beim Bearbeiten, also auch, wenn paperless-ai oder jemand von Hand
 später den Tag setzt. Vorhandene Werte in Feldern überschreiben sie nicht. Die Felder füllt paperless-ai

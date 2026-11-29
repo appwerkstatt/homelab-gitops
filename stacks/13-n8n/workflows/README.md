@@ -220,10 +220,11 @@ Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine norma
 **Für einen Ort:** `/verkehr 53.46, 9.98` (auch `53,46 9,98`) oder im Chat mit dem Bot 📎 → **Standort** teilen (im
 Privatchat reichen auch Koordinaten ohne `/verkehr`). Dann kommt „📍 Verkehr am Standort“ mit Wetter und DWD-Warnungen für
 diesen Punkt, Autobahn-Meldungen im Umkreis von ca. 15 km (Autobahnen aus `locationRoads`) und den Abfahrten am nächsten
-Bahnhof im Umkreis von `stationRadius` Metern, ohne Richtungsgruppen. Den Bahnhof findet der Node **Bahnhof suchen** in
-OpenStreetMap (Overpass API, ohne Konto; die Server aus `overpassUrls` werden parallel gefragt, weil öffentliche
-Server oft voll sind, die erste gültige Antwort zählt): Bahnhöfe und Haltepunkte mit `uic_ref` (= EVA-Nummer), keine U-Bahn; liegt ein
-größerer Bahnhof höchstens 500 m weiter als der nächste Halt, gewinnt er. Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
+Bahnhof aus der festen Liste `stations` (`Name=EVA@Breite,Länge; …`, Raum Hamburg, Harburg, Stade, Lüneburg, Buchholz),
+höchstens `stationRadius` Meter (15 km) entfernt, ohne Richtungsgruppen. Weiter weg steht „kein Bahnhof aus der Liste“.
+Einen Bahnhof ergänzen (z. B. Maschen oder Stelle): EVA-Nummer aus einer OpenBoards-Antwort (`stopPlaces[].evaNumber`)
+oder der DB-Bahnhofsliste nehmen, Koordinaten aus einer Karte, und in `stations` anhängen. (Öffentliche Overpass-Server
+waren zu oft voll, RIS::Stations und StaDa haben keinen kostenlosen Plan.) Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
 (BotFather → `/setprivacy` → Disable); `/verkehr <Koordinaten>` geht immer.
 
 Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.

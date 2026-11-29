@@ -121,14 +121,14 @@
             },
             {
               "id": "m23",
-              "name": "overpassUrls",
-              "value": "https://overpass-api.de/api/interpreter https://overpass.private.coffee/api/interpreter https://overpass.kumi.systems/api/interpreter",
+              "name": "stations",
+              "value": "Hamburg-Harburg=8000147@53.4559,9.9912; Hamburg-Harburg Rathaus=8004267@53.4609,9.9829; Hamburg-Heimfeld=8006749@53.4656,9.9601; Hamburg Neuwiedenthal=8006750@53.4740,9.8790; Hamburg-Neugraben=8002557@53.4744,9.8560; Hamburg-Wilhelmsburg=8002561@53.4983,10.0068; Hamburg-Veddel=8006062@53.5223,10.0177; Hamburg Hbf=8002549@53.5530,10.0067; Hamburg Dammtor=8002548@53.5605,9.9895; Hamburg-Sternschanze=8070146@53.5634,9.9658; Hamburg-Eidelstedt=8002555@53.5966,9.9073; Hamburg Elbgaustraße=8001739@53.6025,9.8930; Pinneberg=8004819@53.6559,9.7990; Buxtehude=8001315@53.4771,9.7034; Horneburg=8003002@53.5094,9.5786; Stade=8000089@53.5946,9.4771; Buchholz(Nordheide)=8000056@53.3268,9.8677; Tostedt=8005888@53.2826,9.7173; Winsen(Luhe)=8006484@53.3571,10.2108; Lüneburg=8000238@53.2497,10.4199; Bienenbüttel=8000955@53.1428,10.4874; Uelzen=8000168@52.9679,10.5585; Rotenburg(Wümme)=8000321@53.1119,9.3954; Cuxhaven=8001352@53.8638,8.7050; Bremen Hbf=8000050@53.0830,8.8136; Hannover Hbf=8000152@52.3766,9.7410",
               "type": "string"
             },
             {
               "id": "m24",
               "name": "stationRadius",
-              "value": 5000,
+              "value": 15000,
               "type": "number"
             },
             {
@@ -218,89 +218,6 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "c3",
-              "leftValue": "={{ $json.located }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "looseTypeValidation": true,
-        "options": {}
-      },
-      "id": "f6000000-0000-4000-8000-000000000017",
-      "name": "Standort?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
-      "position": [
-        660,
-        0
-      ]
-    },
-    {
-      "parameters": {
-        "url": "={{ $json.url }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "User-Agent",
-              "value": "homelab-n8n morning brief"
-            }
-          ]
-        },
-        "options": {
-          "timeout": 30000,
-          "response": {
-            "response": {
-              "responseFormat": "text",
-              "outputPropertyName": "data"
-            }
-          }
-        }
-      },
-      "id": "f6000000-0000-4000-8000-000000000018",
-      "name": "Bahnhof suchen",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [
-        1100,
-        -120
-      ],
-      "onError": "continueRegularOutput",
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 3000
-    },
-    {
-      "parameters": {
-        "jsCode": "// Ein Item je Overpass-Server aus overpassUrls; \"Bahn-Quellen\" nimmt die erste gültige Antwort.\nconst c = $('Config').first().json;\nconst q = '[out:json][timeout:15];nwr(around:' + c.stationRadius + ',' + c.locLat + ',' + c.locLon + ')[railway~\"^(station|halt)$\"][uic_ref];out center tags;';\nreturn String(c.overpassUrls).split(/\\s+/).filter(Boolean).map(u => ({ json: { url: u + '?data=' + encodeURIComponent(q) } }));\n"
-      },
-      "id": "f6000000-0000-4000-8000-000000000019",
-      "name": "Overpass-Server",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [
-        880,
-        0
-      ]
-    },
-    {
-      "parameters": {
         "jsCode": "// Baut aus Config die Abrufe: Wetter (Open-Meteo, DWD-Modell ICON), DWD-Warnungen (Bright Sky) je Ort,\n// am Werktag dazu Autobahn-Meldungen (verkehr.autobahn.de). Die Bahn-Abfragen baut \"Bahn-Quellen\" (eigenes Credential).\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);   // forceWorkday: Verkehr/Bahn am Wochenende testen\nconst places = String(cfg.places).split(';').map(s => s.trim()).filter(Boolean).map(s => {\n  const [name, ll] = s.split('='); const [lat, lon] = ll.split(',').map(Number); return { name: name.trim(), lat, lon };\n});\nconst home = places[0];\nconst out = [];\nout.push({ json: { kind: 'weather', source: 'Wetter', url: 'https://api.open-meteo.com/v1/forecast?latitude=' + home.lat + '&longitude=' + home.lon +\n  '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m' +\n  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset' +\n  '&forecast_days=1&timezone=' + encodeURIComponent(tz) } });\nfor (const p of places) out.push({ json: { kind: 'dwd', source: 'DWD ' + p.name, place: p.name,\n  url: 'https://api.brightsky.dev/alerts?lat=' + p.lat + '&lon=' + p.lon } });\nif (workday) {\n  for (const road of String(cfg.roads).split(/[\\s,]+/).filter(Boolean)) for (const svc of ['warning', 'closure', 'roadworks'])\n    out.push({ json: { kind: 'autobahn', svc, road, source: road + ' ' + svc, url: 'https://verkehr.autobahn.de/o/autobahn/' + road + '/services/' + svc } });\n}\nreturn out;\n"
       },
       "id": "f6000000-0000-4000-8000-000000000003",
@@ -308,7 +225,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
+        660,
         0
       ]
     },
@@ -339,21 +256,21 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1540,
+        880,
         0
       ],
       "onError": "continueRegularOutput"
     },
     {
       "parameters": {
-        "jsCode": "// DB OpenBoards (DB API Marketplace, Plan Free): Abfahrten samt Echtzeit in einer Abfrage. Ein Aufruf liefert\n// 30 Minuten ab timeStart, deshalb ein Item je 30 Minuten des Zeitfensters. Eigener HTTP-Node, damit Client-ID und\n// API-Key nur an apis.deutschebahn.com gehen. Am Wochenende (ohne forceWorkday): ein Item {skip}.\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);\nlet eva = cfg.trainStopEva, stationName = cfg.trainStopName, stationKm = null;\nif (cfg.located) {\n  // Nächster Bahnhof aus OpenStreetMap (Overpass): Bahnhöfe/Haltepunkte mit uic_ref (= EVA-Nummer der DB).\n  // Mehrere Overpass-Server parallel (öffentliche Server sind oft voll): die erste gültige Antwort zählt.\n  let rs = []; try { rs = $('Bahnhof suchen').all().map(i => i.json); } catch (e) {}\n  let list = null, r = rs[0] || {};\n  for (const x of rs) { try { const j = typeof x.data === 'string' ? JSON.parse(x.data) : x.data; if (j && Array.isArray(j.elements)) { list = j.elements; break; } } catch (e) {} }\n  if (!list) { if (!r.error) r = { error: { message: 'kein Overpass-Server antwortet' } }; list = []; }\n  const cand = list.map(e => ({ t: e.tags || {}, la: Number(e.lat ?? e.center?.lat), lo: Number(e.lon ?? e.center?.lon) }))\n    .filter(x => /^80\\d{5}$/.test(String(x.t.uic_ref || '').split(';')[0]) && x.t.station !== 'subway' && isFinite(x.la) && isFinite(x.lo))\n    .map(x => { const R = 6371, dl = (x.la - cfg.locLat) * Math.PI / 180, dn = (x.lo - cfg.locLon) * Math.PI / 180;\n      x.km = 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(x.la * Math.PI / 180) * Math.cos(cfg.locLat * Math.PI / 180) * Math.sin(dn / 2) ** 2));\n      // Gewicht: richtiger Bahnhof vor Haltepunkt, Regio/Fern (train=yes) vor reiner S-Bahn\n      x.w = (x.t.railway === 'station' ? 1 : 0) + (x.t.train === 'yes' || (x.t.station !== 'light_rail' && !x.t.light_rail) ? 1 : 0);\n      return x; })\n    .sort((a, b) => a.km - b.km);\n  if (!cand.length) return [{ json: { skip: true, stationError: r.error ? 'Bahnhofsuche OSM (' + String(r.error.message || r.error).slice(0, 80) + ')' : 'Bahnhofsuche (kein Bahnhof in ' + (cfg.stationRadius / 1000) + ' km)' } }];\n  // Liegt ein größerer Bahnhof höchstens 500 m weiter als der nächste Halt (Harburg neben Harburg S), den nehmen.\n  const best = cand.filter(x => x.km <= cand[0].km + 0.5).sort((a, b) => b.w - a.w || a.km - b.km)[0];\n  eva = String(best.t.uic_ref).split(';')[0];\n  stationName = best.t.name || eva;\n  stationKm = Math.round(best.km * 10) / 10;\n}\nif (!workday || !eva) return [{ json: { skip: true } }];\nconst off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\nconst day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\nconst start = Date.parse(day + 'T' + cfg.trainTime + ':00' + off);\nconst out = [];\nfor (let t = 0; t < Number(cfg.trainWindowMin); t += 30) {\n  const d = new Date(start + t * 60e3);\n  const local = new Date(d.getTime() + (Number(off.slice(0, 3)) * 60 + Math.sign(Number(off.slice(0, 3)) || 1) * Number(off.slice(4))) * 60e3).toISOString().slice(0, 19) + off;\n  out.push({ json: { skip: false, stationName, stationKm, url: cfg.dbApi + '/departures', body: {\n    stopPlaceOrStation: { evaNumbers: [String(eva)] },\n    timeWindow: { timeStart: local }, maxViaStops: 3, maxEntriesPerTransportType: 50, languages: ['deu'] } } });\n}\nreturn out;\n"
+        "jsCode": "// DB OpenBoards (DB API Marketplace, Plan Free): Abfahrten samt Echtzeit in einer Abfrage. Ein Aufruf liefert\n// 30 Minuten ab timeStart, deshalb ein Item je 30 Minuten des Zeitfensters. Eigener HTTP-Node, damit Client-ID und\n// API-Key nur an apis.deutschebahn.com gehen. Am Wochenende (ohne forceWorkday): ein Item {skip}.\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);\nlet eva = cfg.trainStopEva, stationName = cfg.trainStopName, stationKm = null;\nif (cfg.located) {\n  // Nächster Bahnhof aus der festen Liste \"stations\" (Name=EVA@Breite,Länge; …), höchstens stationRadius Meter entfernt.\n  const st = String(cfg.stations).split(';').map(x => x.trim()).filter(Boolean).map(x => {\n    const m = x.match(/^(.+?)=(\\d{7})@(-?[\\d.]+),(-?[\\d.]+)$/); return m && { name: m[1].trim(), eva: m[2], la: Number(m[3]), lo: Number(m[4]) }; }).filter(Boolean)\n    .map(x => { const R = 6371, dl = (x.la - cfg.locLat) * Math.PI / 180, dn = (x.lo - cfg.locLon) * Math.PI / 180;\n      x.km = 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(x.la * Math.PI / 180) * Math.cos(cfg.locLat * Math.PI / 180) * Math.sin(dn / 2) ** 2)); return x; })\n    .sort((a, b) => a.km - b.km);\n  const best = st[0];\n  if (!best || best.km * 1000 > cfg.stationRadius) return [{ json: { skip: true, stationError: 'Bahn (kein Bahnhof aus der Liste in ' + (cfg.stationRadius / 1000) + ' km' + (best ? ', nächster: ' + best.name + ' ' + Math.round(best.km) + ' km' : '') + ')' } }];\n  eva = best.eva;\n  stationName = best.name;\n  stationKm = Math.round(best.km * 10) / 10;\n}\nif (!workday || !eva) return [{ json: { skip: true } }];\nconst off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\nconst day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\nconst start = Date.parse(day + 'T' + cfg.trainTime + ':00' + off);\nconst out = [];\nfor (let t = 0; t < Number(cfg.trainWindowMin); t += 30) {\n  const d = new Date(start + t * 60e3);\n  const local = new Date(d.getTime() + (Number(off.slice(0, 3)) * 60 + Math.sign(Number(off.slice(0, 3)) || 1) * Number(off.slice(4))) * 60e3).toISOString().slice(0, 19) + off;\n  out.push({ json: { skip: false, stationName, stationKm, url: cfg.dbApi + '/departures', body: {\n    stopPlaceOrStation: { evaNumbers: [String(eva)] },\n    timeWindow: { timeStart: local }, maxViaStops: 3, maxEntriesPerTransportType: 50, languages: ['deu'] } } });\n}\nreturn out;\n"
       },
       "id": "f6000000-0000-4000-8000-000000000011",
       "name": "Bahn-Quellen",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        1100,
         0
       ]
     },
@@ -388,7 +305,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1980,
+        1320,
         0
       ]
     },
@@ -425,7 +342,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
+        1540,
         -120
       ],
       "credentials": {
@@ -444,7 +361,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
+        1760,
         0
       ]
     },
@@ -479,7 +396,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2640,
+        1980,
         0
       ]
     },
@@ -499,7 +416,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2860,
+        2200,
         -120
       ],
       "onError": "continueRegularOutput"
@@ -513,7 +430,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3080,
+        2420,
         0
       ]
     },
@@ -532,7 +449,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        3300,
+        2640,
         0
       ],
       "webhookId": "f6000000-0000-4000-8000-000000000010"
@@ -573,46 +490,6 @@
       ]
     },
     "Config": {
-      "main": [
-        [
-          {
-            "node": "Standort?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Standort?": {
-      "main": [
-        [
-          {
-            "node": "Overpass-Server",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Quellen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Overpass-Server": {
-      "main": [
-        [
-          {
-            "node": "Bahnhof suchen",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Bahnhof suchen": {
       "main": [
         [
           {

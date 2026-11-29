@@ -195,9 +195,12 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
 - **Autobahn** (werktags) aus der API der Autobahn GmbH (`verkehr.autobahn.de`) für `roads` (A1 A7 A39 A253): Staus
   und Warnungen, Sperrungen ab heute und Baustellen, die in den letzten `roadworksNewDays` Tagen begonnen haben.
   Nur Meldungen innerhalb von `bbox` (Süd, West, Nord, Ost), also ungefähr Ramelsloh, Stelle und Harburg.
+  Gleiche Maßnahmen in mehreren Fahrtrichtungen oder Zeitfenstern stehen nur einmal da; Sperrungen mit festen
+  Zeitfenstern („03.12.26 von 09:00 bis 13:00 Uhr“) nur, wenn eines heute oder morgen liegt.
 - **S-Bahn/Regio** (werktags) ab Hamburg-Harburg (P+R, EVA `trainStopEva` 8000147, inklusive S-Bahn-Station 8098147),
   Abfahrten ab `trainTime` für `trainWindowMin` Minuten aus der offiziellen **DB OpenBoards API** (DB API Marketplace,
-  Plan *Free*, 10 Anfragen/s): eine POST-Abfrage je 30 Minuten, mit Verspätung, Ausfall, Gleiswechsel und Störungshinweisen.
+  Plan *Free*, 10 Anfragen/s): eine POST-Abfrage je 30 Minuten, mit Verspätung, Ausfall, Gleiswechsel und Störungshinweisen
+  (je mit Linie; Ausstattungshinweise wie „Ein Wagen fehlt“ oder „Toilette fehlt“ werden weggelassen).
   Nur `trainTypes` (S-Bahn, Regio; kein Fernverkehr). Getrennt nach Richtung über `trainGroups` (Name=Regex auf das Ziel):
   „Stade“ sind Züge, die Stade wirklich erreichen (S5 Stade, metronom RE5 Cuxhaven); S-Bahnen, die in Neugraben enden,
   zählen weder dazu noch zu „Hamburg“. Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.

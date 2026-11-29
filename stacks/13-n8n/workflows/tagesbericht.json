@@ -1,5 +1,5 @@
 {
-  "name": "Homelab-Tagesbericht (Alerts + Renovate)",
+  "name": "Homelab-Tagesbericht (Alerts + Renovate-Digest)",
   "nodes": [
     {
       "parameters": {
@@ -54,6 +54,30 @@
               "name": "timezone",
               "value": "Europe/Berlin",
               "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "lmUrl",
+              "value": "http://192.168.80.30:1234/v1",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "model",
+              "value": "prism-ml/bonsai-27b",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "maxTokens",
+              "value": 4096,
+              "type": "number"
+            },
+            {
+              "id": "c9",
+              "name": "maxRatePerRun",
+              "value": 8,
+              "type": "number"
             }
           ]
         },
@@ -306,14 +330,14 @@
     },
     {
       "parameters": {
-        "jsCode": "// Baut den Tagesbericht aus VictoriaMetrics (ALERTS-Serie von vmalert) und der GitHub-API.\nconst cfg = $('Config').first().json;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst since = Date.now() - 24 * 3600 * 1000;\nconst fmt = d => new Date(d).toLocaleString('de-DE', { timeZone: cfg.timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });\nconst dur = m => m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';\nconst sev = s => ({ critical: '🔴', warning: '🟠' }[s] || '🔵');\nconst target = l => l.instance || l.pool || l.name || l.job || '';\n\n// --- Alerts ---\nconst firingNow = ($('Alerts jetzt').first().json.data?.result) || [];\nconst fired24h = ($('Alerts 24h').first().json.data?.result) || [];\nconst key = l => [l.alertname, target(l)].join('|');\nconst nowKeys = new Set(firingNow.map(r => key(r.metric)));\nconst lines = ['<b>📋 Homelab-Tagesbericht ' + esc(new Date().toLocaleDateString('de-DE', { timeZone: cfg.timezone })) + '</b>', '', '<b>🚨 Alerts (24 h)</b>'];\nif (!fired24h.length && !firingNow.length) {\n  lines.push('✅ Keine Alerts.');\n} else {\n  const active = fired24h.filter(r => nowKeys.has(key(r.metric)));\n  const resolved = fired24h.filter(r => !nowKeys.has(key(r.metric)));\n  for (const r of firingNow.filter(r => !fired24h.some(f => key(f.metric) === key(r.metric)))) active.push({ metric: r.metric, value: [0, '1'] });\n  if (active.length) {\n    lines.push('Aktiv:');\n    for (const r of active) lines.push(sev(r.metric.severity) + ' ' + esc(r.metric.alertname) + ' ' + esc(target(r.metric)) + ' (seit ≥ ' + dur(Number(r.value[1])) + ')');\n  }\n  if (resolved.length) {\n    lines.push('Wieder gelöst:');\n    for (const r of resolved) lines.push('✔️ ' + esc(r.metric.alertname) + ' ' + esc(target(r.metric)) + ' (' + dur(Number(r.value[1])) + ' aktiv)');\n  }\n}\n\n// --- Renovate ---\nconst isBot = p => /renovate/i.test(p.user?.login || '');\nconst prLink = p => '<a href=\"' + p.html_url + '\">#' + p.number + '</a> ' + esc(p.title.replace(/^chore\\(deps\\): update /, ''));\nconst open = ($('PRs offen').first().json.body || []).filter(isBot);\nconst merged = ($('PRs geschlossen').first().json.body || []).filter(p => isBot(p) && p.merged_at && Date.parse(p.merged_at) >= since);\nconst body = $('Dependency Dashboard').first().json.body || '';\nconst section = name => {\n  const m = body.split(/^## /m).find(s => s.startsWith(name));\n  return m ? m.split('\\n').filter(l => /^ - \\[ \\] <!-- (approve|unschedule|retry|recreate)-branch/.test(l)).map(l => l.replace(/^ - \\[ \\] <!--.*?-->/, '').replace(/^chore\\(deps\\): update /, '')) : [];\n};\nconst pending = section('Pending Approval');\nconst waiting = section('Awaiting Schedule');\nconst errored = [...section('Errored'), ...section('PR Creation Errored')];\nconst problems = (body.split(/^## /m).find(s => s.startsWith('Repository Problems')) || '').split('\\n').filter(l => /^ - /.test(l)).map(l => l.replace(/^ - /, ''));\nconst run = ($('Renovate-Lauf').first().json.body?.workflow_runs || [])[0];\n\nlines.push('', '<b>📦 Renovate</b>');\nif (run) {\n  const ok = run.conclusion === 'success';\n  lines.push((ok ? '✅' : '❌') + ' Letzter Lauf: ' + fmt(run.created_at) + ' (<a href=\"' + run.html_url + '\">' + esc(run.conclusion || run.status) + '</a>)' + (Date.parse(run.created_at) < since ? ' ⚠️ älter als 24 h' : ''));\n}\nlines.push('Gemergt (24 h): ' + merged.length);\nfor (const p of merged.slice(0, 10)) lines.push('• ' + prLink(p));\nlines.push('Offene PRs: ' + open.length);\nfor (const p of open.slice(0, 10)) lines.push('• ' + prLink(p));\nif (pending.length) { lines.push('Wartet auf deine Freigabe (Major): ' + pending.length); for (const t of pending) lines.push('• ' + esc(t)); }\nif (waiting.length) lines.push('Wartet auf Zeitfenster: ' + waiting.length);\nif (errored.length) { lines.push('❌ Fehler: ' + errored.length); for (const t of errored) lines.push('• ' + esc(t)); }\nfor (const t of problems) lines.push('⚠️ ' + esc(t.replace(/^⚠️\\s*/, '')));\nlines.push('<a href=\"https://github.com/' + cfg.repo + '/issues/' + cfg.dashboardIssue + '\">Dependency Dashboard</a>');\n\nlet text = lines.join('\\n');\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n…';\nreturn [{ json: { text } }];\n"
+        "jsCode": "// Baut den Tagesbericht aus VictoriaMetrics (ALERTS-Serie von vmalert) und der GitHub-API.\nconst cfg = $('Config').first().json;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst since = Date.now() - 24 * 3600 * 1000;\nconst fmt = d => new Date(d).toLocaleString('de-DE', { timeZone: cfg.timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });\nconst dur = m => m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min';\nconst sev = s => ({ critical: '🔴', warning: '🟠' }[s] || '🔵');\nconst target = l => l.instance || l.pool || l.name || l.job || '';\n\n// --- Alerts ---\nconst firingNow = ($('Alerts jetzt').first().json.data?.result) || [];\nconst fired24h = ($('Alerts 24h').first().json.data?.result) || [];\nconst key = l => [l.alertname, target(l)].join('|');\nconst nowKeys = new Set(firingNow.map(r => key(r.metric)));\nconst lines = ['<b>📋 Homelab-Tagesbericht ' + esc(new Date().toLocaleDateString('de-DE', { timeZone: cfg.timezone })) + '</b>', '', '<b>🚨 Alerts (24 h)</b>'];\nif (!fired24h.length && !firingNow.length) {\n  lines.push('✅ Keine Alerts.');\n} else {\n  const active = fired24h.filter(r => nowKeys.has(key(r.metric)));\n  const resolved = fired24h.filter(r => !nowKeys.has(key(r.metric)));\n  for (const r of firingNow.filter(r => !fired24h.some(f => key(f.metric) === key(r.metric)))) active.push({ metric: r.metric, value: [0, '1'] });\n  if (active.length) {\n    lines.push('Aktiv:');\n    for (const r of active) lines.push(sev(r.metric.severity) + ' ' + esc(r.metric.alertname) + ' ' + esc(target(r.metric)) + ' (seit ≥ ' + dur(Number(r.value[1])) + ')');\n  }\n  if (resolved.length) {\n    lines.push('Wieder gelöst:');\n    for (const r of resolved) lines.push('✔️ ' + esc(r.metric.alertname) + ' ' + esc(target(r.metric)) + ' (' + dur(Number(r.value[1])) + ' aktiv)');\n  }\n}\n\n// --- Renovate ---\nconst isBot = p => /renovate/i.test(p.user?.login || '');\nconst prLink = p => '<a href=\"' + p.html_url + '\">#' + p.number + '</a> ' + esc(p.title.replace(/^chore\\(deps\\): update /, ''));\nconst open = ($('PRs offen').first().json.body || []).filter(isBot);\nconst merged = ($('PRs geschlossen').first().json.body || []).filter(p => isBot(p) && p.merged_at && Date.parse(p.merged_at) >= since);\nconst body = $('Dependency Dashboard').first().json.body || '';\nconst section = name => {\n  const m = body.split(/^## /m).find(s => s.startsWith(name));\n  return m ? m.split('\\n').filter(l => /^ - \\[ \\] <!-- (approve|unschedule|retry|recreate)-branch/.test(l)).map(l => l.replace(/^ - \\[ \\] <!--.*?-->/, '').replace(/^chore\\(deps\\): update /, '')) : [];\n};\nconst pending = section('Pending Approval');\nconst waiting = section('Awaiting Schedule');\nconst errored = [...section('Errored'), ...section('PR Creation Errored')];\nconst problems = (body.split(/^## /m).find(s => s.startsWith('Repository Problems')) || '').split('\\n').filter(l => /^ - /.test(l)).map(l => l.replace(/^ - /, ''));\nconst run = ($('Renovate-Lauf').first().json.body?.workflow_runs || [])[0];\n\nlines.push('', '<b>📦 Renovate</b>');\nif (run) {\n  const ok = run.conclusion === 'success';\n  lines.push((ok ? '✅' : '❌') + ' Letzter Lauf: ' + fmt(run.created_at) + ' (<a href=\"' + run.html_url + '\">' + esc(run.conclusion || run.status) + '</a>)' + (Date.parse(run.created_at) < since ? ' ⚠️ älter als 24 h' : ''));\n}\nlines.push('Gemergt (24 h): ' + merged.length);\nfor (const p of merged.slice(0, 10)) lines.push('• ' + prLink(p));\n// Risiko-Bewertung (Renovate-Digest): neue Antworten von LM Studio übernehmen, dann offene PRs nach Risiko sortiert.\nconst store = $getWorkflowStaticData('global');\nstore.risk = store.risk || {};\nlet rated = [];\ntry { rated = $('LM Studio').all().map(i => i.json); } catch (e) { /* nichts zu bewerten, LM Studio lief nicht */ }\n$('Risiko vorbereiten').all().forEach((it, i) => {\n  const r = rated[i];\n  if (it.json.skip || !r || r.error) return;\n  const c = String(r.choices?.[0]?.message?.content || '').replace(/<think>[\\s\\S]*?(<\\/think>|$)/g, '');\n  const m = c.match(/\\{[\\s\\S]*\\}/);\n  try {\n    const j = JSON.parse(m[0]);\n    const risk = String(j.risk || '').toLowerCase();\n    if (['niedrig', 'mittel', 'hoch'].includes(risk)) store.risk[it.json.number] = { sha: it.json.sha, risk, reason: String(j.reason || '').slice(0, 140) };\n  } catch (e) { /* unbrauchbare Antwort, nächster Lauf versucht es wieder */ }\n});\nconst order = { hoch: 0, mittel: 1, niedrig: 2 };\nconst icon = { hoch: '🔴', mittel: '🟠', niedrig: '🟢' };\nconst cur = p => (store.risk[p.number]?.sha === p.head?.sha ? store.risk[p.number] : null);\nconst sorted = [...open].sort((a, b) => (order[cur(a)?.risk] ?? 3) - (order[cur(b)?.risk] ?? 3) || a.number - b.number);\nconst n = k => open.filter(p => cur(p)?.risk === k).length;\nlines.push('Offene PRs: ' + open.length + (open.length ? ' (🔴 ' + n('hoch') + ' · 🟠 ' + n('mittel') + ' · 🟢 ' + n('niedrig') + ', Risiko von LM Studio)' : ''));\nfor (const p of sorted.slice(0, 12)) {\n  const r = cur(p);\n  lines.push((r ? icon[r.risk] : '⚪') + ' ' + prLink(p) + (r?.reason ? '\\n   <i>' + esc(r.reason) + '</i>' : r ? '' : ' <i>(noch nicht bewertet)</i>'));\n}\nif (sorted.length > 12) lines.push('<i>… und ' + (sorted.length - 12) + ' weitere</i>');\nif (pending.length) { lines.push('Wartet auf deine Freigabe (Major): ' + pending.length); for (const t of pending) lines.push('• ' + esc(t)); }\nif (waiting.length) lines.push('Wartet auf Zeitfenster: ' + waiting.length);\nif (errored.length) { lines.push('❌ Fehler: ' + errored.length); for (const t of errored) lines.push('• ' + esc(t)); }\nfor (const t of problems) lines.push('⚠️ ' + esc(t.replace(/^⚠️\\s*/, '')));\nlines.push('<a href=\"https://github.com/' + cfg.repo + '/issues/' + cfg.dashboardIssue + '\">Dependency Dashboard</a>');\n\nlet text = lines.join('\\n');\nif (text.length > 4000) text = text.slice(0, 3990) + '\\n…';\nreturn [{ json: { text } }];\n"
       },
       "id": "a1000000-0000-4000-8000-000000000009",
       "name": "Bericht bauen",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1760,
+        2420,
         0
       ]
     },
@@ -332,10 +356,79 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        1980,
+        2640,
         0
       ],
       "webhookId": "a1000000-0000-4000-8000-00000000000b"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Renovate-Digest: jede offene Renovate-PR wird einmal von LM Studio (lokal, kein Cloud-Modell) auf ihr Risiko\n// bewertet, anhand von Titel, Update-Tabelle und Release Notes aus dem PR-Text. Bewertungen liegen in Static Data\n// (je PR + Commit), neue Commits auf der PR werden neu bewertet. Gibt es nichts zu bewerten, geht ein Item {skip} weiter.\nconst cfg = $('Config').first().json;\nconst isBot = p => /renovate/i.test(p.user?.login || '');\nconst open = ($('PRs offen').first().json.body || []).filter(isBot);\nconst store = $getWorkflowStaticData('global');\nstore.risk = store.risk || {};\nconst openNrs = new Set(open.map(p => String(p.number)));\nfor (const k of Object.keys(store.risk)) if (!openNrs.has(k)) delete store.risk[k];\n\nconst clean = b => String(b || '')\n  .replace(/<!--[\\s\\S]*?-->/g, '')\n  .replace(/!\\[[^\\]]*\\]\\([^)]*\\)/g, '')          // Badges\n  .replace(/<\\/?(details|summary|p|div|br|img|sup|sub|code|b|i|a)[^>]*>/gi, ' ')\n  .replace(/\\n#+ Configuration[\\s\\S]*$/, '')        // Renovate-Fußzeile (Konfiguration, Rebase-Hinweise)\n  .replace(/^---$/gm, '')\n  .replace(/\\n{3,}/g, '\\n\\n').trim();\n\nconst system = [\n  'Du bewertest Dependency-Updates (Renovate-PRs) für ein Homelab: Docker-Compose-Stacks auf TrueNAS, Arcane deployt den main-Branch sofort nach dem Merge.',\n  'Antworte nur mit einem JSON-Objekt, ohne Markdown: {\"risk\":\"niedrig|mittel|hoch\",\"reason\":\"<höchstens 110 Zeichen auf Deutsch>\"}.',\n  'hoch: Breaking Changes, nötige Config- oder Env-Änderungen, Datenbank- oder Datenmigration, Major-Sprung einer Datenbank, entfernte Funktionen, Änderungen an Auth, Proxy oder Netzwerk.',\n  'mittel: Minor-Update einer App mit eigener Datenbank, geänderte Standardwerte, neue Pflicht-Abhängigkeiten, wenig oder keine Release Notes bei einem Major.',\n  'niedrig: Patch, Digest, reine Bugfixes oder Sicherheitsfixes ohne Breaking Changes.',\n  'Nenne im Grund das Konkrete (z. B. \"Postgres 17→18 braucht pg_upgrade\", \"nur Bugfixes\"). Erfinde nichts, was nicht im Text steht.',\n].join('\\n');\n\nconst todo = open.filter(p => store.risk[p.number]?.sha !== p.head?.sha).slice(0, cfg.maxRatePerRun);\nif (!todo.length) return [{ json: { skip: true } }];\nreturn todo.map(p => ({ json: {\n  skip: false, number: p.number, sha: p.head?.sha,\n  payload: { model: cfg.model, temperature: 0.1, max_tokens: cfg.maxTokens, messages: [\n    { role: 'system', content: system },\n    { role: 'user', content: 'PR #' + p.number + ': ' + p.title + '\\nLabels: ' + (p.labels || []).map(l => l.name).join(', ') + '\\n\\n' + clean(p.body).slice(0, 7000) },\n  ] },\n} }));\n"
+      },
+      "id": "a1000000-0000-4000-8000-0000000000a1",
+      "name": "Risiko vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "r1",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-0000000000a2",
+      "name": "Bewerten?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.lmUrl }}/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "a1000000-0000-4000-8000-0000000000a3",
+      "name": "LM Studio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        -100
+      ],
+      "onError": "continueRegularOutput"
     }
   ],
   "connections": {
@@ -420,7 +513,7 @@
       "main": [
         [
           {
-            "node": "Bericht bauen",
+            "node": "Risiko vorbereiten",
             "type": "main",
             "index": 0
           }
@@ -432,6 +525,46 @@
         [
           {
             "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risiko vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Bewerten?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bewerten?": {
+      "main": [
+        [
+          {
+            "node": "LM Studio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LM Studio": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
             "type": "main",
             "index": 0
           }

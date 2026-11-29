@@ -91,12 +91,14 @@ Arcane deployt sie nicht. Einrichtung steht im [README](https://github.com/appwe
 
 | Workflow | Was er tut |
 |---|---|
-| `tagesbericht.json` | 07:30 Telegram-Bericht: Alarme der letzten 24 h + Renovate-Status |
+| `tagesbericht.json` | 07:30 Telegram-Bericht: Alarme der letzten 24 h + Renovate-Digest (offene PRs mit Risiko von LM Studio) |
 | `github-prs.json` | meldet neue PRs in `homelab-gitops` nach Telegram |
 | `alert-erklaerer.json` | holt bei jedem Alarm die Logs aus Loki und lässt LM Studio erklären, Antwort als zweite Telegram-Nachricht |
 | `paperless-fristen.json` | 08:00 Telegram: fällige/überfällige Rechnungen (7 Tage) und Vertragsfristen aus Paperless, nur wenn etwas ansteht |
 | `paperless-monatsbericht.json` | am 1. um 08:15: Rechnungen des Vormonats mit Summe, offene Rechnungen, Fristen in 90 Tagen, Steuer-Stand |
 | `lokalnachrichten.json` | 07:00 Telegram: neue Meldungen über Ramelsloh und Seevetal (Google News, SearXNG, harburg-aktuell.de), von LM Studio nach Themen zusammengefasst |
+| `morgenbrief.json` | werktags 06:15 (Wochenende 08:00): Wetter Ramelsloh, DWD-Warnungen, Autobahn A1/A7/A39/A253, S-Bahn ab Harburg, ein Satz von LM Studio |
+| `backup-wochenbericht.json` | sonntags 09:00: restic → B2, ZFS-Snapshots und Replikation, Pools, nächster Restore-Drill |
 
 ## Stolperfallen
 

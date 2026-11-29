@@ -13,6 +13,13 @@ Jeden Morgen um 7:30 kommt eine Telegram-Nachricht mit diesen Inhalten:
 - **Renovate**: der letzte Lauf, gemergte PRs (24 h), offene PRs, Majors, die auf Freigabe
   warten, Updates, die auf das Zeitfenster warten, Fehler und Repository-Probleme. Quelle ist die
   GitHub-API ohne Token, weil das Repo öffentlich ist (60 Anfragen pro Stunde, der Bericht braucht 4).
+- **Renovate-Digest**: jede offene Renovate-PR bewertet LM Studio auf dem Mac Studio (`prism-ml/bonsai-27b`,
+  kein Cloud-Modell) einmal als 🔴 hoch, 🟠 mittel oder 🟢 niedrig, mit einem kurzen Grund. Grundlage sind Titel,
+  Update-Tabelle und Release Notes aus dem PR-Text. Die PRs stehen nach Risiko sortiert im Bericht. Bewertungen
+  merkt sich der Workflow (*Static Data*, je PR und Commit, nur bei aktiven Läufen); bekommt eine PR neue Commits,
+  wird sie neu bewertet. Pro Lauf höchstens `maxRatePerRun` (8) neue Bewertungen, der Rest kommt am nächsten Tag.
+  Ist LM Studio aus, steht bei den PRs „noch nicht bewertet“, der Bericht kommt trotzdem. Die Bewertung ist eine
+  Lesehilfe: Automerge (Patch, Digest) läuft unabhängig davon weiter.
 
 Einrichtung nach dem Import:
 
@@ -25,6 +32,9 @@ Einrichtung nach dem Import:
 3. Mit *Execute workflow* einmal testen, dann den Workflow auf **Active** stellen.
 
 Uhrzeit ändern: Node **Täglich 7:30** (Cron, Zeitzone Europe/Berlin).
+
+Update auf den Renovate-Digest: neue Fassung importieren, Credentials (Observability lesen, Telegram) und `chatId`
+wie oben setzen, aktivieren und den alten Workflow deaktivieren. LM Studio braucht kein Credential.
 
 ## github-prs.json: neue PRs nach Telegram
 
@@ -138,6 +148,57 @@ Einrichtung nach dem Import:
 
 Weitere Orte (z. B. Ortsteile wie Hittfeld, Maschen, Meckelfeld): an `terms` anhängen. Uhrzeit: Node **Täglich 7:00**.
 
+## morgenbrief.json: Wetter und Pendeln
+
+Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr):
+
+- **Wetter** für Ramelsloh von Open-Meteo (DWD-Modell ICON): Tagesspanne, Regen, Böen, je ein Block für morgens
+  (6–9 Uhr) und nachmittags (16–19 Uhr), mit „⚠️ Glätte möglich“ bei ≤ 1 °C und Niederschlag oder Nebel.
+- **DWD-Warnungen** über Bright Sky (`api.brightsky.dev`) für alle Orte in `places` (Ramelsloh, Stelle, Harburg,
+  Hamburg, Stade). Gleiche Warnungen für mehrere Orte stehen nur einmal da.
+- **Autobahn** (werktags) aus der API der Autobahn GmbH (`verkehr.autobahn.de`) für `roads` (A1 A7 A39 A253): Staus
+  und Warnungen, Sperrungen ab heute und Baustellen, die in den letzten `roadworksNewDays` Tagen begonnen haben.
+  Nur Meldungen innerhalb von `bbox` (Süd, West, Nord, Ost), also ungefähr Ramelsloh, Stelle und Harburg.
+- **S-Bahn** (werktags) ab Hamburg-Harburg (P+R), Abfahrten ab `trainTime` für `trainWindowMin` Minuten über
+  `v6.db.transport.rest` (DB-Daten, inklusive S-Bahn Hamburg): Verspätung, Ausfälle, Gleiswechsel und
+  Störungshinweise, getrennt nach Richtung (`trainGroups`, Name=Regex auf die Zielangabe).
+- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab;
+  ist LM Studio aus, fehlt nur dieser Satz.
+
+Alles ohne Konto oder Token. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
+`transport.rest` ist ein Community-Dienst und fällt gelegentlich aus.
+
+Einrichtung nach dem Import:
+
+1. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` eintragen.
+2. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
+3. Einmal *Execute workflow*, dann **Active**.
+
+## backup-wochenbericht.json: Backup-Wochenbericht
+
+Sonntags um 9:00 (nach Backup 03:30 inklusive `restic check` und Replikation 04:30). Oben steht, ob alles grün ist
+oder welche Punkte zu prüfen sind, darunter:
+
+- **Offsite (restic → B2)**: letzter Erfolg, erfolgreiche Läufe in 7 Tagen, Repo-Größe in B2 mit Änderung zur
+  Vorwoche, Upload und Dauer der letzten Nacht, letzter `restic check`.
+- **ZFS lokal**: Alter der Replikas auf `backup/replica`, Snapshots je Quell-Dataset, Zustand und freier Platz der Pools.
+- **Backup-Alerts** der Woche (OffsiteBackup*, ReplicaBackup*, Zpool*, PoolSpace*), falls welche liefen.
+- **Restore-Drill**: das letzte Datum aus dem [Drill-Protokoll](../../../docs/backup/restore.md#drill-protokoll)
+  (liest die Datei aus `main` auf GitHub) plus `drillIntervalDays` (90). Ab 14 Tagen vorher kommt ein ⏰ mit Link.
+  Nach einem Drill reicht also der neue Eintrag im Protokoll.
+
+Die Zahlen kommen aus den Textfiles, die `docs/nas-backup/backup-offsite.sh` für node-exporter schreibt, gelesen über
+vmauth wie beim Tagesbericht. Größen, Check und Snapshot-Zahlen gibt es erst, wenn die neue Fassung des Skripts auf dem
+NAS liegt; bis dahin steht ein Hinweis im Bericht.
+
+Einrichtung:
+
+1. Skript aufs NAS (vom Mac): `scp docs/nas-backup/backup-offsite.sh truenas.server:/tmp/` und dann auf dem NAS
+   `sudo install -m 755 /tmp/backup-offsite.sh /mnt/backup/scripts/nas-backup/backup-offsite.sh`.
+2. Workflow importieren. Im Node **Metriken** das Credential **Observability lesen** wählen, im Node **Telegram**
+   das Telegram-Credential, im Node **Config** die `chatId`.
+3. Einmal *Execute workflow*, dann **Active**.
+
 ## Zugriff auf Metriken und Logs
 
 VictoriaMetrics, Loki und Alertmanager hängen nicht im Netz `edge-n8n`. n8n liest Metriken und Logs nur über
@@ -148,5 +209,5 @@ n8n-Member (z. B. aus der Gruppe `devs`) nicht an alle Logs und kann keine Alert
    dann `scripts/render-env.sh observability` in die Arcane-Env von `observability`.
 2. In n8n als **Owner** ein Credential *Header Auth* anlegen: Name **Observability lesen**, Header
    `Authorization`, Value `Bearer <Token>`. **Nicht** mit anderen Benutzern teilen.
-3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht) und **Loki-Logs** (Alert-Erklärer) dieses
+3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht), **Metriken** (Backup-Wochenbericht) und **Loki-Logs** (Alert-Erklärer) dieses
    Credential wählen. `vmUrl`/`lokiUrl` im Node **Config** sind `http://vmauth:8427`.

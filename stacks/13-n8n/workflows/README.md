@@ -27,6 +27,18 @@ curl -s "https://api.telegram.org/bot$(op read op://AppsFab/homelab-alerting/tel
 
 Bei bestehenden Workflows reicht es, die `chatId` im Node **Config** zu ändern und zu speichern.
 
+### Import mit eingesetzten Chat-IDs
+
+Statt die Platzhalter nach dem Import in jedem Node zu ersetzen, setzt ein Skript auf dem Mac die IDs aus 1Password ein:
+
+```bash
+scripts/render-n8n-workflows.sh               # alle Vorlagen nach ~/Downloads/n8n-workflows/
+scripts/render-n8n-workflows.sh morgenbrief   # nur eine
+```
+
+Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/`. Nur noch die Credentials zuordnen.
+Die erzeugten Dateien enthalten echte Chat-IDs: nach dem Import löschen und nicht ins Repo kopieren.
+
 ## tagesbericht.json — täglicher Alert- und Renovate-Bericht
 
 Jeden Morgen um 7:30 kommt eine Telegram-Nachricht mit diesen Inhalten:

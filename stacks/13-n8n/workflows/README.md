@@ -183,20 +183,26 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
 - **Autobahn** (werktags) aus der API der Autobahn GmbH (`verkehr.autobahn.de`) für `roads` (A1 A7 A39 A253): Staus
   und Warnungen, Sperrungen ab heute und Baustellen, die in den letzten `roadworksNewDays` Tagen begonnen haben.
   Nur Meldungen innerhalb von `bbox` (Süd, West, Nord, Ost), also ungefähr Ramelsloh, Stelle und Harburg.
-- **S-Bahn** (werktags) ab Hamburg-Harburg (P+R), Abfahrten ab `trainTime` für `trainWindowMin` Minuten über
-  `v6.db.transport.rest` (DB-Daten, inklusive S-Bahn Hamburg): Verspätung, Ausfälle, Gleiswechsel und
-  Störungshinweise, getrennt nach Richtung (`trainGroups`, Name=Regex auf die Zielangabe).
+- **S-Bahn** (werktags) ab Hamburg-Harburg (P+R, EVA `trainStopEva` 8000147), Abfahrten ab `trainTime` für
+  `trainWindowMin` Minuten aus der offiziellen **DB Timetables API** (DB API Marketplace, Plan *Free*): Fahrplan je Stunde
+  (`/plan`) plus Änderungen (`/fchg`) mit Verspätung, Ausfall und Gleiswechsel, getrennt nach Richtung (`trainGroups`,
+  Name=Regex auf das Ziel). Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
 - Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab;
   ist LM Studio aus, fehlt nur dieser Satz.
 
-Alles ohne Konto oder Token. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
-`transport.rest` ist ein Community-Dienst und fällt gelegentlich aus.
+Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
+(Bis 2026-11 lief die Bahn über `v6.db.transport.rest`; den Community-Dienst gibt es nicht mehr.)
 
 Einrichtung nach dem Import:
 
-1. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` eintragen.
-2. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
-3. Einmal *Execute workflow*, dann **Active**.
+1. DB-Zugang: auf https://developers.deutschebahn.com/db-api-marketplace registrieren, eine Anwendung anlegen
+   (z. B. `homelab-n8n`), die API **Timetables** im Plan *Free* abonnieren. Client-ID und API-Key in 1Password
+   `homelab-n8n/db-api-client-id` und `db-api-key`.
+2. In n8n als **Owner** ein Credential *Custom Auth* anlegen, Name **DB API**, JSON:
+   `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. Im Node **Bahn abrufen** wählen.
+3. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` (Familie) eintragen.
+4. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
+5. Test am Wochenende: `forceWorkday` auf true, *Execute workflow*, danach wieder false. Dann **Active**.
 
 ## backup-wochenbericht.json: Backup-Wochenbericht
 

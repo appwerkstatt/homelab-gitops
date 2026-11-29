@@ -57,6 +57,13 @@ mkdir -p "$TEXTFILE_DIR"
     echo "homelab_zfs_snapshot_count{dataset=\"$d\"} $(printf '%s\n' "$c" | wc -l)"
     echo "homelab_zfs_snapshot_newest_timestamp_seconds{dataset=\"$d\"} $(printf '%s\n' "$c" | tail -1)"
   done
+  # Pool-Kapazität: node_filesystem_size_bytes des Root-Datasets taugt dafür nicht (zeigt immer ~100 % frei).
+  echo '# TYPE homelab_zpool_size_bytes gauge'
+  echo '# TYPE homelab_zpool_free_bytes gauge'
+  zpool list -Hp -o name,size,free 2>/dev/null | while read -r p size free; do
+    echo "homelab_zpool_size_bytes{zpool=\"$p\"} $size"
+    echo "homelab_zpool_free_bytes{zpool=\"$p\"} $free"
+  done || true
 } > "$TEXTFILE_DIR/.backup-snapshots.prom.tmp" && mv "$TEXTFILE_DIR/.backup-snapshots.prom.tmp" "$TEXTFILE_DIR/backup-snapshots.prom" || true
 trap 'hc /fail' ERR        # ping the dead-man's-switch on any failure (if configured)
 

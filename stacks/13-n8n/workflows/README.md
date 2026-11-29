@@ -189,7 +189,8 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
   Nur `trainTypes` (S-Bahn, Regio; kein Fernverkehr). Getrennt nach Richtung über `trainGroups` (Name=Regex auf das Ziel):
   „Stade“ sind Züge, die Stade wirklich erreichen (S5 Stade, metronom RE5 Cuxhaven); S-Bahnen, die in Neugraben enden,
   zählen weder dazu noch zu „Hamburg“. Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
-- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab.
+- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle), mit `qwen2.5-14b-instruct`
+  (kein Reasoning-Modell, antwortet in Sekunden; `maxTokens` 300). `useLlm = false` schaltet das ab.
   Antwortet LM Studio nicht innerhalb von 90 Sekunden (aus, Modell nicht geladen), fehlt nur dieser Satz.
 
 **Auf Abruf:** `/verkehr` (oder `/morgenbrief`) im Familien- oder Admin-Chat schickt sofort einen Brief „🚦 Verkehr jetzt“

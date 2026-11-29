@@ -140,13 +140,13 @@
             {
               "id": "m16",
               "name": "model",
-              "value": "prism-ml/bonsai-27b",
+              "value": "qwen2.5-14b-instruct",
               "type": "string"
             },
             {
               "id": "m17",
               "name": "maxTokens",
-              "value": 4096,
+              "value": 300,
               "type": "number"
             },
             {

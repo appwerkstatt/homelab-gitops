@@ -167,6 +167,9 @@ services:
       - -notifier.url=http://alertmanager:9093
       - -rule=/etc/vmalert/alerts.yml
       - -evaluationInterval=1m
+      # Regeln neu einlesen, wenn sich alerts.yml ändert: Arcane erstellt den Container bei reinen
+      # Datei-Änderungen nicht neu, ohne das bliebe vmalert auf dem alten Stand (so fehlte der Watchdog).
+      - -configCheckInterval=1m
       - -external.url=https://grafana.${LAB_DOMAIN}
     volumes:
       - ./config/alerts.yml:/etc/vmalert/alerts.yml:ro

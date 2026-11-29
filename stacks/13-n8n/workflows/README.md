@@ -36,7 +36,9 @@ scripts/render-n8n-workflows.sh               # alle Vorlagen nach ~/Downloads/n
 scripts/render-n8n-workflows.sh morgenbrief   # nur eine
 ```
 
-Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/`. Nur noch die Credentials zuordnen.
+Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/` (nicht die Datei im Repo, dort stehen
+nur Platzhalter). Nur noch die Credentials zuordnen; der Schritt „`chatId` eintragen“ in den Anleitungen unten entfällt.
+Bei einem Update den alten Workflow mit gleichem Namen vorher **löschen**, sonst verwechselt man die beiden leicht.
 Die erzeugten Dateien enthalten echte Chat-IDs: nach dem Import löschen und nicht ins Repo kopieren.
 
 ## tagesbericht.json — täglicher Alert- und Renovate-Bericht
@@ -208,25 +210,6 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
   (kein Reasoning-Modell, antwortet in Sekunden; `maxTokens` 300). `useLlm = false` schaltet das ab.
   Antwortet LM Studio nicht innerhalb von 90 Sekunden (aus, Modell nicht geladen), fehlt nur dieser Satz.
 
-**Auf Abruf:** `/verkehr` (oder `/morgenbrief`) im Familien- oder Admin-Chat schickt sofort einen Brief „🚦 Verkehr jetzt“
-mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende, ohne LM-Studio-Satz
-(damit die Antwort in Sekunden kommt). Nur Chats in `allowedChatIds`
-(Node **Einstellungen**, durch Leerzeichen getrennt) bekommen eine Antwort, alles andere ignoriert der Node **Config**.
-Der Node **Telegram-Befehl** registriert beim Aktivieren den Webhook des Bots auf
-`https://hooks.appsfab.org/webhook/<id>/webhook` (Tunnel, Pfad `/webhook/` ist freigegeben). Ein Bot kann nur einen Webhook
-haben: Danach liefert `getUpdates` (Chat-IDs holen, siehe oben) nichts mehr; Chat-IDs stehen dann in den Executions dieses
-Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine normalen Nachrichten.
-
-**Für einen Ort:** `/verkehr 53.46, 9.98` (auch `53,46 9,98`) oder im Chat mit dem Bot 📎 → **Standort** teilen (im
-Privatchat reichen auch Koordinaten ohne `/verkehr`). Dann kommt „📍 Verkehr am Standort“ mit Wetter und DWD-Warnungen für
-diesen Punkt, Autobahn-Meldungen im Umkreis von ca. 15 km (Autobahnen aus `locationRoads`) und den Abfahrten am nächsten
-Bahnhof aus der festen Liste `stations` (`Name=EVA@Breite,Länge; …`, Raum Hamburg, Harburg, Stade, Lüneburg, Buchholz),
-höchstens `stationRadius` Meter (15 km) entfernt, ohne Richtungsgruppen. Weiter weg steht „kein Bahnhof aus der Liste“.
-Einen Bahnhof ergänzen (z. B. Maschen oder Stelle): EVA-Nummer aus einer OpenBoards-Antwort (`stopPlaces[].evaNumber`)
-oder der DB-Bahnhofsliste nehmen, Koordinaten aus einer Karte, und in `stations` anhängen. (Öffentliche Overpass-Server
-waren zu oft voll, RIS::Stations und StaDa haben keinen kostenlosen Plan.) Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
-(BotFather → `/setprivacy` → Disable); `/verkehr <Koordinaten>` geht immer.
-
 Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
 (`v6.db.transport.rest` gibt es nicht mehr, und die DB Timetables API nimmt seit 2026-11 keine neuen Abos an und wird
 etwa Mitte 2027 abgeschaltet; deshalb OpenBoards.)
@@ -238,11 +221,9 @@ Einrichtung nach dem Import:
    `homelab-n8n/db-api-client-id` und `db-api-key`.
 2. In n8n als **Owner** ein Credential *Custom Auth* anlegen, Name **DB API**, JSON:
    `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. Im Node **Bahn abrufen** wählen.
-3. In den Nodes **Telegram** und **Telegram-Befehl** das Telegram-Credential wählen, im Node **Einstellungen** die `chatId`
-   (Familie) und `allowedChatIds` (Familie und Admin) eintragen.
+3. Im Node **Telegram** das Telegram-Credential wählen (die `chatId` setzt `scripts/render-n8n-workflows.sh`).
 4. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
-5. Test am Wochenende: `forceWorkday` (Node **Einstellungen**) auf true, *Execute workflow*, danach wieder false. Dann **Active**
-   und in der Familiengruppe `/verkehr` schreiben.
+5. Test am Wochenende: `forceWorkday` (Node **Einstellungen**) auf true, *Execute workflow*, danach wieder false. Dann **Active**.
 
 ## backup-wochenbericht.json: Backup-Wochenbericht
 

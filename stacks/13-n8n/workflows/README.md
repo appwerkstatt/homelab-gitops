@@ -183,26 +183,39 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
 - **Autobahn** (werktags) aus der API der Autobahn GmbH (`verkehr.autobahn.de`) für `roads` (A1 A7 A39 A253): Staus
   und Warnungen, Sperrungen ab heute und Baustellen, die in den letzten `roadworksNewDays` Tagen begonnen haben.
   Nur Meldungen innerhalb von `bbox` (Süd, West, Nord, Ost), also ungefähr Ramelsloh, Stelle und Harburg.
-- **S-Bahn** (werktags) ab Hamburg-Harburg (P+R, EVA `trainStopEva` 8000147), Abfahrten ab `trainTime` für
-  `trainWindowMin` Minuten aus der offiziellen **DB Timetables API** (DB API Marketplace, Plan *Free*): Fahrplan je Stunde
-  (`/plan`) plus Änderungen (`/fchg`) mit Verspätung, Ausfall und Gleiswechsel, getrennt nach Richtung (`trainGroups`,
-  Name=Regex auf das Ziel). Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
+- **S-Bahn/Regio** (werktags) ab Hamburg-Harburg (P+R, EVA `trainStopEva` 8000147, inklusive S-Bahn-Station 8098147),
+  Abfahrten ab `trainTime` für `trainWindowMin` Minuten aus der offiziellen **DB OpenBoards API** (DB API Marketplace,
+  Plan *Free*, 10 Anfragen/s): eine POST-Abfrage je 30 Minuten, mit Verspätung, Ausfall, Gleiswechsel und Störungshinweisen.
+  Nur `trainTypes` (S-Bahn, Regio; kein Fernverkehr). Getrennt nach Richtung über `trainGroups` (Name=Regex auf das Ziel):
+  „Stade“ sind Züge, die Stade wirklich erreichen (S5 Stade, metronom RE5 Cuxhaven); S-Bahnen, die in Neugraben enden,
+  zählen weder dazu noch zu „Hamburg“. Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
 - Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab;
   ist LM Studio aus, fehlt nur dieser Satz.
 
+**Auf Abruf:** `/verkehr` (oder `/morgenbrief`) im Familien- oder Admin-Chat schickt sofort einen Brief „🚦 Verkehr jetzt“
+mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende. Nur Chats in `allowedChatIds`
+(Node **Einstellungen**, durch Leerzeichen getrennt) bekommen eine Antwort, alles andere ignoriert der Node **Config**.
+Der Node **Telegram-Befehl** registriert beim Aktivieren den Webhook des Bots auf
+`https://hooks.appsfab.org/webhook/<id>/webhook` (Tunnel, Pfad `/webhook/` ist freigegeben). Ein Bot kann nur einen Webhook
+haben: Danach liefert `getUpdates` (Chat-IDs holen, siehe oben) nichts mehr; Chat-IDs stehen dann in den Executions dieses
+Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine normalen Nachrichten.
+
 Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
-(Bis 2026-11 lief die Bahn über `v6.db.transport.rest`; den Community-Dienst gibt es nicht mehr.)
+(`v6.db.transport.rest` gibt es nicht mehr, und die DB Timetables API nimmt seit 2026-11 keine neuen Abos an und wird
+etwa Mitte 2027 abgeschaltet; deshalb OpenBoards.)
 
 Einrichtung nach dem Import:
 
 1. DB-Zugang: auf https://developers.deutschebahn.com/db-api-marketplace registrieren, eine Anwendung anlegen
-   (z. B. `homelab-n8n`), die API **Timetables** im Plan *Free* abonnieren. Client-ID und API-Key in 1Password
+   (z. B. `homelab-n8n`), die API **OpenBoards** im Plan *Free* abonnieren. Client-ID und API-Key in 1Password
    `homelab-n8n/db-api-client-id` und `db-api-key`.
 2. In n8n als **Owner** ein Credential *Custom Auth* anlegen, Name **DB API**, JSON:
    `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. Im Node **Bahn abrufen** wählen.
-3. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` (Familie) eintragen.
+3. In den Nodes **Telegram** und **Telegram-Befehl** das Telegram-Credential wählen, im Node **Einstellungen** die `chatId`
+   (Familie) und `allowedChatIds` (Familie und Admin) eintragen.
 4. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
-5. Test am Wochenende: `forceWorkday` auf true, *Execute workflow*, danach wieder false. Dann **Active**.
+5. Test am Wochenende: `forceWorkday` (Node **Einstellungen**) auf true, *Execute workflow*, danach wieder false. Dann **Active**
+   und in der Familiengruppe `/verkehr` schreiben.
 
 ## backup-wochenbericht.json: Backup-Wochenbericht
 

@@ -88,6 +88,8 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST https://hooks.appsfab.org/webho
 
 Die JSON-Dateien in [`stacks/13-n8n/workflows/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/13-n8n/workflows) werden **von Hand** importiert;
 Arcane deployt sie nicht. Einrichtung steht im [README](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/13-n8n/workflows/README.md).
+Telegram hat drei Chats: **Admin** (Homelab, Alerts), **Familie** (Morgenbrief, Lokalnachrichten) und **Haushalt**
+(Christian + Frau: Paperless-Fristen und -Monatsbericht), siehe README → *Telegram-Chats*.
 
 | Workflow | Was er tut |
 |---|---|

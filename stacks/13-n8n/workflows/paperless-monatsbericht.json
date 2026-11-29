@@ -28,7 +28,7 @@
             {
               "id": "c1",
               "name": "chatId",
-              "value": "TELEGRAM_CHAT_ID",
+              "value": "TELEGRAM_HOUSEHOLD_CHAT_ID",
               "type": "string"
             },
             {

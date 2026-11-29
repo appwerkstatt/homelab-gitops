@@ -3,6 +3,30 @@
 Arcane deployt diese Dateien nicht in n8n. Sie liegen hier zum Versionieren und werden von Hand importiert:
 n8n → *Workflows → Create → ⋯ → Import from File*.
 
+## Telegram-Chats
+
+Alle Workflows nutzen denselben Bot (Credential *Telegram API*, Token `homelab-alerting/telegram-bot-token`), aber
+drei Chats. Die `chatId` steht im Node **Config** bzw. **Telegram**; der Platzhalter beim Import zeigt, welcher Chat gemeint ist.
+
+| Chat | 1Password (`homelab-alerting/…`) | Platzhalter | Workflows |
+|---|---|---|---|
+| **Admin** (nur Christian) | `telegram-chat-id` | `TELEGRAM_CHAT_ID` | Tagesbericht, Backup-Wochenbericht, GitHub-PRs, Alert-Erklärer, Alertmanager |
+| **Familie** (Gruppe mit allen) | `telegram-family-chat-id` | `TELEGRAM_FAMILY_CHAT_ID` | Morgenbrief, Lokalnachrichten |
+| **Haushalt** (Christian + Frau) | `telegram-household-chat-id` | `TELEGRAM_HOUSEHOLD_CHAT_ID` | Paperless-Fristen, Paperless-Monatsbericht |
+
+Haushalt passt zum Rechtekonzept: Paperless-Rechnungen und -Verträge sehen nur Christian und seine Frau, nicht die Kinder.
+Homelab-Meldungen und Alerts bleiben im Admin-Chat.
+
+Gruppe anlegen: in Telegram Gruppe erstellen, Mitglieder und den Bot einladen, in der Gruppe einmal `/start` schreiben,
+dann die (negative) Chat-ID holen und in 1Password ablegen:
+
+```bash
+curl -s "https://api.telegram.org/bot$(op read op://AppsFab/homelab-alerting/telegram-bot-token)/getUpdates" \
+  | python3 -c 'import sys,json; [print(u["message"]["chat"]["id"], u["message"]["chat"].get("title")) for u in json.load(sys.stdin)["result"] if "message" in u]'
+```
+
+Bei bestehenden Workflows reicht es, die `chatId` im Node **Config** zu ändern und zu speichern.
+
 ## tagesbericht.json — täglicher Alert- und Renovate-Bericht
 
 Jeden Morgen um 7:30 kommt eine Telegram-Nachricht mit diesen Inhalten:

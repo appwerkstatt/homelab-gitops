@@ -32,7 +32,7 @@
             {
               "id": "m1",
               "name": "chatId",
-              "value": "TELEGRAM_CHAT_ID",
+              "value": "TELEGRAM_FAMILY_CHAT_ID",
               "type": "string"
             },
             {
@@ -114,6 +114,12 @@
               "type": "boolean"
             },
             {
+              "id": "m19",
+              "name": "forceWorkday",
+              "value": false,
+              "type": "boolean"
+            },
+            {
               "id": "m15",
               "name": "lmUrl",
               "value": "http://192.168.80.30:1234/v1",
@@ -152,7 +158,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Baut aus Config die Abrufe: Wetter (Open-Meteo, DWD-Modell ICON), DWD-Warnungen (Bright Sky) je Ort,\n// am Werktag dazu Autobahn-Meldungen (verkehr.autobahn.de) und S-Bahn/Regio-Abfahrten (transport.rest).\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !['Sat', 'Sun'].includes(wd);\nconst places = String(cfg.places).split(';').map(s => s.trim()).filter(Boolean).map(s => {\n  const [name, ll] = s.split('='); const [lat, lon] = ll.split(',').map(Number); return { name: name.trim(), lat, lon };\n});\nconst home = places[0];\nconst out = [];\nout.push({ json: { kind: 'weather', source: 'Wetter', url: 'https://api.open-meteo.com/v1/forecast?latitude=' + home.lat + '&longitude=' + home.lon +\n  '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m' +\n  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset' +\n  '&forecast_days=1&timezone=' + encodeURIComponent(tz) } });\nfor (const p of places) out.push({ json: { kind: 'dwd', source: 'DWD ' + p.name, place: p.name,\n  url: 'https://api.brightsky.dev/alerts?lat=' + p.lat + '&lon=' + p.lon } });\nif (workday) {\n  for (const road of String(cfg.roads).split(/[\\s,]+/).filter(Boolean)) for (const svc of ['warning', 'closure', 'roadworks'])\n    out.push({ json: { kind: 'autobahn', svc, road, source: road + ' ' + svc, url: 'https://verkehr.autobahn.de/o/autobahn/' + road + '/services/' + svc } });\n  if (cfg.trainStop) {\n    const off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\n    const day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\n    const when = day + 'T' + cfg.trainTime + ':00' + off;\n    out.push({ json: { kind: 'train', source: 'Abfahrten ' + cfg.trainStopName, url: cfg.trainApi + '/stops/' + cfg.trainStop + '/departures?when=' + encodeURIComponent(when) +\n      '&duration=' + cfg.trainWindowMin + '&results=60&remarks=true&bus=false&ferry=false&subway=false&tram=false&taxi=false&national=false&nationalExpress=false' } });\n  }\n}\nreturn out;\n"
+        "jsCode": "// Baut aus Config die Abrufe: Wetter (Open-Meteo, DWD-Modell ICON), DWD-Warnungen (Bright Sky) je Ort,\n// am Werktag dazu Autobahn-Meldungen (verkehr.autobahn.de) und S-Bahn/Regio-Abfahrten (transport.rest).\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);   // forceWorkday: Verkehr/Bahn am Wochenende testen\nconst places = String(cfg.places).split(';').map(s => s.trim()).filter(Boolean).map(s => {\n  const [name, ll] = s.split('='); const [lat, lon] = ll.split(',').map(Number); return { name: name.trim(), lat, lon };\n});\nconst home = places[0];\nconst out = [];\nout.push({ json: { kind: 'weather', source: 'Wetter', url: 'https://api.open-meteo.com/v1/forecast?latitude=' + home.lat + '&longitude=' + home.lon +\n  '&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,wind_gusts_10m' +\n  '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,sunrise,sunset' +\n  '&forecast_days=1&timezone=' + encodeURIComponent(tz) } });\nfor (const p of places) out.push({ json: { kind: 'dwd', source: 'DWD ' + p.name, place: p.name,\n  url: 'https://api.brightsky.dev/alerts?lat=' + p.lat + '&lon=' + p.lon } });\nif (workday) {\n  for (const road of String(cfg.roads).split(/[\\s,]+/).filter(Boolean)) for (const svc of ['warning', 'closure', 'roadworks'])\n    out.push({ json: { kind: 'autobahn', svc, road, source: road + ' ' + svc, url: 'https://verkehr.autobahn.de/o/autobahn/' + road + '/services/' + svc } });\n  if (cfg.trainStop) {\n    const off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\n    const day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\n    const when = day + 'T' + cfg.trainTime + ':00' + off;\n    out.push({ json: { kind: 'train', source: 'Abfahrten ' + cfg.trainStopName, url: cfg.trainApi + '/stops/' + cfg.trainStop + '/departures?when=' + encodeURIComponent(when) +\n      '&duration=' + cfg.trainWindowMin + '&results=60&remarks=true&bus=false&ferry=false&subway=false&tram=false&taxi=false&national=false&nationalExpress=false' } });\n  }\n}\nreturn out;\n"
       },
       "id": "f6000000-0000-4000-8000-000000000003",
       "name": "Quellen",

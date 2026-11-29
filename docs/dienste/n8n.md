@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Zweck** | Workflow-Automatisierung: Tagesbericht, PR-Meldungen, Alert-Erklärer, eigene Automationen |
+| **Zweck** | Workflow-Automatisierung: Tagesbericht, PR-Meldungen, Alert-Erklärer, Lokalnachrichten, eigene Automationen |
 | **Adresse** | Editor `https://n8n.lab.appsfab.org`; Webhooks öffentlich `https://hooks.appsfab.org/webhook/…` |
 | **Login** | `sso-devs@docker` (Gruppe `devs`, siehe [Rechtekonzept](../sicherheit/rechtekonzept.md)), danach automatisch im n8n-Konto mit derselben E-Mail ([Keycloak-Login](#keycloak-login)) |
 | **Daten** | `fast/appdata/n8n/{data,db}` |
@@ -96,6 +96,7 @@ Arcane deployt sie nicht. Einrichtung steht im [README](https://github.com/appwe
 | `alert-erklaerer.json` | holt bei jedem Alarm die Logs aus Loki und lässt LM Studio erklären, Antwort als zweite Telegram-Nachricht |
 | `paperless-fristen.json` | 08:00 Telegram: fällige/überfällige Rechnungen (7 Tage) und Vertragsfristen aus Paperless, nur wenn etwas ansteht |
 | `paperless-monatsbericht.json` | am 1. um 08:15: Rechnungen des Vormonats mit Summe, offene Rechnungen, Fristen in 90 Tagen, Steuer-Stand |
+| `lokalnachrichten.json` | 07:00 Telegram: neue Meldungen über Ramelsloh und Seevetal (Google News, SearXNG, harburg-aktuell.de), von LM Studio nach Themen zusammengefasst |
 
 ## Stolperfallen
 

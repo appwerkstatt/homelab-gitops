@@ -1,0 +1,365 @@
+{
+  "name": "Lokalnachrichten Ramelsloh + Seevetal (LM Studio -> Telegram)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "d4000000-0000-4000-8000-000000000001",
+      "name": "Täglich 7:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "k1",
+              "name": "chatId",
+              "value": "TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "k2",
+              "name": "terms",
+              "value": "Ramelsloh, Seevetal",
+              "type": "string"
+            },
+            {
+              "id": "k3",
+              "name": "feeds",
+              "value": "https://www.harburg-aktuell.de/feed/",
+              "type": "string"
+            },
+            {
+              "id": "k4",
+              "name": "searxngUrl",
+              "value": "http://searxng:8080",
+              "type": "string"
+            },
+            {
+              "id": "k5",
+              "name": "searchDays",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "k6",
+              "name": "maxAgeHours",
+              "value": 36,
+              "type": "number"
+            },
+            {
+              "id": "k7",
+              "name": "maxItems",
+              "value": 25,
+              "type": "number"
+            },
+            {
+              "id": "k8",
+              "name": "sendWhenEmpty",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "k9",
+              "name": "lmUrl",
+              "value": "http://192.168.80.30:1234/v1",
+              "type": "string"
+            },
+            {
+              "id": "k10",
+              "name": "model",
+              "value": "prism-ml/bonsai-27b",
+              "type": "string"
+            },
+            {
+              "id": "k11",
+              "name": "maxTokens",
+              "value": 4096,
+              "type": "number"
+            },
+            {
+              "id": "k12",
+              "name": "timezone",
+              "value": "Europe/Berlin",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d4000000-0000-4000-8000-000000000002",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Baut aus Config die Liste der Abrufe: Google News und SearXNG je Suchbegriff, dazu die festen Lokal-Feeds.\nconst cfg = $('Config').first().json;\nconst terms = String(cfg.terms).split(',').map(s => s.trim()).filter(Boolean);\nconst out = [];\nfor (const t of terms) {\n  out.push({ json: { kind: 'rss', source: 'Google News: ' + t, filter: false,\n    url: 'https://news.google.com/rss/search?q=' + encodeURIComponent('\"' + t + '\" when:' + cfg.searchDays + 'd') + '&hl=de&gl=DE&ceid=DE:de' } });\n  if (cfg.searxngUrl) out.push({ json: { kind: 'searxng', source: 'SearXNG: ' + t, filter: true,\n    url: cfg.searxngUrl + '/search?format=json&categories=news&language=de-DE&time_range=week&q=' + encodeURIComponent('\"' + t + '\"') } });\n}\n// Lokale Feeds liefern alles aus der Region, deshalb nur Meldungen behalten, die einen Suchbegriff nennen.\nfor (const f of String(cfg.feeds || '').split(/\\s+/).filter(Boolean)) {\n  out.push({ json: { kind: 'rss', source: f.replace(/^https?:\\/\\/(www\\.)?/, '').split('/')[0], filter: true, url: f } });\n}\nreturn out;\n"
+      },
+      "id": "d4000000-0000-4000-8000-000000000003",
+      "name": "Quellen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (compatible; homelab-n8n news digest)"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "d4000000-0000-4000-8000-000000000004",
+      "name": "Abrufen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Liest alle Antworten (RSS-XML oder SearXNG-JSON), filtert auf die Suchbegriffe und das Alter,\n// entfernt Dubletten (gleicher Link oder gleiche Überschrift) und alles, was schon in einem früheren Bericht stand.\nconst cfg = $('Config').first().json;\nconst terms = String(cfg.terms).split(',').map(s => s.trim()).filter(Boolean);\nconst termRe = new RegExp(terms.map(t => t.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')).join('|'), 'i');\nconst reqs = $('Quellen').all().map(i => i.json);\nconst resps = $input.all().map(i => i.json);\nconst now = Date.now();\nconst minTs = now - cfg.maxAgeHours * 3600e3;\n\nconst ent = { amp: '&', lt: '<', gt: '>', quot: '\"', apos: \"'\", nbsp: ' ' };\nconst decode = s => String(s ?? '')\n  .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')\n  .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))\n  .replace(/&#(\\d+);/g, (_, d) => String.fromCodePoint(Number(d)))\n  .replace(/&([a-z]+);/gi, (m, n) => ent[n.toLowerCase()] ?? m);\nconst strip = s => decode(decode(s).replace(/<[^>]+>/g, ' ')).replace(/\\s+/g, ' ').trim();\nconst tag = (xml, name) => { const m = xml.match(new RegExp('<' + name + '(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)</' + name + '>', 'i')); return m ? m[1] : ''; };\nconst normTitle = t => t.toLowerCase().replace(/\\s[-–|]\\s[^-–|]{2,60}$/, '').replace(/[^a-z0-9äöüß]+/g, ' ').trim();\n\nconst items = [], failed = [];\nresps.forEach((r, i) => {\n  const q = reqs[i] || {};\n  if (r.error || r.data == null) { failed.push(q.source + (r.error?.message ? ' (' + String(r.error.message).slice(0, 80) + ')' : '')); return; }\n  const raw = typeof r.data === 'string' ? r.data : JSON.stringify(r.data);\n  const found = [];\n  if (q.kind === 'searxng') {\n    let j; try { j = JSON.parse(raw); } catch (e) { failed.push(q.source + ' (kein JSON)'); return; }\n    for (const x of j.results || []) found.push({ title: strip(x.title), link: x.url, ts: Date.parse(x.publishedDate || '') || 0, text: strip(x.content), from: String(x.url || '').replace(/^https?:\\/\\/(www\\.)?/, '').split('/')[0] });\n  } else {\n    const blocks = raw.match(/<item[\\s>][\\s\\S]*?<\\/item>/gi) || raw.match(/<entry[\\s>][\\s\\S]*?<\\/entry>/gi) || [];\n    if (!blocks.length && !/<(rss|feed|rdf)/i.test(raw)) { failed.push(q.source + ' (kein Feed)'); return; }\n    for (const b of blocks) {\n      let title = strip(tag(b, 'title'));\n      let from = strip(tag(b, 'source'));\n      if (from && title.endsWith(' - ' + from)) title = title.slice(0, -(from.length + 3));\n      const link = strip(tag(b, 'link')) || ((b.match(/<link[^>]*href=\"([^\"]+)\"/i) || [])[1] || '');\n      const ts = Date.parse(strip(tag(b, 'pubDate') || tag(b, 'dc:date') || tag(b, 'published') || tag(b, 'updated'))) || 0;\n      let text = strip(tag(b, 'description') || tag(b, 'summary') || tag(b, 'content:encoded'));\n      if (q.source.startsWith('Google News')) text = '';   // Google News wiederholt in der Beschreibung nur Titel + Quelle\n      found.push({ title, link, ts, text, from: from || q.source });\n    }\n  }\n  for (const f of found) {\n    if (!f.title || !f.link) continue;\n    if (f.ts && f.ts < minTs) continue;\n    if (!f.ts && q.kind === 'rss') continue;                 // Feed-Meldung ohne Datum: Alter unklar, weglassen\n    if (q.filter && !termRe.test(f.title + ' ' + f.text)) continue;\n    items.push({ ...f, text: f.text.slice(0, 400), via: q.source });\n  }\n});\n\n// Schon gemeldete Meldungen (Link oder Überschrift) merkt sich der Workflow 14 Tage.\nconst seen = $getWorkflowStaticData('global');\nseen.k = seen.k || {};\nfor (const k of Object.keys(seen.k)) if (now - seen.k[k] > 14 * 86400e3) delete seen.k[k];\nconst fresh = [], keys = new Set();\nitems.sort((a, b) => b.ts - a.ts);\nfor (const it of items) {\n  const ks = ['l:' + it.link.replace(/[?#].*$/, '').replace(/\\/$/, ''), 't:' + normTitle(it.title)];\n  if (ks.some(k => keys.has(k) || seen.k[k])) continue;\n  ks.forEach(k => keys.add(k));\n  fresh.push({ ...it, keys: ks });\n}\nconst news = fresh.slice(0, cfg.maxItems);\nconst nr = news.map((n, i) => '[' + (i + 1) + '] ' + n.title + ' (' + n.from + (n.ts ? ', ' + new Date(n.ts).toLocaleDateString('de-DE', { timeZone: cfg.timezone }) : '') + ')' + (n.text ? '\\n    ' + n.text : '')).join('\\n');\n\nconst system = [\n  'Du schreibst einen kurzen lokalen Nachrichtenüberblick auf Deutsch für einen Bewohner von ' + terms.join(' und ') + ' (Landkreis Harburg, südlich von Hamburg).',\n  'Du bekommst nummerierte Meldungen mit Überschrift, Quelle und manchmal einem Anriss. Erfinde nichts dazu, was nicht in den Meldungen steht.',\n  'Fasse Meldungen zum selben Ereignis zusammen. Lass Meldungen weg, die mit den Orten offensichtlich nichts zu tun haben (z. B. nur ein Namensgleicher Ort, Sportergebnis ohne Ortsbezug).',\n  'Gliedere nach Themen, nicht nach Quellen. Jedes Thema eine Zeile: ein passendes Emoji, **Thema:**, ein bis zwei Sätze, am Ende die Nummern der Meldungen in eckigen Klammern, z. B. [2][5].',\n  'Wichtiges zuerst (Verkehr, Sperrungen, Sicherheit, Gemeinderat, Bauprojekte). Höchstens 10 Themen, insgesamt höchstens 1800 Zeichen, keine Einleitung, kein Schlusssatz.',\n].join('\\n');\n\nreturn [{ json: {\n  count: news.length, total: items.length, failed,\n  news: news.map(({ keys, ...n }) => n),\n  keys: news.flatMap(n => n.keys),\n  payload: { model: cfg.model, temperature: 0.2, max_tokens: cfg.maxTokens,\n             messages: [{ role: 'system', content: system }, { role: 'user', content: 'Meldungen:\\n' + nr }] },\n} }];\n"
+      },
+      "id": "d4000000-0000-4000-8000-000000000005",
+      "name": "Auswerten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.count }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "d4000000-0000-4000-8000-000000000006",
+      "name": "Neues?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.lmUrl }}/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "d4000000-0000-4000-8000-000000000007",
+      "name": "LM Studio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        -100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Baut die Telegram-Nachricht: Zusammenfassung von LM Studio, darunter die Links (die kommen aus den Feeds, nie vom LLM).\n// Fällt LM Studio aus, kommen nur die Überschriften. Gemeldete Meldungen werden erst hier als gesehen markiert.\nconst cfg = $('Config').first().json;\nconst a = $('Auswerten').first().json;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst day = new Date().toLocaleDateString('de-DE', { timeZone: cfg.timezone, weekday: 'short', day: '2-digit', month: '2-digit' });\nconst terms = String(cfg.terms).split(',').map(s => s.trim()).filter(Boolean);\nconst head = '<b>📰 ' + esc(terms.join(' & ')) + ', ' + esc(day) + '</b>';\nconst foot = a.failed.length ? '\\n\\n<i>⚠️ Nicht erreichbar: ' + esc(a.failed.join(', ')) + '</i>' : '';\n\nif (!a.count) {\n  if (!cfg.sendWhenEmpty) return [];\n  return [{ json: { text: head + '\\n\\nKeine neuen Meldungen.' + foot } }];\n}\n\nlet sum = '';\nif (!$json.error) {\n  const msg = $json.choices?.[0]?.message || {};\n  sum = String(msg.content || '').replace(/<think>[\\s\\S]*?(<\\/think>|$)/g, '').trim();\n}\nconst link = (n, i) => '<a href=\"' + esc(n.link) + '\">[' + (i + 1) + ']</a> ' + esc(n.title.slice(0, 110)) + ' <i>' + esc(n.from) + '</i>';\nlet body;\nif (sum) {\n  body = esc(sum).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/^#+\\s*/gm, '').replace(/^\\s*[-*]\\s+/gm, '');\n  if (body.length > 2000) body = body.slice(0, 2000) + '…';\n} else {\n  body = '<i>Ohne Zusammenfassung (LM Studio nicht erreichbar oder leere Antwort).</i>';\n}\nconst lines = [head, '', body, '', '<b>Quellen</b>'];\nlet len = lines.join('\\n').length + foot.length;\nlet shown = 0;\nfor (const [i, n] of a.news.entries()) {\n  const l = link(n, i);\n  if (len + l.length + 40 > 4000) break;\n  lines.push(l); len += l.length + 1; shown++;\n}\nif (shown < a.count) lines.push('<i>… und ' + (a.count - shown) + ' weitere</i>');\n\nconst seen = $getWorkflowStaticData('global');\nseen.k = seen.k || {};\nfor (const k of a.keys) seen.k[k] = Date.now();\nreturn [{ json: { text: lines.join('\\n') + foot } }];\n"
+      },
+      "id": "d4000000-0000-4000-8000-000000000008",
+      "name": "Bericht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Config').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "d4000000-0000-4000-8000-000000000009",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1760,
+        0
+      ],
+      "webhookId": "d4000000-0000-4000-8000-000000000010"
+    }
+  ],
+  "connections": {
+    "Täglich 7:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Quellen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quellen": {
+      "main": [
+        [
+          {
+            "node": "Abrufen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Abrufen": {
+      "main": [
+        [
+          {
+            "node": "Auswerten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auswerten": {
+      "main": [
+        [
+          {
+            "node": "Neues?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Neues?": {
+      "main": [
+        [
+          {
+            "node": "LM Studio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LM Studio": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bericht bauen": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

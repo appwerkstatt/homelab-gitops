@@ -110,6 +110,33 @@ Einrichtung nach dem Import:
    die `chatId`.
 4. Einmal *Execute workflow* (bei den Fristen kommt nur eine Nachricht, wenn etwas ansteht), dann **Active**.
 
+## lokalnachrichten.json: Lokalnachrichten Ramelsloh + Seevetal
+
+Jeden Morgen um 7:00 kommt eine Telegram-Nachricht mit den neuen Meldungen über Ramelsloh und Seevetal:
+oben eine Zusammenfassung nach Themen (LM Studio auf dem Mac Studio, `prism-ml/bonsai-27b`, kein Cloud-Modell),
+darunter die nummerierten Links. Die Links kommen immer aus den Feeds, nie vom LLM.
+
+Quellen (Node **Config**, alles ohne Konto oder Token):
+
+- **Google News** je Suchbegriff (`terms`, kommagetrennt), Meldungen der letzten `searchDays` Tage. Darüber
+  laufen Kreiszeitung Wochenblatt, Kreiszeitung, Abendblatt, NDR und Co.
+- **SearXNG** (`http://searxng:8080`, News-Suche im Stack 13-n8n). Leer lassen, um es abzuschalten.
+- **Feste Feeds** (`feeds`, durch Leerzeichen getrennt), Standard `harburg-aktuell.de`. Davon bleiben nur Meldungen,
+  die einen Suchbegriff nennen.
+
+Jede Meldung kommt nur einmal: gleiche Links oder Überschriften werden zusammengelegt, und der Workflow merkt sich
+gemeldete Meldungen 14 Tage (*Static Data*, das klappt nur bei aktiven Läufen, nicht bei *Execute workflow*).
+Ältere als `maxAgeHours` fallen weg, höchstens `maxItems` kommen in den Bericht. Ist LM Studio aus, kommen nur die
+Überschriften mit Links. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“. Gibt es nichts Neues,
+kommt „Keine neuen Meldungen“ (`sendWhenEmpty = false` schaltet das ab).
+
+Einrichtung nach dem Import:
+
+1. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` eintragen.
+2. Einmal *Execute workflow*, dann **Active**.
+
+Weitere Orte (z. B. Ortsteile wie Hittfeld, Maschen, Meckelfeld): an `terms` anhängen. Uhrzeit: Node **Täglich 7:00**.
+
 ## Zugriff auf Metriken und Logs
 
 VictoriaMetrics, Loki und Alertmanager hängen nicht im Netz `edge-n8n`. n8n liest Metriken und Logs nur über

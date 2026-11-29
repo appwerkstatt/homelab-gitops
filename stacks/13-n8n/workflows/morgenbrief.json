@@ -121,8 +121,8 @@
             },
             {
               "id": "m23",
-              "name": "stationsApi",
-              "value": "https://apis.deutschebahn.com/db-api-marketplace/apis/ris-stations/v1",
+              "name": "overpassUrl",
+              "value": "https://overpass-api.de/api/interpreter",
               "type": "string"
             },
             {
@@ -253,15 +253,13 @@
     },
     {
       "parameters": {
-        "url": "={{ $json.stationsApi }}/stop-places/by-position?latitude={{ $json.locLat }}&longitude={{ $json.locLon }}&radius={{ $json.stationRadius }}&limit=20",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpCustomAuth",
+        "url": "={{ $json.overpassUrl }}?data={{ encodeURIComponent('[out:json][timeout:20];nwr(around:' + $json.stationRadius + ',' + $json.locLat + ',' + $json.locLon + ')[railway~\"^(station|halt)$\"][uic_ref];out center tags;') }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
             {
-              "name": "Accept",
-              "value": "application/json"
+              "name": "User-Agent",
+              "value": "homelab-n8n morning brief"
             }
           ]
         },
@@ -283,11 +281,6 @@
         880,
         -120
       ],
-      "credentials": {
-        "httpCustomAuth": {
-          "name": "DB API"
-        }
-      },
       "onError": "continueRegularOutput"
     },
     {
@@ -337,7 +330,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// DB OpenBoards (DB API Marketplace, Plan Free): Abfahrten samt Echtzeit in einer Abfrage. Ein Aufruf liefert\n// 30 Minuten ab timeStart, deshalb ein Item je 30 Minuten des Zeitfensters. Eigener HTTP-Node, damit Client-ID und\n// API-Key nur an apis.deutschebahn.com gehen. Am Wochenende (ohne forceWorkday): ein Item {skip}.\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);\nlet eva = cfg.trainStopEva, stationName = cfg.trainStopName, stationKm = null;\nif (cfg.located) {\n  // Nächster Bahnhof aus RIS::Stations (by-position), nur Halte mit S-Bahn/Regio (trainTypes).\n  let r = {}; try { r = $('Bahnhof suchen').first().json; } catch (e) {}\n  let j = null; try { j = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (e) {}\n  const list = (j && (j.stopPlaces || j.stations || j.result)) || [];\n  if (!Array.isArray(list) || !list.length) return [{ json: { skip: true, stationError: r.error ? 'DB Bahnhofsuche (' + String(r.error.message || r.error).slice(0, 80) + ')' : 'DB Bahnhofsuche (kein Bahnhof in ' + (cfg.stationRadius / 1000) + ' km)' } }];\n  const types = String(cfg.trainTypes).split(/[\\s,]+/).filter(Boolean);\n  const km = s => { const p = s.position || s.location || {}; const la = Number(p.latitude ?? p.lat), lo = Number(p.longitude ?? p.lon ?? p.lng);\n    if (!isFinite(la) || !isFinite(lo)) return s.distance != null ? Number(s.distance) / 1000 : 99;\n    const R = 6371, dl = (la - cfg.locLat) * Math.PI / 180, dn = (lo - cfg.locLon) * Math.PI / 180;\n    return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(la * Math.PI / 180) * Math.cos(cfg.locLat * Math.PI / 180) * Math.sin(dn / 2) ** 2)); };\n  const cand = list.filter(s => s.evaNumber || s.evaNumbers).map(s => ({ s, km: km(s), ok: !Array.isArray(s.availableTransports) || s.availableTransports.some(t => types.includes(t)) }));\n  // Nächster passender Halt; liegt ein Halt mit mehr passenden Zugarten (z. B. Fern-/Regio-Bahnhof neben der S-Bahn) höchstens 500 m weiter, den nehmen.\n  const nTypes = x => Array.isArray(x.s.availableTransports) ? x.s.availableTransports.filter(t => types.includes(t)).length : 0;\n  const pool = (cand.some(x => x.ok) ? cand.filter(x => x.ok) : cand).sort((a, b) => a.km - b.km);\n  const best = pool.filter(x => x.km <= (pool[0]?.km ?? 0) + 0.5).sort((a, b) => nTypes(b) - nTypes(a) || a.km - b.km)[0];\n  if (!best) return [{ json: { skip: true, stationError: 'DB Bahnhofsuche (keine EVA-Nummer)' } }];\n  const n = best.s.names || {};\n  eva = String(best.s.evaNumber || best.s.evaNumbers[0]?.number || best.s.evaNumbers[0]);\n  stationName = n.DE?.nameLong || n.deu?.nameLong || n.DE?.name || best.s.name || eva;\n  stationKm = best.km < 99 ? Math.round(best.km * 10) / 10 : null;\n}\nif (!workday || !eva) return [{ json: { skip: true } }];\nconst off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\nconst day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\nconst start = Date.parse(day + 'T' + cfg.trainTime + ':00' + off);\nconst out = [];\nfor (let t = 0; t < Number(cfg.trainWindowMin); t += 30) {\n  const d = new Date(start + t * 60e3);\n  const local = new Date(d.getTime() + (Number(off.slice(0, 3)) * 60 + Math.sign(Number(off.slice(0, 3)) || 1) * Number(off.slice(4))) * 60e3).toISOString().slice(0, 19) + off;\n  out.push({ json: { skip: false, stationName, stationKm, url: cfg.dbApi + '/departures', body: {\n    stopPlaceOrStation: { evaNumbers: [String(eva)] },\n    timeWindow: { timeStart: local }, maxViaStops: 3, maxEntriesPerTransportType: 50, languages: ['deu'] } } });\n}\nreturn out;\n"
+        "jsCode": "// DB OpenBoards (DB API Marketplace, Plan Free): Abfahrten samt Echtzeit in einer Abfrage. Ein Aufruf liefert\n// 30 Minuten ab timeStart, deshalb ein Item je 30 Minuten des Zeitfensters. Eigener HTTP-Node, damit Client-ID und\n// API-Key nur an apis.deutschebahn.com gehen. Am Wochenende (ohne forceWorkday): ein Item {skip}.\nconst cfg = $('Config').first().json;\nconst tz = cfg.timezone;\nconst wd = new Date().toLocaleDateString('en-US', { timeZone: tz, weekday: 'short' });\nconst workday = !!cfg.forceWorkday || !['Sat', 'Sun'].includes(wd);\nlet eva = cfg.trainStopEva, stationName = cfg.trainStopName, stationKm = null;\nif (cfg.located) {\n  // Nächster Bahnhof aus OpenStreetMap (Overpass): Bahnhöfe/Haltepunkte mit uic_ref (= EVA-Nummer der DB).\n  let r = {}; try { r = $('Bahnhof suchen').first().json; } catch (e) {}\n  let j = null; try { j = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (e) {}\n  const list = (j && j.elements) || [];\n  const cand = list.map(e => ({ t: e.tags || {}, la: Number(e.lat ?? e.center?.lat), lo: Number(e.lon ?? e.center?.lon) }))\n    .filter(x => /^80\\d{5}$/.test(String(x.t.uic_ref || '').split(';')[0]) && x.t.station !== 'subway' && isFinite(x.la) && isFinite(x.lo))\n    .map(x => { const R = 6371, dl = (x.la - cfg.locLat) * Math.PI / 180, dn = (x.lo - cfg.locLon) * Math.PI / 180;\n      x.km = 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(x.la * Math.PI / 180) * Math.cos(cfg.locLat * Math.PI / 180) * Math.sin(dn / 2) ** 2));\n      // Gewicht: richtiger Bahnhof vor Haltepunkt, Regio/Fern (train=yes) vor reiner S-Bahn\n      x.w = (x.t.railway === 'station' ? 1 : 0) + (x.t.train === 'yes' || (x.t.station !== 'light_rail' && !x.t.light_rail) ? 1 : 0);\n      return x; })\n    .sort((a, b) => a.km - b.km);\n  if (!cand.length) return [{ json: { skip: true, stationError: r.error ? 'Bahnhofsuche OSM (' + String(r.error.message || r.error).slice(0, 80) + ')' : 'Bahnhofsuche (kein Bahnhof in ' + (cfg.stationRadius / 1000) + ' km)' } }];\n  // Liegt ein größerer Bahnhof höchstens 500 m weiter als der nächste Halt (Harburg neben Harburg S), den nehmen.\n  const best = cand.filter(x => x.km <= cand[0].km + 0.5).sort((a, b) => b.w - a.w || a.km - b.km)[0];\n  eva = String(best.t.uic_ref).split(';')[0];\n  stationName = best.t.name || eva;\n  stationKm = Math.round(best.km * 10) / 10;\n}\nif (!workday || !eva) return [{ json: { skip: true } }];\nconst off = (new Date().toLocaleString('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).match(/GMT([+-]\\d\\d:\\d\\d)/) || [, '+01:00'])[1];\nconst day = new Date().toLocaleDateString('sv-SE', { timeZone: tz });\nconst start = Date.parse(day + 'T' + cfg.trainTime + ':00' + off);\nconst out = [];\nfor (let t = 0; t < Number(cfg.trainWindowMin); t += 30) {\n  const d = new Date(start + t * 60e3);\n  const local = new Date(d.getTime() + (Number(off.slice(0, 3)) * 60 + Math.sign(Number(off.slice(0, 3)) || 1) * Number(off.slice(4))) * 60e3).toISOString().slice(0, 19) + off;\n  out.push({ json: { skip: false, stationName, stationKm, url: cfg.dbApi + '/departures', body: {\n    stopPlaceOrStation: { evaNumbers: [String(eva)] },\n    timeWindow: { timeStart: local }, maxViaStops: 3, maxEntriesPerTransportType: 50, languages: ['deu'] } } });\n}\nreturn out;\n"
       },
       "id": "f6000000-0000-4000-8000-000000000011",
       "name": "Bahn-Quellen",

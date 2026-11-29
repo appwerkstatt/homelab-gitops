@@ -220,8 +220,9 @@ Nodes. In Gruppen sieht der Bot wegen des Privacy-Modus nur Befehle, keine norma
 **Für einen Ort:** `/verkehr 53.46, 9.98` (auch `53,46 9,98`) oder im Chat mit dem Bot 📎 → **Standort** teilen (im
 Privatchat reichen auch Koordinaten ohne `/verkehr`). Dann kommt „📍 Verkehr am Standort“ mit Wetter und DWD-Warnungen für
 diesen Punkt, Autobahn-Meldungen im Umkreis von ca. 15 km (Autobahnen aus `locationRoads`) und den Abfahrten am nächsten
-Bahnhof mit S-Bahn/Regio im Umkreis von `stationRadius` Metern (DB **RIS::Stations**, `stop-places/by-position`), ohne
-Richtungsgruppen. Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
+Bahnhof im Umkreis von `stationRadius` Metern, ohne Richtungsgruppen. Den Bahnhof findet der Node **Bahnhof suchen** in
+OpenStreetMap (Overpass API, ohne Konto): Bahnhöfe und Haltepunkte mit `uic_ref` (= EVA-Nummer), keine U-Bahn; liegt ein
+größerer Bahnhof höchstens 500 m weiter als der nächste Halt, gewinnt er. Ein geteilter Standort in der **Gruppe** kommt nur an, wenn der Privacy-Modus des Bots aus ist
 (BotFather → `/setprivacy` → Disable); `/verkehr <Koordinaten>` geht immer.
 
 Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
@@ -231,10 +232,10 @@ etwa Mitte 2027 abgeschaltet; deshalb OpenBoards.)
 Einrichtung nach dem Import:
 
 1. DB-Zugang: auf https://developers.deutschebahn.com/db-api-marketplace registrieren, eine Anwendung anlegen
-   (z. B. `homelab-n8n`), die APIs **OpenBoards** und **RIS::Stations** (für `/verkehr` mit Standort) im Plan *Free* abonnieren. Client-ID und API-Key in 1Password
+   (z. B. `homelab-n8n`), die API **OpenBoards** im Plan *Free* abonnieren. Client-ID und API-Key in 1Password
    `homelab-n8n/db-api-client-id` und `db-api-key`.
 2. In n8n als **Owner** ein Credential *Custom Auth* anlegen, Name **DB API**, JSON:
-   `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. In den Nodes **Bahn abrufen** und **Bahnhof suchen** wählen.
+   `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. Im Node **Bahn abrufen** wählen.
 3. In den Nodes **Telegram** und **Telegram-Befehl** das Telegram-Credential wählen, im Node **Einstellungen** die `chatId`
    (Familie) und `allowedChatIds` (Familie und Admin) eintragen.
 4. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.

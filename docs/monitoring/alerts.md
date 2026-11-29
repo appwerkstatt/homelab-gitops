@@ -54,6 +54,17 @@ nur der Herzschlag fehlt und healthchecks.io meldet „DOWN“.
 
 Meldet healthchecks.io „DOWN“: NAS per Ping/SSH prüfen, dann Arcane → Stack `observability` → Alertmanager-Log.
 
+Erste Prüfung im Alertmanager: Kennt er den Watchdog überhaupt?
+
+```
+sudo docker exec observability-alertmanager-1 wget -qO- localhost:9093/api/v2/alerts | grep -o '"alertname":"[^"]*"' | sort | uniq -c
+```
+
+Fehlt `Watchdog`, liegt es an vmalert. vmalert liest `alerts.yml` jede Minute neu (`-configCheckInterval=1m`),
+weil Arcane den Container bei reinen Datei-Änderungen nicht neu erstellt. Alertmanager dagegen rendert seine
+Config nur beim Start: Nach Änderungen an `alertmanager.tmpl.yml` den Container `observability-alertmanager-1`
+von Hand neu starten.
+
 ## TrueNAS-eigene Alarme
 
 vmalert sieht Pools erst, wenn sie degradiert sind (`ZpoolUnhealthy`). Frühwarnungen zu Platten kennt nur

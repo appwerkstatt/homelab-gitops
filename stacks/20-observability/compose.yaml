@@ -176,7 +176,7 @@ services:
     restart: unless-stopped
 
   alertmanager:
-    image: prom/alertmanager:v0.35.0             # busybox-Variante (sh nötig fürs Rendern unten)
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36             # busybox-Variante (sh nötig fürs Rendern unten)
     # Alertmanager kann keine Env-Variablen in der Config -> beim Start aus dem Template rendern.
     # $$ = literales $ für Compose (sonst interpoliert Compose selbst).
     entrypoint: ["/bin/sh", "-c"]

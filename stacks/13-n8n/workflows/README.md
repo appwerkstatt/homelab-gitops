@@ -124,7 +124,8 @@ Quellen (Node **Config**, alles ohne Konto oder Token):
 - **Feste Feeds** (`feeds`, durch Leerzeichen getrennt), Standard `harburg-aktuell.de`. Davon bleiben nur Meldungen,
   die einen Suchbegriff nennen.
 
-Jede Meldung kommt nur einmal: gleiche Links oder Überschriften werden zusammengelegt, und der Workflow merkt sich
+Jede Meldung kommt nur einmal: gleiche Links oder ähnliche Überschriften (≥ 70 % gleiche Wörter, weil Google News
+oft leicht anders formuliert) werden zusammengelegt, die Originalquelle gewinnt vor Google News. Der Workflow merkt sich
 gemeldete Meldungen 14 Tage (*Static Data*, das klappt nur bei aktiven Läufen, nicht bei *Execute workflow*).
 Ältere als `maxAgeHours` fallen weg, höchstens `maxItems` kommen in den Bericht. Ist LM Studio aus, kommen nur die
 Überschriften mit Links. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“. Gibt es nichts Neues,

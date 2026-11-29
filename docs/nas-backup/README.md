@@ -32,7 +32,9 @@ ls -l /mnt/backup/dumps/truenas-config/                      # config tarballs
 Channel: **Telegram** via Alertmanager (stack `20-observability`, 2026-11). `backup-offsite.sh`
 writes `homelab_backup_last_success_timestamp_seconds` to the node-exporter textfile dir
 (`/mnt/fast/appdata/node-exporter/textfile/backup.prom`); vmalert fires `OffsiteBackupStale`
-after 36 h without a successful run. After updating the script, re-copy it to
+after 36 h without a successful run. It also writes `backup-offsite-stats.prom` (size, upload, duration of the
+last run; on Sundays restic check time and repo size) and `backup-snapshots.prom` (snapshot count and newest
+snapshot per source dataset) for the n8n Backup-Wochenbericht. After updating the script, re-copy it to
 `/mnt/backup/scripts/nas-backup/` (see Deploy above). ZFS pool health and pool space are
 alerted from node-exporter as well. TrueNAS' own alert UI stays as a second line.
 

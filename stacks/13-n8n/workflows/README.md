@@ -27,6 +27,18 @@ curl -s "https://api.telegram.org/bot$(op read op://AppsFab/homelab-alerting/tel
 
 Bei bestehenden Workflows reicht es, die `chatId` im Node **Config** zu ändern und zu speichern.
 
+### Import mit eingesetzten Chat-IDs
+
+Statt die Platzhalter nach dem Import in jedem Node zu ersetzen, setzt ein Skript auf dem Mac die IDs aus 1Password ein:
+
+```bash
+scripts/render-n8n-workflows.sh               # alle Vorlagen nach ~/Downloads/n8n-workflows/
+scripts/render-n8n-workflows.sh morgenbrief   # nur eine
+```
+
+Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/`. Nur noch die Credentials zuordnen.
+Die erzeugten Dateien enthalten echte Chat-IDs: nach dem Import löschen und nicht ins Repo kopieren.
+
 ## tagesbericht.json — täglicher Alert- und Renovate-Bericht
 
 Jeden Morgen um 7:30 kommt eine Telegram-Nachricht mit diesen Inhalten:
@@ -189,11 +201,13 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
   Nur `trainTypes` (S-Bahn, Regio; kein Fernverkehr). Getrennt nach Richtung über `trainGroups` (Name=Regex auf das Ziel):
   „Stade“ sind Züge, die Stade wirklich erreichen (S5 Stade, metronom RE5 Cuxhaven); S-Bahnen, die in Neugraben enden,
   zählen weder dazu noch zu „Hamburg“. Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
-- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab;
-  ist LM Studio aus, fehlt nur dieser Satz.
+- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle), mit `qwen2.5-14b-instruct`
+  (kein Reasoning-Modell, antwortet in Sekunden; `maxTokens` 300). `useLlm = false` schaltet das ab.
+  Antwortet LM Studio nicht innerhalb von 90 Sekunden (aus, Modell nicht geladen), fehlt nur dieser Satz.
 
 **Auf Abruf:** `/verkehr` (oder `/morgenbrief`) im Familien- oder Admin-Chat schickt sofort einen Brief „🚦 Verkehr jetzt“
-mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende. Nur Chats in `allowedChatIds`
+mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende, ohne LM-Studio-Satz
+(damit die Antwort in Sekunden kommt). Nur Chats in `allowedChatIds`
 (Node **Einstellungen**, durch Leerzeichen getrennt) bekommen eine Antwort, alles andere ignoriert der Node **Config**.
 Der Node **Telegram-Befehl** registriert beim Aktivieren den Webhook des Bots auf
 `https://hooks.appsfab.org/webhook/<id>/webhook` (Tunnel, Pfad `/webhook/` ist freigegeben). Ein Bot kann nur einen Webhook

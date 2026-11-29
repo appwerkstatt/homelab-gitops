@@ -42,13 +42,19 @@ docker rm -f "$pg" >/dev/null 2>&1 || true
 docker run -d --name "$pg" -e POSTGRES_PASSWORD=drill "$PG_IMAGE" >/dev/null
 until docker exec "$pg" pg_isready -U postgres >/dev/null 2>&1; do sleep 1; done
 sleep 2
-# Fehler zu fehlenden Rollen (Owner aus dem Original) sind erwartbar und harmlos.
+# Fehler zu fehlenden Rollen (Owner/GRANTs aus dem Original) sind erwartbar und harmlos.
+# Nur die übrigen Fehler zeigen, sonst gehen echte Probleme in der Menge unter.
 zstd -dc "$dump" | docker exec -i "$pg" psql -q -U postgres -d postgres >"$work/psql.log" 2>&1 || true
-echo "   psql-Meldungen: $(grep -c ERROR "$work/psql.log" || true) ERROR, erste davon:"
-grep ERROR "$work/psql.log" | head -3 | sed 's/^/     /' || true
+all=$(grep -c ERROR "$work/psql.log" || true)
+other=$(grep ERROR "$work/psql.log" | grep -vc 'role ".*" does not exist' || true)
+echo "   psql: $all ERROR, davon $(( all - other )) fehlende Rolle (harmlos), $other andere"
+if [ "$other" -gt 0 ]; then
+  echo "   andere Fehler (erste 5):"
+  grep ERROR "$work/psql.log" | grep -v 'role ".*" does not exist' | head -5 | sed 's/^/     /'
+fi
 
 echo "== 3/3 prüfen"
 rows=$(docker exec "$pg" psql -U postgres -d postgres -tAc "SELECT count(*) FROM $table" 2>/dev/null || echo 0)
 echo "   $table: $rows Zeilen, Dauer $(( $(date +%s) - start )) s"
 [ "${rows:-0}" -gt 0 ] || { echo "FEHLER: $table leer oder fehlt" >&2; exit 1; }
-echo "== $app ok — Zeile fürs Drill-Protokoll: $(date +%F) · $app · $(( $(date +%s) - start )) s · $rows Zeilen $table"
+echo "== $app ok — Zeile fürs Drill-Protokoll: $(date +%F) · $app · $(( $(date +%s) - start )) s · $rows Zeilen $table · $other andere psql-Fehler"

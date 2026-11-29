@@ -99,7 +99,7 @@ Telegram hat drei Chats: **Admin** (Homelab, Alerts), **Familie** (Morgenbrief, 
 | `paperless-fristen.json` | 08:00 Telegram: fällige/überfällige Rechnungen (7 Tage) und Vertragsfristen aus Paperless, nur wenn etwas ansteht |
 | `paperless-monatsbericht.json` | am 1. um 08:15: Rechnungen des Vormonats mit Summe, offene Rechnungen, Fristen in 90 Tagen, Steuer-Stand |
 | `lokalnachrichten.json` | 07:00 Telegram: neue Meldungen über Ramelsloh und Seevetal (Google News, SearXNG, harburg-aktuell.de), von LM Studio nach Themen zusammengefasst |
-| `morgenbrief.json` | werktags 06:15 (Wochenende 08:00): Wetter Ramelsloh, DWD-Warnungen, Autobahn A1/A7/A39/A253, S-Bahn ab Harburg, ein Satz von LM Studio |
+| `morgenbrief.json` | werktags 06:15 (Wochenende 08:00): Wetter Ramelsloh, DWD-Warnungen, Autobahn A1/A7/A39/A253, S-Bahn ab Harburg (DB Timetables API), ein Satz von LM Studio |
 | `backup-wochenbericht.json` | sonntags 09:00: restic → B2, ZFS-Snapshots und Replikation, Pools, nächster Restore-Drill |
 
 ## Stolperfallen

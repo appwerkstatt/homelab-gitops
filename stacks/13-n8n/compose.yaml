@@ -140,7 +140,7 @@ services:
   # Metasuchmaschine für die Websuche des Assistenten. Nur im Stack-Netz (kein Traefik, kein Port),
   # fragt selbst Google/Bing/DuckDuckGo & Co. ab. JSON-Ausgabe ist in searxng-settings.yml eingeschaltet.
   searxng:
-    image: searxng/searxng:2026.11.21-c6ee3e9fd
+    image: searxng/searxng:2026.11.29-ed70399f6@sha256:c9338de16bc4a1357a3bd9f924b7887ebe8419c627670dfcb44fd10a6e7a8cc7
     environment:
       SEARXNG_SECRET: ${SEARXNG_SECRET}
       SEARXNG_BASE_URL: http://searxng:8080/

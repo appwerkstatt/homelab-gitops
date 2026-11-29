@@ -22,6 +22,9 @@ LOKI = {"type": "loki", "uid": "loki"}
 # --- wiederkehrende Selektoren -------------------------------------------------------------
 PROBE_SERVICES = 'job=~"probe-http|probe-registry|probe-paperless|probe-llm"'
 POOLS = 'fstype="zfs",mountpoint=~"/mnt/[^/]+"'           # Pool-Root-Datasets (wie alerts.yml)
+# Pool-Belegung aus `zpool list` (backup-offsite.sh -> backup-snapshots.prom, täglich 03:30). Die node_filesystem-Werte
+# des Pool-Root-Datasets taugen dafür nicht: size = eigener Verbrauch + frei, ergibt immer ~0 % belegt.
+ZPOOL_USED = "1 - homelab_zpool_free_bytes / homelab_zpool_size_bytes"
 DATASETS = 'fstype="zfs",mountpoint=~"/mnt/.+"'
 DISKS = 'device=~"sd[a-z]+|nvme[0-9]+n[0-9]+"'             # ganze Platten, keine Partitionen/zvols
 CPUS = 'scalar(count(node_cpu_seconds_total{mode="idle"}))'
@@ -279,8 +282,7 @@ def overview():
         q("1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes", "RAM"),
         q(f"node_load5 / {CPUS}", "Load5 / Kern"),
     ], w=8, unit="percentunit", minv=0, maxv=1)
-    d.bargauge("ZFS-Pools belegt", [q(f"1 - node_filesystem_avail_bytes{{{POOLS}}} / node_filesystem_size_bytes{{{POOLS}}}",
-                                      "{{mountpoint}}", instant=True)],
+    d.bargauge("ZFS-Pools belegt", [q(ZPOOL_USED, "{{zpool}}", instant=True)],
                w=8, unit="percentunit", decimals=1, minv=0, maxv=1, th=steps("green", 0.75, "orange", 0.85, "red"),
                desc="Alert ab 85 % (PoolSpaceLow) bzw. 95 % (PoolSpaceCritical).")
     d.stat("Pool-Zustand", 'max by (zpool) (node_zfs_zpool_state{state="online"})', w=8, h=8, legend="{{zpool}}",
@@ -379,14 +381,13 @@ def nas():
     d.stat("Pool-Zustand", 'max by (zpool) (node_zfs_zpool_state{state="online"})', w=6, h=8, legend="{{zpool}}",
            graph=False, colormode="background", text="value_and_name",
            mappings=updown("ONLINE", "DEGRADED/FAULTED"), th=steps("red", 1, "green"), nodata="keine ZFS-Metriken")
-    d.bargauge("Pool-Belegung", [q(f"1 - node_filesystem_avail_bytes{{{POOLS}}} / node_filesystem_size_bytes{{{POOLS}}}",
-                                   "{{mountpoint}}", instant=True)],
+    d.bargauge("Pool-Belegung", [q(ZPOOL_USED, "{{zpool}}", instant=True)],
                w=8, unit="percentunit", decimals=1, minv=0, maxv=1, th=steps("green", 0.75, "orange", 0.85, "red"))
     d.bargauge("Pool frei", [q(f"node_filesystem_avail_bytes{{{POOLS}}}", "{{mountpoint}}", instant=True)],
                w=10, unit="bytes", decimals=1, th=steps("blue"), display="basic")
     d.timeseries("Pool-Belegung über Zeit", [q(
-        f"node_filesystem_size_bytes{{{POOLS}}} - node_filesystem_avail_bytes{{{POOLS}}}", "{{mountpoint}}")],
-        unit="bytes", desc="Belegte Bytes je Pool. Am besten mit Zeitraum 30 Tage ansehen.")
+        "homelab_zpool_size_bytes - homelab_zpool_free_bytes", "{{zpool}}")],
+        unit="bytes", desc="Belegte Bytes je Pool (zpool list, einmal täglich um 03:30). Am besten mit Zeitraum 30 Tage ansehen.")
     d.bargauge("Größte Datasets", [q(
         f"topk(15, node_filesystem_size_bytes{{{DATASETS}}} - node_filesystem_avail_bytes{{{DATASETS}}})",
         "{{mountpoint}}", instant=True)], w=12, unit="bytes", decimals=1, th=steps("blue"), color="continuous-BlPu",

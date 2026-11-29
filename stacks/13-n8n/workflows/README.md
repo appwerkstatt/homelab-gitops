@@ -3,6 +3,44 @@
 Arcane deployt diese Dateien nicht in n8n. Sie liegen hier zum Versionieren und werden von Hand importiert:
 n8n → *Workflows → Create → ⋯ → Import from File*.
 
+## Telegram-Chats
+
+Alle Workflows nutzen denselben Bot (Credential *Telegram API*, Token `homelab-alerting/telegram-bot-token`), aber
+drei Chats. Die `chatId` steht im Node **Config** bzw. **Telegram**; der Platzhalter beim Import zeigt, welcher Chat gemeint ist.
+
+| Chat | 1Password (`homelab-alerting/…`) | Platzhalter | Workflows |
+|---|---|---|---|
+| **Admin** (nur Christian) | `telegram-chat-id` | `TELEGRAM_CHAT_ID` | Tagesbericht, Backup-Wochenbericht, GitHub-PRs, Alert-Erklärer, Alertmanager |
+| **Familie** (Gruppe mit allen) | `telegram-family-chat-id` | `TELEGRAM_FAMILY_CHAT_ID` | Morgenbrief, Lokalnachrichten |
+| **Haushalt** (Christian + Frau) | `telegram-household-chat-id` | `TELEGRAM_HOUSEHOLD_CHAT_ID` | Paperless-Fristen, Paperless-Monatsbericht |
+
+Haushalt passt zum Rechtekonzept: Paperless-Rechnungen und -Verträge sehen nur Christian und seine Frau, nicht die Kinder.
+Homelab-Meldungen und Alerts bleiben im Admin-Chat.
+
+Gruppe anlegen: in Telegram Gruppe erstellen, Mitglieder und den Bot einladen, in der Gruppe einmal `/start` schreiben,
+dann die (negative) Chat-ID holen und in 1Password ablegen:
+
+```bash
+curl -s "https://api.telegram.org/bot$(op read op://AppsFab/homelab-alerting/telegram-bot-token)/getUpdates" \
+  | python3 -c 'import sys,json; [print(u["message"]["chat"]["id"], u["message"]["chat"].get("title")) for u in json.load(sys.stdin)["result"] if "message" in u]'
+```
+
+Bei bestehenden Workflows reicht es, die `chatId` im Node **Config** zu ändern und zu speichern.
+
+### Import mit eingesetzten Chat-IDs
+
+Statt die Platzhalter nach dem Import in jedem Node zu ersetzen, setzt ein Skript auf dem Mac die IDs aus 1Password ein:
+
+```bash
+scripts/render-n8n-workflows.sh               # alle Vorlagen nach ~/Downloads/n8n-workflows/
+scripts/render-n8n-workflows.sh morgenbrief   # nur eine
+```
+
+Dann in n8n *Import from File* mit der Datei aus `~/Downloads/n8n-workflows/` (nicht die Datei im Repo, dort stehen
+nur Platzhalter). Nur noch die Credentials zuordnen; der Schritt „`chatId` eintragen“ in den Anleitungen unten entfällt.
+Bei einem Update den alten Workflow mit gleichem Namen vorher **löschen**, sonst verwechselt man die beiden leicht.
+Die erzeugten Dateien enthalten echte Chat-IDs: nach dem Import löschen und nicht ins Repo kopieren.
+
 ## tagesbericht.json — täglicher Alert- und Renovate-Bericht
 
 Jeden Morgen um 7:30 kommt eine Telegram-Nachricht mit diesen Inhalten:
@@ -13,6 +51,13 @@ Jeden Morgen um 7:30 kommt eine Telegram-Nachricht mit diesen Inhalten:
 - **Renovate**: der letzte Lauf, gemergte PRs (24 h), offene PRs, Majors, die auf Freigabe
   warten, Updates, die auf das Zeitfenster warten, Fehler und Repository-Probleme. Quelle ist die
   GitHub-API ohne Token, weil das Repo öffentlich ist (60 Anfragen pro Stunde, der Bericht braucht 4).
+- **Renovate-Digest**: jede offene Renovate-PR bewertet LM Studio auf dem Mac Studio (`prism-ml/bonsai-27b`,
+  kein Cloud-Modell) einmal als 🔴 hoch, 🟠 mittel oder 🟢 niedrig, mit einem kurzen Grund. Grundlage sind Titel,
+  Update-Tabelle und Release Notes aus dem PR-Text. Die PRs stehen nach Risiko sortiert im Bericht. Bewertungen
+  merkt sich der Workflow (*Static Data*, je PR und Commit, nur bei aktiven Läufen); bekommt eine PR neue Commits,
+  wird sie neu bewertet. Pro Lauf höchstens `maxRatePerRun` (8) neue Bewertungen, der Rest kommt am nächsten Tag.
+  Ist LM Studio aus, steht bei den PRs „noch nicht bewertet“, der Bericht kommt trotzdem. Die Bewertung ist eine
+  Lesehilfe: Automerge (Patch, Digest) läuft unabhängig davon weiter.
 
 Einrichtung nach dem Import:
 
@@ -25,6 +70,9 @@ Einrichtung nach dem Import:
 3. Mit *Execute workflow* einmal testen, dann den Workflow auf **Active** stellen.
 
 Uhrzeit ändern: Node **Täglich 7:30** (Cron, Zeitzone Europe/Berlin).
+
+Update auf den Renovate-Digest: neue Fassung importieren, Credentials (Observability lesen, Telegram) und `chatId`
+wie oben setzen, aktivieren und den alten Workflow deaktivieren. LM Studio braucht kein Credential.
 
 ## github-prs.json: neue PRs nach Telegram
 
@@ -110,6 +158,98 @@ Einrichtung nach dem Import:
    die `chatId`.
 4. Einmal *Execute workflow* (bei den Fristen kommt nur eine Nachricht, wenn etwas ansteht), dann **Active**.
 
+## lokalnachrichten.json: Lokalnachrichten Ramelsloh + Seevetal
+
+Jeden Morgen um 7:00 kommt eine Telegram-Nachricht mit den neuen Meldungen über Ramelsloh und Seevetal:
+oben eine Zusammenfassung nach Themen (LM Studio auf dem Mac Studio, `prism-ml/bonsai-27b`, kein Cloud-Modell),
+darunter die nummerierten Links. Die Links kommen immer aus den Feeds, nie vom LLM.
+
+Quellen (Node **Config**, alles ohne Konto oder Token):
+
+- **Google News** je Suchbegriff (`terms`, kommagetrennt), Meldungen der letzten `searchDays` Tage. Darüber
+  laufen Kreiszeitung Wochenblatt, Kreiszeitung, Abendblatt, NDR und Co.
+- **SearXNG** (`http://searxng:8080`, News-Suche im Stack 13-n8n). Leer lassen, um es abzuschalten.
+- **Feste Feeds** (`feeds`, durch Leerzeichen getrennt), Standard `harburg-aktuell.de`. Davon bleiben nur Meldungen,
+  die einen Suchbegriff nennen.
+
+Jede Meldung kommt nur einmal: gleiche Links oder ähnliche Überschriften (≥ 70 % gleiche Wörter, weil Google News
+oft leicht anders formuliert) werden zusammengelegt, die Originalquelle gewinnt vor Google News. Der Workflow merkt sich
+gemeldete Meldungen 14 Tage (*Static Data*, das klappt nur bei aktiven Läufen, nicht bei *Execute workflow*).
+Ältere als `maxAgeHours` fallen weg, höchstens `maxItems` kommen in den Bericht. Ist LM Studio aus, kommen nur die
+Überschriften mit Links. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“. Gibt es nichts Neues,
+kommt „Keine neuen Meldungen“ (`sendWhenEmpty = false` schaltet das ab).
+
+Einrichtung nach dem Import:
+
+1. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` eintragen.
+2. Einmal *Execute workflow*, dann **Active**.
+
+Weitere Orte (z. B. Ortsteile wie Hittfeld, Maschen, Meckelfeld): an `terms` anhängen. Uhrzeit: Node **Täglich 7:00**.
+
+## morgenbrief.json: Wetter und Pendeln
+
+Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr):
+
+- **Wetter** für Ramelsloh von Open-Meteo (DWD-Modell ICON): Tagesspanne, Regen, Böen, je ein Block für morgens
+  (6–9 Uhr) und nachmittags (16–19 Uhr), mit „⚠️ Glätte möglich“ bei ≤ 1 °C und Niederschlag oder Nebel.
+- **DWD-Warnungen** über Bright Sky (`api.brightsky.dev`) für alle Orte in `places` (Ramelsloh, Stelle, Harburg,
+  Hamburg, Stade). Gleiche Warnungen für mehrere Orte stehen nur einmal da.
+- **Autobahn** (werktags) aus der API der Autobahn GmbH (`verkehr.autobahn.de`) für `roads` (A1 A7 A39 A253): Staus
+  und Warnungen, Sperrungen ab heute und Baustellen, die in den letzten `roadworksNewDays` Tagen begonnen haben.
+  Nur Meldungen innerhalb von `bbox` (Süd, West, Nord, Ost), also ungefähr Ramelsloh, Stelle und Harburg.
+  Gleiche Maßnahmen in mehreren Fahrtrichtungen oder Zeitfenstern stehen nur einmal da; Sperrungen mit festen
+  Zeitfenstern („03.12.26 von 09:00 bis 13:00 Uhr“) nur, wenn eines heute oder morgen liegt.
+- **S-Bahn/Regio** (werktags) ab Hamburg-Harburg (P+R, EVA `trainStopEva` 8000147, inklusive S-Bahn-Station 8098147),
+  Abfahrten ab `trainTime` für `trainWindowMin` Minuten aus der offiziellen **DB OpenBoards API** (DB API Marketplace,
+  Plan *Free*, 10 Anfragen/s): eine POST-Abfrage je 30 Minuten, mit Verspätung, Ausfall, Gleiswechsel und Störungshinweisen
+  (je mit Linie; Ausstattungshinweise wie „Ein Wagen fehlt“ oder „Toilette fehlt“ werden weggelassen).
+  Nur `trainTypes` (S-Bahn, Regio; kein Fernverkehr). Getrennt nach Richtung über `trainGroups` (Name=Regex auf das Ziel):
+  „Stade“ sind Züge, die Stade wirklich erreichen (S5 Stade, metronom RE5 Cuxhaven); S-Bahnen, die in Neugraben enden,
+  zählen weder dazu noch zu „Hamburg“. Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
+- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle), mit `qwen2.5-14b-instruct`
+  (kein Reasoning-Modell, antwortet in Sekunden; `maxTokens` 300). `useLlm = false` schaltet das ab.
+  Antwortet LM Studio nicht innerhalb von 90 Sekunden (aus, Modell nicht geladen), fehlt nur dieser Satz.
+
+Wetter, DWD und Autobahn brauchen kein Konto. Antwortet eine Quelle nicht, steht sie unten unter „Nicht erreichbar“.
+(`v6.db.transport.rest` gibt es nicht mehr, und die DB Timetables API nimmt seit 2026-11 keine neuen Abos an und wird
+etwa Mitte 2027 abgeschaltet; deshalb OpenBoards.)
+
+Einrichtung nach dem Import:
+
+1. DB-Zugang: auf https://developers.deutschebahn.com/db-api-marketplace registrieren, eine Anwendung anlegen
+   (z. B. `homelab-n8n`), die API **OpenBoards** im Plan *Free* abonnieren. Client-ID und API-Key in 1Password
+   `homelab-n8n/db-api-client-id` und `db-api-key`.
+2. In n8n als **Owner** ein Credential *Custom Auth* anlegen, Name **DB API**, JSON:
+   `{"headers": {"DB-Client-Id": "<Client-ID>", "DB-Api-Key": "<API-Key>"}}`. Im Node **Bahn abrufen** wählen.
+3. Im Node **Telegram** das Telegram-Credential wählen (die `chatId` setzt `scripts/render-n8n-workflows.sh`).
+4. `trainTime` auf die Abfahrt der Kinder in Harburg setzen, Uhrzeiten im Node **Werktags 6:15, Wochenende 8:00**.
+5. Test am Wochenende: `forceWorkday` (Node **Einstellungen**) auf true, *Execute workflow*, danach wieder false. Dann **Active**.
+
+## backup-wochenbericht.json: Backup-Wochenbericht
+
+Sonntags um 9:00 (nach Backup 03:30 inklusive `restic check` und Replikation 04:30). Oben steht, ob alles grün ist
+oder welche Punkte zu prüfen sind, darunter:
+
+- **Offsite (restic → B2)**: letzter Erfolg, erfolgreiche Läufe in 7 Tagen, Repo-Größe in B2 mit Änderung zur
+  Vorwoche, Upload und Dauer der letzten Nacht, letzter `restic check`.
+- **ZFS lokal**: Alter der Replikas auf `backup/replica`, Snapshots je Quell-Dataset, Zustand und freier Platz der Pools.
+- **Backup-Alerts** der Woche (OffsiteBackup*, ReplicaBackup*, Zpool*, PoolSpace*), falls welche liefen.
+- **Restore-Drill**: das letzte Datum aus dem [Drill-Protokoll](../../../docs/backup/restore.md#drill-protokoll)
+  (liest die Datei aus `main` auf GitHub) plus `drillIntervalDays` (90). Ab 14 Tagen vorher kommt ein ⏰ mit Link.
+  Nach einem Drill reicht also der neue Eintrag im Protokoll.
+
+Die Zahlen kommen aus den Textfiles, die `docs/nas-backup/backup-offsite.sh` für node-exporter schreibt, gelesen über
+vmauth wie beim Tagesbericht. Größen, Check und Snapshot-Zahlen gibt es erst, wenn die neue Fassung des Skripts auf dem
+NAS liegt; bis dahin steht ein Hinweis im Bericht.
+
+Einrichtung:
+
+1. Skript aufs NAS (vom Mac): `scp docs/nas-backup/backup-offsite.sh truenas.server:/tmp/` und dann auf dem NAS
+   `sudo install -m 755 /tmp/backup-offsite.sh /mnt/backup/scripts/nas-backup/backup-offsite.sh`.
+2. Workflow importieren. Im Node **Metriken** das Credential **Observability lesen** wählen, im Node **Telegram**
+   das Telegram-Credential, im Node **Config** die `chatId`.
+3. Einmal *Execute workflow*, dann **Active**.
+
 ## Zugriff auf Metriken und Logs
 
 VictoriaMetrics, Loki und Alertmanager hängen nicht im Netz `edge-n8n`. n8n liest Metriken und Logs nur über
@@ -120,5 +260,5 @@ n8n-Member (z. B. aus der Gruppe `devs`) nicht an alle Logs und kann keine Alert
    dann `scripts/render-env.sh observability` in die Arcane-Env von `observability`.
 2. In n8n als **Owner** ein Credential *Header Auth* anlegen: Name **Observability lesen**, Header
    `Authorization`, Value `Bearer <Token>`. **Nicht** mit anderen Benutzern teilen.
-3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht) und **Loki-Logs** (Alert-Erklärer) dieses
+3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht), **Metriken** (Backup-Wochenbericht) und **Loki-Logs** (Alert-Erklärer) dieses
    Credential wählen. `vmUrl`/`lokiUrl` im Node **Config** sind `http://vmauth:8427`.

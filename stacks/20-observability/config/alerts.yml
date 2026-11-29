@@ -59,24 +59,29 @@ groups:
         annotations:
           summary: "ZFS-Pool {{ $labels.zpool }} ist {{ $labels.state }} — Disk prüfen"
 
+      # Pool-Kapazität aus `zpool list`, das backup-offsite.sh täglich um 03:30 als Textfile schreibt
+      # (backup-snapshots.prom). Nicht node_filesystem_* des Pool-Root-Datasets: dessen size ist nur der
+      # eigene Verbrauch + frei, der Quotient lag immer bei ~100 % frei und konnte nie auslösen.
       - alert: PoolSpaceLow
-        # Pool-Root-Datasets (/mnt/fast, /mnt/data, /mnt/backup); Kind-Datasets teilen sich den Platz
-        expr: |
-          node_filesystem_avail_bytes{fstype="zfs",mountpoint=~"/mnt/[^/]+"}
-            / node_filesystem_size_bytes{fstype="zfs",mountpoint=~"/mnt/[^/]+"} < 0.15
+        expr: homelab_zpool_free_bytes / homelab_zpool_size_bytes < 0.15
         for: 15m
         labels: { severity: warning }
         annotations:
-          summary: "Pool {{ $labels.mountpoint }}: nur noch {{ $value | humanizePercentage }} frei"
+          summary: "Pool {{ $labels.zpool }}: nur noch {{ $value | humanizePercentage }} frei"
 
       - alert: PoolSpaceCritical
-        expr: |
-          node_filesystem_avail_bytes{fstype="zfs",mountpoint=~"/mnt/[^/]+"}
-            / node_filesystem_size_bytes{fstype="zfs",mountpoint=~"/mnt/[^/]+"} < 0.05
+        expr: homelab_zpool_free_bytes / homelab_zpool_size_bytes < 0.05
         for: 5m
         labels: { severity: critical }
         annotations:
-          summary: "Pool {{ $labels.mountpoint }} fast voll: {{ $value | humanizePercentage }} frei"
+          summary: "Pool {{ $labels.zpool }} fast voll: {{ $value | humanizePercentage }} frei"
+
+      - alert: PoolCapacityMissing
+        expr: absent(homelab_zpool_size_bytes)
+        for: 30h   # Wert kommt nur einmal täglich (03:30)
+        labels: { severity: warning }
+        annotations:
+          summary: "Keine Pool-Kapazität aus zpool list — läuft backup-offsite.sh (neue Version) per Cron?"
 
       - alert: HostMemoryLow
         expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10

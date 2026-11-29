@@ -45,6 +45,26 @@ mkdir -p "$TEXTFILE_DIR"
     [ -n "$t" ] && echo "homelab_backup_last_success_timestamp_seconds{backup=\"replica-${r//\//-}\"} $t"
   done
 } > "$TEXTFILE_DIR/.backup-replica.prom.tmp" && mv "$TEXTFILE_DIR/.backup-replica.prom.tmp" "$TEXTFILE_DIR/backup-replica.prom" || true
+# Snapshots der Quell-Datasets (Liste wie snapshot-tasks.py) für den n8n-Backup-Wochenbericht.
+{
+  echo '# HELP homelab_zfs_snapshot_count Number of snapshots directly on the dataset.'
+  echo '# TYPE homelab_zfs_snapshot_count gauge'
+  echo '# HELP homelab_zfs_snapshot_newest_timestamp_seconds Creation time of the newest snapshot of the dataset.'
+  echo '# TYPE homelab_zfs_snapshot_newest_timestamp_seconds gauge'
+  for d in data/paperless data/homes backup/HomeFolders backup/dumps fast/appdata data/makerlab data/provisioning data/media; do
+    c="$(zfs list -Hp -t snapshot -o creation -s creation -d1 "$d" 2>/dev/null || true)"
+    [ -n "$c" ] || continue
+    echo "homelab_zfs_snapshot_count{dataset=\"$d\"} $(printf '%s\n' "$c" | wc -l)"
+    echo "homelab_zfs_snapshot_newest_timestamp_seconds{dataset=\"$d\"} $(printf '%s\n' "$c" | tail -1)"
+  done
+  # Pool-Kapazität: node_filesystem_size_bytes des Root-Datasets taugt dafür nicht (zeigt immer ~100 % frei).
+  echo '# TYPE homelab_zpool_size_bytes gauge'
+  echo '# TYPE homelab_zpool_free_bytes gauge'
+  zpool list -Hp -o name,size,free 2>/dev/null | while read -r p size free; do
+    echo "homelab_zpool_size_bytes{zpool=\"$p\"} $size"
+    echo "homelab_zpool_free_bytes{zpool=\"$p\"} $free"
+  done || true
+} > "$TEXTFILE_DIR/.backup-snapshots.prom.tmp" && mv "$TEXTFILE_DIR/.backup-snapshots.prom.tmp" "$TEXTFILE_DIR/backup-snapshots.prom" || true
 trap 'hc /fail' ERR        # ping the dead-man's-switch on any failure (if configured)
 
 # clean stale temp dumps from a prior aborted run
@@ -83,16 +103,22 @@ find "$DUMPS" -type f \( -name '*.sql.zst' -o -name '*.tar.zst' \) -mtime +14 -d
 
 # --- 2) restic -> B2 (init the repo on first run) ---
 restic_run snapshots >/dev/null 2>&1 || restic_run init
-restic_run backup --host nas --tag nas-offsite \
-  /data/dumps /data/paperless-media /data/paperless-export /data/homes /data/HomeFolders /data/plane-uploads
+# --json: die letzte Zeile (message_type summary) liefert Größe und Dauer für den Wochenbericht.
+backup_json="$(restic_run backup --json --host nas --tag nas-offsite \
+  /data/dumps /data/paperless-media /data/paperless-export /data/homes /data/HomeFolders /data/plane-uploads)"
+summary="$(printf '%s\n' "$backup_json" | grep '"message_type":"summary"' | tail -1 || true)"
 # Kein forget/prune hier: der B2-Key des NAS hat absichtlich kein deleteFiles, damit ein
 # kompromittiertes NAS das Offsite-Backup nicht löschen kann (Review 2026-11-28, #1).
 # Aufbewahrung macht docs/nas-backup/restic-prune.sh monatlich vom Mac mit eigenem Key.
 
 # sonntags Integritätsprüfung inkl. 5 % der Daten (Rest rotiert über die Wochen). Schlägt
 # sie fehl, bricht set -e ab -> kein Erfolgs-Zeitstempel -> OffsiteBackupStale.
+# Danach Repo-Größe in B2 (stats liest nur den Index). Beides nur sonntags.
+checked=""; stats=""
 if [ "$(date +%u)" = 7 ]; then
   restic_run check --read-data-subset=5%
+  checked="$(date +%s)"
+  stats="$(restic_run stats --mode raw-data --json 2>/dev/null || true)"
 fi
 
 hc           # success ping
@@ -101,4 +127,35 @@ hc           # success ping
 # OffsiteBackupStale). Atomar via tmp+mv, damit node-exporter nie eine halbe Datei liest.
 printf '# HELP homelab_backup_last_success_timestamp_seconds Unix time of the last successful backup run.\n# TYPE homelab_backup_last_success_timestamp_seconds gauge\nhomelab_backup_last_success_timestamp_seconds{backup="offsite"} %s\n' "$(date +%s)" \
   > "$TEXTFILE_DIR/.backup.prom.tmp" && mv "$TEXTFILE_DIR/.backup.prom.tmp" "$TEXTFILE_DIR/backup.prom"
+# Zahlen des Laufs für den n8n-Backup-Wochenbericht (backup-offsite-stats.prom). Nicht fatal; Werte
+# vom letzten Check/stats bleiben stehen, wenn heute kein Sonntag ist.
+SUMMARY="$summary" STATS="$stats" CHECKED="$checked" OUT="$TEXTFILE_DIR/backup-offsite-stats.prom" python3 - <<'PY' || true
+import json, os, re
+out = os.environ["OUT"]
+old = {}
+try:
+    for l in open(out):
+        m = re.match(r'^(\w+)\{backup="offsite"\} (\S+)$', l.strip())
+        if m: old[m[1]] = m[2]
+except OSError:
+    pass
+val = dict(old)
+try:
+    s = json.loads(os.environ.get("SUMMARY") or "{}")
+    for k in ("data_added", "data_added_packed", "total_bytes_processed", "total_files_processed", "files_new", "files_changed", "total_duration"):
+        if k in s: val["homelab_backup_offsite_" + k] = s[k]
+except ValueError:
+    pass
+try:
+    st = json.loads(os.environ.get("STATS") or "{}")
+    if "total_size" in st: val["homelab_backup_offsite_repo_size_bytes"] = st["total_size"]
+    if "snapshots_count" in st: val["homelab_backup_offsite_snapshots"] = st["snapshots_count"]
+except ValueError:
+    pass
+if os.environ.get("CHECKED"): val["homelab_backup_offsite_check_success_timestamp_seconds"] = os.environ["CHECKED"]
+with open(out + ".tmp", "w") as f:
+    for k in sorted(val):
+        f.write('# TYPE %s gauge\n%s{backup="offsite"} %s\n' % (k, k, val[k]))
+os.replace(out + ".tmp", out)
+PY
 echo "offsite backup complete: $ts"

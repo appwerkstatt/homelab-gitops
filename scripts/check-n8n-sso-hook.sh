@@ -21,13 +21,16 @@ if [ -z "${N8N_BASE_URL:-}" ]; then
     -e N8N_SECURE_COOKIE=false -e N8N_DIAGNOSTICS_ENABLED=false \
     -v "$PWD/stacks/13-n8n/hooks:/opt/n8n-hooks:ro" "$image" >/dev/null
   export N8N_BASE_URL=http://127.0.0.1:5678 PW_CHANNEL=${PW_CHANNEL:-chrome}
+  # Logs erst in eine Variable: `docker logs | grep -q` scheitert unter pipefail zufällig, weil grep -q nach dem
+  # Treffer schließt und docker logs dann SIGPIPE (141) bekommt. Je länger das Log (n8n 3), desto eher.
   for _ in $(seq 1 90); do
-    docker logs "$name" 2>&1 | grep -q 'keycloak-sso:' && curl -sf "$N8N_BASE_URL/healthz/readiness" >/dev/null && break
+    grep -q 'keycloak-sso:' <<<"$(docker logs "$name" 2>&1)" && curl -sf "$N8N_BASE_URL/healthz/readiness" >/dev/null && break
     sleep 2
   done
   docker logs "$name" 2>&1 | grep 'keycloak-sso:' || true
-  if ! docker logs "$name" 2>&1 | grep -q 'keycloak-sso: aktiv'; then
-    docker logs "$name" 2>&1 | tail -40
+  logs=$(docker logs "$name" 2>&1)
+  if ! grep -q 'keycloak-sso: aktiv' <<<"$logs"; then
+    tail -40 <<<"$logs"
     echo "::error file=stacks/13-n8n/hooks/keycloak-sso.js::$image: Keycloak-Hook nicht aktiv (siehe Log oben)"
     exit 1
   fi

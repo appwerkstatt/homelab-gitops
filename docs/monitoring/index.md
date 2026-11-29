@@ -60,5 +60,6 @@ ausführen, Skript **und** JSONs committen. Die CI bricht ab, wenn sie nicht zus
 
 ## Berichte
 
-- **Tagesbericht** 07:30 per Telegram: Alarme der letzten 24 h und Renovate-Status (n8n-Workflow `tagesbericht`).
+- **Tagesbericht** 07:30 per Telegram: Alarme der letzten 24 h und Renovate-Status, offene Renovate-PRs mit Risiko-Bewertung von LM Studio (n8n-Workflow `tagesbericht`).
+- **Backup-Wochenbericht** sonntags 09:00 per Telegram: Offsite-Backup, Snapshots, Replikation, Pools, nächster Restore-Drill (n8n-Workflow `backup-wochenbericht`).
 - **PR-Meldungen**: neue PRs in `homelab-gitops` (n8n-Workflow `github-prs`).

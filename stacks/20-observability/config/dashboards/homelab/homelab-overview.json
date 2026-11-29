@@ -962,10 +962,10 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "1 - node_filesystem_avail_bytes{fstype=\"zfs\",mountpoint=~\"/mnt/[^/]+\"} / node_filesystem_size_bytes{fstype=\"zfs\",mountpoint=~\"/mnt/[^/]+\"}",
+          "expr": "1 - homelab_zpool_free_bytes / homelab_zpool_size_bytes",
           "refId": "A",
           "editorMode": "code",
-          "legendFormat": "{{mountpoint}}",
+          "legendFormat": "{{zpool}}",
           "range": false,
           "instant": true
         }

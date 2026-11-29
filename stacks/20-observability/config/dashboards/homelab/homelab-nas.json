@@ -1213,10 +1213,10 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "1 - node_filesystem_avail_bytes{fstype=\"zfs\",mountpoint=~\"/mnt/[^/]+\"} / node_filesystem_size_bytes{fstype=\"zfs\",mountpoint=~\"/mnt/[^/]+\"}",
+          "expr": "1 - homelab_zpool_free_bytes / homelab_zpool_size_bytes",
           "refId": "A",
           "editorMode": "code",
-          "legendFormat": "{{mountpoint}}",
+          "legendFormat": "{{zpool}}",
           "range": false,
           "instant": true
         }
@@ -1332,7 +1332,7 @@
       "id": 20,
       "type": "timeseries",
       "title": "Pool-Belegung über Zeit",
-      "description": "Belegte Bytes je Pool. Am besten mit Zeitraum 30 Tage ansehen.",
+      "description": "Belegte Bytes je Pool (zpool list, einmal täglich um 03:30). Am besten mit Zeitraum 30 Tage ansehen.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1349,10 +1349,10 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "node_filesystem_size_bytes{fstype=\"zfs\",mountpoint=~\"/mnt/[^/]+\"} - node_filesystem_avail_bytes{fstype=\"zfs\",mountpoint=~\"/mnt/[^/]+\"}",
+          "expr": "homelab_zpool_size_bytes - homelab_zpool_free_bytes",
           "refId": "A",
           "editorMode": "code",
-          "legendFormat": "{{mountpoint}}",
+          "legendFormat": "{{zpool}}",
           "range": true,
           "instant": false
         }

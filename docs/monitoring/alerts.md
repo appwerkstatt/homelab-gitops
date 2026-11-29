@@ -18,7 +18,8 @@ Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h.
 | `CertExpiringSoon` | warning | TLS-Zertifikat läuft bald ab | Traefik-Log nach `acme` durchsuchen, Cloudflare-Token gültig? |
 | `CertProbeFailing` | warning | TLS-Check seit 15 min fehlerhaft | Traefik läuft? Zertifikat in `acme.json`? |
 | `ZpoolUnhealthy` | critical | ZFS-Pool nicht `ONLINE` | TrueNAS → Storage, `zpool status -v`, Disk tauschen |
-| `PoolSpaceLow` / `PoolSpaceCritical` | warning / critical | Pool wird voll | großen Verbraucher finden (`zfs list -o space`), alte Snapshots |
+| `PoolSpaceLow` / `PoolSpaceCritical` | warning / critical | Pool wird voll (Werte aus `zpool list`, täglich 03:30) | großen Verbraucher finden (`zfs list -o space`), alte Snapshots |
+| `PoolCapacityMissing` | warning | keine Pool-Kapazität seit 30 h | läuft `backup-offsite.sh` in der neuen Fassung? (`/mnt/fast/appdata/node-exporter/textfile/backup-snapshots.prom`) |
 | `HostMemoryLow` | warning | weniger als 10 % RAM frei | Dashboard *Container & Stacks*, wer frisst RAM? |
 | `ContainerRestartLoop` | warning | Container startet ständig neu | Logs des Containers, meist Konfig oder fehlende Env |
 | `ContainerOOMKilled` | warning | Container hat `mem_limit` gesprengt | Limit im `compose.yaml` anheben, wenn der Bedarf echt ist |
@@ -53,6 +54,17 @@ Arcane-Env setzen, dann deployen. Fehlt die Variable, startet Alertmanager trotz
 nur der Herzschlag fehlt und healthchecks.io meldet „DOWN“.
 
 Meldet healthchecks.io „DOWN“: NAS per Ping/SSH prüfen, dann Arcane → Stack `observability` → Alertmanager-Log.
+
+Erste Prüfung im Alertmanager: Kennt er den Watchdog überhaupt?
+
+```
+sudo docker exec observability-alertmanager-1 wget -qO- localhost:9093/api/v2/alerts | grep -o '"alertname":"[^"]*"' | sort | uniq -c
+```
+
+Fehlt `Watchdog`, liegt es an vmalert. vmalert liest `alerts.yml` jede Minute neu (`-configCheckInterval=1m`),
+weil Arcane den Container bei reinen Datei-Änderungen nicht neu erstellt. Alertmanager dagegen rendert seine
+Config nur beim Start: Nach Änderungen an `alertmanager.tmpl.yml` den Container `observability-alertmanager-1`
+von Hand neu starten.
 
 ## TrueNAS-eigene Alarme
 

@@ -189,11 +189,12 @@ Werktags um 6:15 kommt ein Morgenbrief, am Wochenende um 8:00 (dann ohne Verkehr
   Nur `trainTypes` (S-Bahn, Regio; kein Fernverkehr). Getrennt nach Richtung über `trainGroups` (Name=Regex auf das Ziel):
   „Stade“ sind Züge, die Stade wirklich erreichen (S5 Stade, metronom RE5 Cuxhaven); S-Bahnen, die in Neugraben enden,
   zählen weder dazu noch zu „Hamburg“. Client-ID und Key gehen nur im eigenen Node **Bahn abrufen** an `apis.deutschebahn.com`.
-- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab;
-  ist LM Studio aus, fehlt nur dieser Satz.
+- Oben **ein bis zwei Sätze von LM Studio** (Glätte, Schirm, früher los, Ausfälle). `useLlm = false` schaltet das ab.
+  Antwortet LM Studio nicht innerhalb von 90 Sekunden (aus, Modell nicht geladen), fehlt nur dieser Satz.
 
 **Auf Abruf:** `/verkehr` (oder `/morgenbrief`) im Familien- oder Admin-Chat schickt sofort einen Brief „🚦 Verkehr jetzt“
-mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende. Nur Chats in `allowedChatIds`
+mit Autobahn und Bahn ab der aktuellen Uhrzeit in genau diesen Chat, auch am Wochenende, ohne LM-Studio-Satz
+(damit die Antwort in Sekunden kommt). Nur Chats in `allowedChatIds`
 (Node **Einstellungen**, durch Leerzeichen getrennt) bekommen eine Antwort, alles andere ignoriert der Node **Config**.
 Der Node **Telegram-Befehl** registriert beim Aktivieren den Webhook des Bots auf
 `https://hooks.appsfab.org/webhook/<id>/webhook` (Tunnel, Pfad `/webhook/` ist freigegeben). Ein Bot kann nur einen Webhook

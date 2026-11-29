@@ -48,13 +48,13 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 | D | democratic-csi `allowInsecure: true` (selbstsigniertes TrueNAS-Cert) | 🟢 | akzeptiert intern; optional interne CA + Pinning |
 | E | `backup`-Pool ohne Redundanz (Single-Disk) | 🟢 | bekannt; keine Live-RWX-Daten drauf (Phase 4 verschiebt k8s-NFS auf `data`) |
 | F | Version-Pins von VictoriaMetrics/Garage/Zot/dnsmasq | 🟢 | Renovate hält sie aktuell (auch das restic-Image in `docs/nas-backup/*.sh`, Regex-Manager); seit 2026-11-28 zusätzlich per Digest gepinnt (`pinDigests`) |
-| H | Garage (`data/garage`: etcd- + Longhorn-Backups des Clusters) ohne Snapshot/Replikation/Offsite | 🟡 | offen |
+| H | Garage (`data/garage`: etcd- + Longhorn-Backups des Clusters) ohne Snapshot/Replikation/Offsite | 🟢 | bewusst akzeptiert (Christian, 2026-11-21): Cluster wird neu aufgebaut, alte Cluster-Backups sind wertlos; beim Neuaufbau neu bewerten |
 | I | Sandbox-VM über VLAN 40 im übrigen LAN (Mac Studio, UniFi-UI); VLAN 40 → 80 in UniFi offen | 🔴 | offen: UniFi-Regel (VM-IP nur Internet), später VLAN „Sandbox“ |
 | J | Mac Studio: Ollama/LM Studio ohne Auth, pf aus `docs/mac-studio-llm.md` noch nicht eingerichtet | 🔴 | zurückgestellt (Christian, 2026-11-22) |
 | K | TrueNAS: 2FA aus, SSH mit Passwort, UI auch per HTTP ohne Umleitung | 🟡 | offen: in TrueNAS einschalten (2FA, HTTPS-Umleitung, `ssh.update passwordauth=false`) |
 | L | Cluster-VLAN 80 = NAS-Management, Traefik, Mac Studio | 🟡 | vor dem Cluster-Neuaufbau UniFi-Regeln |
 | M | Öffentliches Repo: alte SOPS-Secrets in der Historie | 🟢 | Secret Scanning + Push Protection seit 2026-11-22 an; offen: age-Key vernichten oder die alten Secrets rotieren |
-| O | Kein Dead-Man's-Switch: Alertmanager läuft auf dem NAS, ein toter NAS meldet nichts | 🟡 | 2026-11-28: `Watchdog` → healthchecks.io; offen: Checks bei healthchecks.io anlegen |
+| O | Kein Dead-Man's-Switch: Alertmanager läuft auf dem NAS, ein toter NAS meldet nichts | ✅ | 2026-11-28 erledigt: `Watchdog` → healthchecks.io, Checks `homelab-watchdog` und `nas-offsite-backup` angelegt und grün |
 
 ## Grundsätzlich gut (bestätigt)
 

@@ -81,7 +81,7 @@ GitHub (dieses Repo)
    └─> Arcane (TrueNAS-App, manuell installiert)
          └─> 00-traefik         (legt die Netze edge-<stack> an, TLS via DNS-01)
                └─> 01-forgejo + 02-keycloak   (Identität)
-                     └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane
+                     └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku
                          20-observability · 21-garage · 22-harbor (Zot) · 23-registry-cache
                          30-netboot · 40-homepage
 ```

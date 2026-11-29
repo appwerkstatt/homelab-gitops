@@ -1,17 +1,20 @@
 # Roadmap und offene Punkte
 
-Stand: 2026-11-28 (Expert-Review, Plan `docs/plans/2026-11-28-review-massnahmen.md`). Was hier steht, ist **nicht** umgesetzt. Erledigtes wandert in die jeweilige Seite.
+Stand: 2026-11-29 (nach Expert-Review 2026-11-28, Plan `docs/plans/2026-11-28-review-massnahmen.md`, und erstem Restore-Drill). Was hier steht, ist **nicht** umgesetzt. Erledigtes wandert in die jeweilige Seite.
 
 ## Geplant oder angeboten
 
 | Thema | Worum es geht | Nächster Schritt |
 |---|---|---|
 | Cluster-Neuaufbau | Pi-Cluster als Lern-Spielwiese neu aufsetzen | Branch `feat/zot-pull-auth` pushen, `zot-pull-password` auf die Control-Freigabe ([Cluster](extern/cluster.md)) |
-| Restore-Drill | einmal im Quartal Dump und Datei aus B2 zurückholen | `scripts/restore-drill.sh` auf dem Mac, Ergebnis in [Restore üben](backup/restore.md#restore-uben) |
-| B2-Key ohne Löschrecht | Offsite-Backup gegen ein kompromittiertes NAS schützen | Spike + Umstellung nach [`docs/nas-backup/README.md`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/README.md) |
-| Plattenwarnung | SMART, Scrub und Temperatur melden, bevor ein Pool degradiert | TrueNAS-Alarmdienst Telegram ([Alarme](monitoring/alerts.md#truenas-eigene-alarme)) |
+| Nächster Restore-Drill | quartalsweise, zuletzt 2026-11-29 | um 2027-02: `scripts/restore-drill.sh` auf dem Mac, Ergebnis in [Restore üben](backup/restore.md#restore-uben) |
+| Plattenwarnung | SMART, Scrub und Temperatur melden, bevor ein Pool degradiert | TrueNAS-Alarmdienst Telegram ([Alarme](monitoring/alerts.md#truenas-eigene-alarme)); Einrichtung im Repo nicht nachvollziehbar, „Send Test Alert“ prüfen |
 | USV | sauberer Shutdown bei Stromausfall | klären, ob eine da ist; sonst NUT in TrueNAS |
-| Kante bei Cloudflare | Rate-Limit für `auth`, Geo-Filter, Header-Auth für n8n-Webhooks | [cloudflared](dienste/cloudflared.md#schutz-an-der-cloudflare-kante) |
+| Kante bei Cloudflare | Rate-Limit für `auth`, Geo-Filter | Regeln stehen in [cloudflared](dienste/cloudflared.md#schutz-an-der-cloudflare-kante); im Dashboard anlegen bzw. mit dem `429`-Test prüfen |
+| TrueNAS härten | 2FA, HTTPS-Umleitung, SSH ohne Passwort (`SECURITY.md` K) | in TrueNAS einschalten, Prüfschritte im Review-Plan (Teil 2) |
+| UniFi-Regeln | Sandbox-VM nur ins Internet, Cluster-VLAN nur zu den nötigen NAS-Ports (`SECURITY.md` I, L) | vor dem Cluster-Neuaufbau |
+| Mac-Studio-pf | Ollama/LM Studio nur fürs NAS (`SECURITY.md` J) | zurückgestellt; [Runbook](mac-studio-llm.md#2-firewall-nur-das-nas-darf-auf-11434) |
+| Alte SOPS-Secrets | stehen verschlüsselt in der Git-Historie des öffentlichen Repos (`SECURITY.md` M) | age-Key vernichten oder die Werte rotieren |
 | Passkeys neu registrieren | alte Passkeys von `auth.lab` gelten nicht mehr | in der Account-Konsole löschen und neu anlegen; SSO von ArgoCD/Grafana/Longhorn testen, sobald der Cluster läuft |
 
 ## Ideen
@@ -25,6 +28,14 @@ Stand: 2026-11-28 (Expert-Review, Plan `docs/plans/2026-11-28-review-massnahmen.
 | kcc-Update | `webAuthnPolicyPasswordlessResidentKey` statt des veralteten Felds, sobald keycloak-config-cli es kennt |
 | Zensical statt MkDocs Material | Material for MkDocs wird ab 2027-05-05 nicht mehr gepflegt; Nachfolger Zensical liest dieselbe `mkdocs.yml` |
 | OpenTelemetry-Collector | ist im Observability-Stack vorbereitet, aber aus (Config fehlt) |
+
+## Erledigt (Auszug)
+
+| Thema | Wann | Wo beschrieben |
+|---|---|---|
+| B2-Key ohne Löschrecht, Prune nur vom Mac | 2026-11-28 | [Backup](backup/index.md#offsite-im-detail) |
+| Dead-Man's-Switch (healthchecks.io) | 2026-11-28 | [Alarme](monitoring/alerts.md#wenn-gar-nichts-mehr-kommt-dead-mans-switch) |
+| Erster Restore-Drill | 2026-11-29 | [Drill-Protokoll](backup/restore.md#drill-protokoll) |
 
 ## Bewusst nicht
 

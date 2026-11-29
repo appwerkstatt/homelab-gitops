@@ -120,10 +120,11 @@
   ],
   "customManagers": [
     {
-      "description": "restic-Image in den Backup-Skripten (kein compose → eigener Regex-Manager)",
+      "description": "restic-Image in den Backup-Skripten und im Restore-Drill (kein compose → eigener Regex-Manager)",
       "customType": "regex",
       "managerFilePatterns": [
-        "/^docs/nas-backup/(backup-offsite|restic-prune)\\.sh$/"
+        "/^docs/nas-backup/(backup-offsite|restic-prune)\\.sh$/",
+        "/^scripts/restore-drill\\.sh$/"
       ],
       "matchStrings": [
         "RESTIC_IMAGE=\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""

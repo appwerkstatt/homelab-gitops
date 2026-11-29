@@ -86,8 +86,8 @@ Die Tag-Workflows laufen beim Hinzufügen **und** beim Bearbeiten, also auch, we
 später den Tag setzt. Vorhandene Werte in Feldern überschreiben sie nicht. Die Felder füllt paperless-ai
 (*Einstellungen → Custom Fields*, Funktion muss eingeschaltet sein) oder man selbst; Fälligkeit und „Kündigen bis“ sind die Grundlage für die Telegram-Erinnerungen.
 
-**Hinweis:** Auch Dokumente der Kinder mit Tag `Vertrag`, `Versicherung`, `Steuer` oder `Kinder` werden mit `haushalt` (den
-Eltern) geteilt.
+**Hinweis:** Auch Dokumente der Kinder mit einem dieser Tags (`Haushalt`, `Vertrag`, `Versicherung`, `Steuer`, `Haus`,
+`Kinder`) werden mit `haushalt` (den Eltern) geteilt.
 
 ### Einrichten
 

@@ -2,7 +2,7 @@
 # CI-Check: jedes Image, das ein PR in stacks/*/compose.yaml neu einträgt, muss in der Registry
 # existieren und ein linux/amd64-Image haben (das NAS ist x86). Fängt Renovate-Bumps auf Tags
 # ab, die (noch) nicht existieren oder nur für arm64 gebaut sind — bevor Automerge + Arcane sie
-# um 4 Uhr ausrollen.
+# ausrollen (Arcane deployt main sofort).
 #   scripts/check-images.sh <base-ref>          # nur im Diff geänderte Images (PR)
 #   scripts/check-images.sh --all               # alle Images (manuell)
 # Images aus der lokalen NAS-Registry (127.0.0.1:…) werden übersprungen.

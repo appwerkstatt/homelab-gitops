@@ -24,6 +24,8 @@ den es beschreibt, und wird mit jedem PR mitgepflegt.
 | verstehen, was ein Telegram-Alarm bedeutet | [Alarme](monitoring/alerts.md) |
 | etwas reparieren, das klemmt | [Fehlersuche](betrieb/fehlersuche.md) |
 | das NAS komplett neu aufbauen | [Neuaufbau](betrieb/neuaufbau.md) |
+| wissen, welches Skript wofür ist | [Skripte](betrieb/skripte.md) |
+| sehen, was offen oder geplant ist | [Roadmap](roadmap.md) |
 
 ## Grundprinzipien
 

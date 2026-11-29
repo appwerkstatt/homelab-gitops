@@ -1,8 +1,17 @@
-# Mac Studio als LLM-Server (Ollama) für n8n und paperless-ai
+# Mac Studio als LLM-Server (Ollama, LM Studio) für n8n und Paperless
 
-Der Mac Studio (`192.168.80.30`, VLAN 80) stellt per **Ollama** lokale Modelle bereit. Nutzer sind
-Container auf dem NAS: `13-n8n` und `paperless-ai` (`11-paperless`). Der Mac ist **nicht** von
-Arcane verwaltet, deshalb ist das hier ein Runbook zum Abarbeiten von Hand.
+Der Mac Studio (`192.168.80.30`, VLAN 80) stellt lokale Modelle bereit, ein Cloud-Modell gibt es bewusst nicht:
+
+| Dienst | Port | Modelle (Stand 2026-11) | Genutzt von |
+|---|---|---|---|
+| **Ollama** | `11434` | `qwen2.5:14b`, `nomic-embed-text` | paperless-ai, eingebaute Paperless-KI, Ollama-Nodes in n8n |
+| **LM Studio** | `1234` | `prism-ml/bonsai-27b`, `qwen2.5-14b-instruct` | n8n-Assistent, Tagesbericht (Renovate-Digest), Alert-Erklärer, Lokalnachrichten; Morgenbrief mit `qwen2.5-14b-instruct` |
+
+Der Mac ist **nicht** von Arcane verwaltet, deshalb ist das hier ein Runbook zum Abarbeiten von Hand.
+
+!!! warning "Stand: pf noch nicht eingerichtet"
+    Schritt 2 (pf, nur das NAS darf zugreifen) ist zurückgestellt (`SECURITY.md` J, Christian 2026-11-22).
+    Bis dahin erreicht jedes Gerät im LAN Ollama und LM Studio ohne Login.
 
 Ziel:
 

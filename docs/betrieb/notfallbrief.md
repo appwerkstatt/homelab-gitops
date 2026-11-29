@@ -28,7 +28,7 @@ Namen, Orte oder Telefonnummern, weil es öffentlich ist.
 2. Geht es dann nicht: jemanden aus der Liste unten anrufen und ihm **diese Seite** geben.
 3. Dokumente werden dringend gebraucht (Steuer, Versicherung)? Die Kopie bei Backblaze lässt sich auf jedem
    Rechner zurückholen. Die Anleitung steht im Handbuch unter *Backup → Wiederherstellung*, Abschnitt
-   „Aus Backblaze B2“. Nötig ist der 1Password-Eintrag `restic-b2.env`. Das sollte die Person aus der
+   „Aus Backblaze B2“. Nötig ist der 1Password-Eintrag `homelab-backup`. Das sollte die Person aus der
    Liste unten machen.
 
 ## Zugang zu 1Password

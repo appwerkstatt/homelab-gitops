@@ -40,27 +40,30 @@ Versionen stehen bewusst **nicht** hier, sondern nur im jeweiligen `compose.yaml
 
 | Stack | Dienste | Erreichbar | Daten-Dataset |
 |-------|---------|------------|---------------|
-| `00-traefik` | Traefik (macvlan `.48`, ACME DNS-01) + docker-socket-proxy (read-only) | LAN; Dashboard hinter SSO | `fast/appdata/traefik` |
+| `00-traefik` | Traefik (macvlan `.48`, ACME DNS-01) + docker-socket-proxy (read-only) | LAN; Dashboard hinter SSO-Admin (`lab-admins`) | `fast/appdata/traefik` |
 | `01-forgejo` | Forgejo (SQLite); Web-Login nur per Keycloak-SSO, Git-SSH über Traefik `.48:22` | **Internet** (`git.appsfab.org`, Tunnel) | `fast/appdata/forgejo` |
 | `02-keycloak` | Keycloak + Postgres 17 + keycloak-config-cli (Realm-as-Code, Passkeys) | **Internet** (`auth.appsfab.org`, Login); Admin nur LAN (`auth.lab.appsfab.org`) | `fast/appdata/keycloak` |
 | `03-oauth2-proxy` | oauth2-proxy — Traefik-ForwardAuth (`sso@docker`) gegen Keycloak | intern | – (zustandslos) |
-| `11-paperless` | Paperless-ngx + Postgres 17 + Redis + paperless-ai (Ollama auf `192.168.80.30`) | LAN (`docs`; `docs-ai` hinter SSO) | `fast/appdata/paperless`, `data/paperless` |
+| `11-paperless` | Paperless-ngx + Postgres 17 + Redis + paperless-ai (Ollama auf `192.168.80.30`) | LAN (`docs`, Keycloak-OIDC; `docs-ai` hinter SSO-Admin) | `fast/appdata/paperless`, `data/paperless` |
 | `12-cloudflared` | Cloudflare-Tunnel (nur Hosts aus `config.yml`, Rest 404) | – | `fast/appdata/cloudflared` |
-| `13-n8n` | n8n + Postgres 17; LLMs über Ollama auf dem Mac Studio (`192.168.80.30`, nur vom NAS erreichbar, `docs/mac-studio-llm.md`) | LAN (`n8n`, Editor hinter SSO; `/webhook*` ohne SSO); **Internet** nur `hooks.appsfab.org/webhook/` + `/webhook-test/` (Tunnel) | `fast/appdata/n8n` |
-| `14-plane` | Plane CE (Projekte/Issues/Kanban) + Postgres 17 + Valkey + RabbitMQ + MinIO (Silo); Login Keycloak davor + Plane-Konto (CE ohne OIDC), `stacks/14-plane/README.md` | LAN (`plane`, hinter SSO) | `fast/appdata/plane` |
+| `13-n8n` | n8n + Postgres 17 + SearXNG; LLMs über Ollama und LM Studio auf dem Mac Studio (`192.168.80.30`, `docs/mac-studio-llm.md`), Code-Sandbox in der VM `n8n-sandbox` | LAN (`n8n`, Editor hinter SSO-Devs + Keycloak-Hook; `/webhook*` ohne SSO); **Internet** nur `hooks.appsfab.org/webhook/` + `/webhook-test/` (Tunnel) | `fast/appdata/n8n` |
+| `14-plane` | Plane CE (Projekte/Issues/Kanban) + Postgres 17 + Valkey + RabbitMQ + MinIO (Silo); Login per SSO + Keycloak über den Gitea-Provider-Patch (CE ohne OIDC), `stacks/14-plane/README.md` | LAN (`plane`, hinter SSO; God Mode SSO-Admin) | `fast/appdata/plane` |
 | `15-doku` | Homelab-Handbuch (MkDocs Material, aus `docs/` dieses Repos, baut `main` alle 5 min neu) + nginx | LAN (`doku`, hinter SSO) | – (Build im Docker-Volume) |
-| `20-observability` | VictoriaMetrics + Loki (Dateisystem, Container-Logs via Alloy) + Grafana + node-exporter + cadvisor + vmalert + Alertmanager (→ Telegram) + blackbox-exporter | LAN (`grafana`, Keycloak-OIDC) | `fast/appdata/{vm,loki,grafana}` |
+| `20-observability` | VictoriaMetrics + Loki (Dateisystem, Container-Logs via Alloy) + Grafana + node-exporter + cadvisor + vmalert + Alertmanager (→ Telegram) + blackbox-exporter | LAN (`grafana`, Keycloak-OIDC, nur `lab-admins`) | `fast/appdata/{vm,loki,grafana,alertmanager}` |
 | `21-garage` | Garage (S3; Buckets: velero, artifacts, k3s-etcd-backups, longhorn-backup; `loki` ungenutzt) | LAN (`s3`) | `fast/appdata/garage/meta`, `data/garage/data` |
-| `22-harbor` | **Zot** (OCI-Registry). Ordnername historisch (Arcane-Pfad), Harbor wird nicht genutzt | LAN (`registry`); UI per Keycloak-SSO, Pull nur mit Login | `data/harbor/zot` |
+| `22-harbor` | **Zot** (OCI-Registry). Ordnername historisch (Arcane-Pfad), Harbor wird nicht genutzt | LAN (`registry`); UI per Keycloak-SSO, CLI per API-Key, Robots `ci`/`pull` per htpasswd; kein anonymer Pull | `data/harbor/zot` |
 | `23-registry-cache` | registry (proxy) — Pull-Through-Cache für Docker Hub, getrennt von Zot | LAN (`mirror`, nur VLAN 80 + 10) | `data/registry-cache` |
 | `30-netboot` | dnsmasq (macvlan `.49`) + nginx (`.47`) + Go-Konsole — **Custom-App** | LAN (`netboot`, Keycloak-OIDC) | `data/provisioning` |
-| `40-homepage` | Homepage-Dashboard (Config-as-Code) | LAN (`home`, hinter SSO) | – (Config im Repo) |
+| `40-homepage` | Homepage, zwei Instanzen: Familie und Admin (Config-as-Code) | LAN (`home` hinter SSO, `admin` hinter SSO-Admin) | – (Config im Repo) |
 
 **Außerhalb von Arcane:** `vms/n8n-sandbox` — Code-Sandbox des n8n-Assistenten in einer eigenen VM
 (privilegierter Docker-in-Docker-Runner, deshalb nicht auf dem NAS). Von Hand nach `vms/n8n-sandbox/README.md`.
 
 > **Neuer Stack ⇒ neue Arcane-Gitsync-App**, gleich wie das `name:`-Feld im compose benannt
-> (z. B. `registry-cache`), sonst entsteht Drift wie garage→garages3 (s. `## Konventionen
+> (z. B. `registry-cache`), sonst entsteht Drift wie garage→garages3 (siehe Konventionen unten).
+> Checkliste: [Handbuch → Neuen Stack anlegen](docs/betrieb/neuer-stack.md).
+
+## Konventionen
 
 Die ausführlichen Regeln stehen im Handbuch unter
 [Architektur → Konventionen](docs/architektur/konventionen.md) und [Netzwerk & Domains](docs/architektur/netzwerk.md).

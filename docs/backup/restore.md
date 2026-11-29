@@ -93,6 +93,7 @@ Ein Restore ist erst sicher, wenn er geübt wurde. Einmal pro Quartal, auf dem M
 op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh keycloak
 op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh paperless
 op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh n8n
+op run --env-file=docs/nas-backup/restic-prune.env.tpl -- scripts/restore-drill.sh plane   # noch nie geübt
 ```
 
 Das Skript holt den neuesten Dump aus B2, spielt ihn in eine Wegwerf-Postgres und zählt die Kerntabelle

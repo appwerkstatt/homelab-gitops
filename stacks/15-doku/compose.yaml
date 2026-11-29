@@ -6,7 +6,7 @@
 name: doku
 services:
   doku-builder:
-    image: squidfunk/mkdocs-material:9.8.2   # gleiche Version wie docs/requirements.txt (CI)
+    image: squidfunk/mkdocs-material:9.8.2@sha256:fd13d78a4b1da637405c0336c9f0a4e0594b59271df106bd9cd64cae56cd1f38   # gleiche Version wie docs/requirements.txt (CI)
     entrypoint: ["sh", "/build.sh"]
     environment:
       DOKU_REPO: https://github.com/appwerkstatt/homelab-gitops.git

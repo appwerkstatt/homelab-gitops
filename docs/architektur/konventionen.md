@@ -39,13 +39,22 @@ oft keinen Neustart aus, und manche Dienste lesen ihre Datei nur beim Start. Dar
 | `stacks/02-keycloak/realm/*.json` | `KCC_REALM_REV` | keycloak-config-cli läuft nur neu, wenn sich sein Container ändert |
 | `stacks/12-cloudflared/config.yml` | `CF_INGRESS_REV` | cloudflared liest die Ingress-Regeln nur beim Start |
 
-Für Grafana-Provisioning (Datasources, Dashboard-Provider) gibt es keinen Zähler: Grafana nach der Änderung
-von Hand neu starten.
+Ohne Zähler, also von Hand neu starten:
+
+| Datei geändert | Was tun |
+|---|---|
+| Grafana-Provisioning (Datasources, Dashboard-Provider) | Grafana neu starten (Dashboards selbst lädt Grafana nach) |
+| `stacks/20-observability/config/alertmanager.tmpl.yml` | `observability-alertmanager-1` neu starten (rendert die Config nur beim Start) |
+| `stacks/14-plane/patches/gitea.py` | `plane-api` neu starten |
+| `stacks/22-harbor/config/zot.json` oder `fast/appdata/registry/htpasswd` | Zot neu starten |
+
+`stacks/20-observability/config/alerts.yml` braucht nichts: vmalert liest die Regeln jede Minute neu
+(`-configCheckInterval=1m`).
 
 ## Routing und Login
 
 - Jeder geroutete Dienst setzt `traefik.docker.network=edge-<stack>`.
-- **SSO**: Kann die App OIDC, spricht sie selbst mit Keycloak (Grafana, Forgejo, Zot, Netboot). Sonst
+- **SSO**: Kann die App OIDC, spricht sie selbst mit Keycloak (Grafana, Forgejo, Zot, Netboot, Paperless). Sonst
   kommt die Traefik-Middleware `sso@docker` (oauth2-proxy) davor.
 - Für jeden neuen Host hinter `sso@docker` muss dessen Callback `https://<host>/oauth2/callback` beim
   Keycloak-Client `oauth2-proxy` eingetragen werden (Keycloak kennt keine Host-Wildcards). Details:

@@ -8,6 +8,8 @@
 | Bekannte Probleme und ihre Lösung | [Fehlersuche](fehlersuche.md) |
 | Secret setzen oder rotieren | [Secrets](../sicherheit/secrets.md) |
 | Daten zurückholen | [Wiederherstellung](../backup/restore.md) |
+| Welches Skript wofür | [Skripte](skripte.md) |
+| Familie informieren, falls Christian ausfällt | [Notfallbrief](notfallbrief.md) |
 
 ## Zugänge
 

@@ -22,8 +22,16 @@ sequenceDiagram
     - jede Compose-Variable steht in `.env.example` (`scripts/check-env.sh`),
     - jedes `compose.yaml` interpoliert ohne Warnung,
     - neu eingetragene Image-Tags existieren für `linux/amd64` (`scripts/check-images.sh`),
-    - vmalert-Regeln, Alertmanager-, Blackbox-, Alloy- und Loki-Config sind gültig,
-    - Grafana-Dashboards passen zu `build-dashboards.py`.
+    - vmalert-Regeln, Alertmanager-, Blackbox-, vmauth-, Alloy- und Loki-Config sind gültig, Watchdog geht nur an
+      healthchecks.io,
+    - Shell-Tests in `scripts/tests/` (Alertmanager-Rendern, Renovate-Automerge-Liste, restic-Prune-Guard, Restore-Drill,
+      Watchdog ausgeblendet, Plane-Digests),
+    - das Handbuch baut mit `mkdocs build --strict`,
+    - Grafana-Dashboards passen zu `build-dashboards.py`,
+    - der Plane-Keycloak-Patch passt noch zu den Upstream-Dateien (`scripts/check-plane-patch.sh`),
+    - nur wenn sich der Stack ändert: n8n startet mit dem SSO-Hook und der Login klappt im Browser
+      (`scripts/check-n8n-sso-hook.sh`), Paperless startet frisch und `paperless-setup.py` samt n8n-Abfragen läuft
+      (`scripts/check-paperless-setup.sh`).
 3. **Merge**: Christian merged (im Projekt-Chat mit „merge it“).
 4. **Arcane deployt `main` sofort.** Jede Gitsync-App deployt neu, wenn sich ihr `compose.yaml` geändert hat.
 
@@ -36,7 +44,10 @@ sequenceDiagram
 | nur eine gemountete Datei geändert | Zähler hochzählen (`KCC_REALM_REV`, `CF_INGRESS_REV`) oder Container von Hand neu starten |
 | Grafana-Provisioning geändert | Grafana neu starten |
 | Backup-Skripte geändert | auf das NAS kopieren ([Backup](../backup/index.md#anderungen-ausrollen)) |
-| n8n-Workflow geändert | in n8n neu importieren |
+| n8n-Workflow geändert | in n8n neu importieren ([Workflows](../dienste/n8n.md#workflows-im-repo)) |
+| Alertmanager-Config (`alertmanager.tmpl.yml`) geändert | `observability-alertmanager-1` von Hand neu starten |
+| Plane-Patch (`patches/gitea.py`) oder n8n-Hook geändert | `plane-api` bzw. n8n von Hand neu starten |
+| NAS-Firewall-Skript geändert | aufs NAS kopieren ([NAS-Firewall](../nas-firewall/README.md#installation)) |
 | Ordner/Datasets für einen neuen Dienst | vorher von Hand anlegen (Befehle im compose-Kommentar oder README) |
 
 ## Reihenfolge bei abhängigen Änderungen
@@ -59,17 +70,21 @@ Dienst, damit Client und Secret schon existieren.
   sonst den ganzen Lauf mit `Repository has changed during renovation` ab (siehe [Fehlersuche](fehlersuche.md#renovate-legt-keine-prs-mehr-an)).
 - Manueller Lauf: *Actions → renovate → Run workflow*, bei Problemen mit `log_level: debug`.
 - GitHub Actions sind auf Commit-Digests gepinnt (`helpers:pinGitHubActionDigests`).
-- **Compose-Images sind per Digest gepinnt** (`image: name:tag@sha256:…`, Regel `pinDigests`). Ein neu
+- **Compose-Images werden per Digest gepinnt** (`image: name:tag@sha256:…`, Regel `pinDigests`). Ein neu
   gepushter Tag landet so nie ungesehen auf dem NAS; jede Änderung ist ein Renovate-Commit. Ausnahme: die
-  lokale Zot-Registry (`127.0.0.1:5000/…`), die Renovate nicht erreicht.
+  lokale Zot-Registry (`127.0.0.1:5000/…`), die Renovate nicht erreicht. Stand 2026-11-29: Die Umstellung aller
+  Images kommt mit dem offenen Renovate-PR *pin dependencies*; bis zu dessen Merge haben nur Plane und
+  Alertmanager einen Digest.
 - **Minor** für zustandslose Images (Exporter, VictoriaMetrics, Alloy, Homepage, Handbuch, Socket-Proxy,
   SearXNG) wird wie Patch automatisch gemergt. Alle anderen Minors als PR zum Prüfen: Apps mit
   DB-Migration, Datenbanken, Traefik, Grafana, Loki. Die Liste hält `scripts/tests/renovate-automerge-list.sh` fest.
 - **Major** erst nach Freigabe im Dependency-Dashboard.
 - Einmal pro Woche 15 Minuten fürs Dependency-Dashboard (Issue #11) einplanen, sonst staut es sich am PR-Limit.
 - **Postgres und Redis**: Majors sind abgeschaltet (Datenmigration nötig, Vorfall 2026-06-05).
-- Gruppen: alle `makeplane/*`-Images gemeinsam; SearXNG mit eigenem Versionsschema.
-- Das restic-Image im Backup-Skript wird über einen Regex-Manager mitgepflegt.
+- Gruppen: alle `makeplane/*`-Images gemeinsam, mkdocs-material (Image in `15-doku` und `docs/requirements.txt`)
+  gemeinsam. SearXNG und Silo (MinIO-Fork in Plane) haben ein eigenes Versionsschema (Regex).
+- Das restic-Image in `backup-offsite.sh`, `restic-prune.sh` und `scripts/restore-drill.sh` wird über einen
+  Regex-Manager mitgepflegt.
 
 Den Stand fasst der Tagesbericht um 07:30 zusammen.
 

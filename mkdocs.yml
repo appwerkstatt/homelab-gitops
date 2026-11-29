@@ -119,7 +119,7 @@ nav:
   - Backup:
       - backup/index.md
       - Wiederherstellung: backup/restore.md
-      - Skripte (midclt-as-code): nas-backup/README.md
+      - Backup-Skripte (midclt-as-code): nas-backup/README.md
   - Monitoring:
       - monitoring/index.md
       - Alarme: monitoring/alerts.md
@@ -130,6 +130,7 @@ nav:
       - Neuaufbau (DR): betrieb/neuaufbau.md
       - Notfallbrief: betrieb/notfallbrief.md
       - Fehlersuche: betrieb/fehlersuche.md
+      - Skripte: betrieb/skripte.md
   - Außerhalb des NAS:
       - extern/index.md
       - Mac Studio (LLM): mac-studio-llm.md

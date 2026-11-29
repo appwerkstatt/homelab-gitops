@@ -45,6 +45,7 @@ Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-M
 | 04:30 | lokale Replikation nach `backup/replica` | `replication-tasks.py` |
 | 05:00 (So) | Wochen-Snapshots | `snapshot-tasks.py` |
 | 07:30 | Tagesbericht per Telegram | n8n |
+| 09:00 (So) | Backup-Wochenbericht per Telegram | n8n |
 
 Renovate hat kein Zeitfenster mehr und läuft 4× täglich (01:41, 07:41, 13:41, 19:41 UTC, `.github/workflows/renovate.yml`);
 was es merged, deployt Arcane sofort.
@@ -63,14 +64,17 @@ was es merged, deployt Arcane sofort.
    `op run --env-file=docs/nas-backup/restic-prune.env.tpl -- docs/nas-backup/restic-prune.sh`.
 
 !!! warning "Der NAS-Key darf nicht löschen"
-    Seit 2026-11-28 hat der B2-Key in `restic-b2.env` (1Password `homelab-backup/nas-key`) kein `deleteFiles`;
-    restic versteckt dann nur, und der Bucket hält versteckte Versionen 30 Tage (Lifecycle-Regel). Ein Angreifer
-    mit Root auf dem NAS kann das Offsite-Backup so nicht löschen. Der Prune-Key mit vollen Rechten liegt nur in
-    1Password (`homelab-backup/b2-prune-key`). Ein Angreifer mit Root auf dem NAS kann das Offsite-Backup so weder löschen
-    noch überschreiben. Der Prune-Key mit vollen Rechten liegt nur in 1Password (`homelab-backup`).
+    Seit 2026-11-28 hat der B2-Key des NAS (`nas-restic-nodelete`, in `restic-b2.env` und 1Password `homelab-backup`)
+    kein `deleteFiles`. restic versteckt dann nur, und der Bucket hält versteckte Versionen 30 Tage (Lifecycle-Regel).
+    Ein Angreifer mit Root auf dem NAS kann Snapshots so verstecken, aber nicht löschen. Der Prune-Key mit vollen
+    Rechten (`mac-restic-prune`, Felder `b2-prune-key-id` und `b2-prune-key`) liegt nur in 1Password `homelab-backup`,
+    zusammen mit `restic-repository` und `restic-password`.
 4. **Metriken** für die Alarme `OffsiteBackupStale` (36 h ohne Erfolg) und `ReplicaBackupStale`.
 
 Zugangsdaten stehen in `/mnt/fast/appdata/_secrets/restic-b2.env` und in 1Password.
+
+**Restore-Drill:** einmal pro Quartal vom Mac ([Restore üben](restore.md#restore-uben)). Der erste lief am
+2026-11-29 (Keycloak, Paperless, n8n und eine Paperless-Datei aus B2, alles ok), der nächste ist um 2027-02 fällig.
 
 ## Änderungen ausrollen
 

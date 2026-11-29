@@ -3,8 +3,8 @@
 Ziel: Aus GitHub, 1Password und Backblaze B2 ein funktionierendes NAS machen. Reihenfolge ist wichtig.
 
 !!! info "Was man braucht"
-    Zugang zu GitHub (dieses Repo), 1Password (Vault `AppsFab`, inkl. `restic-b2.env` und Datei-Secrets),
-    Cloudflare-Konto, Christians Mac mit `op`.
+    Zugang zu GitHub (dieses Repo), 1Password (Vault `AppsFab`, inkl. `homelab-backup`, `restic-b2.env` und
+    Datei-Secrets), Cloudflare-Konto, Christians Mac mit `op`.
 
 ## Fall A: Nur TrueNAS neu installiert, Pools intakt
 

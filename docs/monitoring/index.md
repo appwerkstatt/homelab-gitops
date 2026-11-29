@@ -25,8 +25,9 @@ flowchart LR
 - **VictoriaMetrics** (12 Monate) sammelt von node-exporter (NAS-Host, ZFS), cadvisor (Container, mit Stack-Label),
   blackbox (Probes), vmalert und Alertmanager. Scrape-Konfiguration: `stacks/20-observability/config/scrape.yml`.
 - **Probes** laufen direkt über die `edge`-Netze, nicht über Traefik:
-  HTTP-Health von Keycloak, Forgejo, Grafana, oauth2-proxy, Garage, Registry-Cache, n8n, Plane; Zot (`401` = lebt);
-  Paperless; Ollama und LM Studio auf dem Mac Studio; TLS-Zertifikat über Traefik.
+  HTTP-Health von Keycloak, Forgejo, Grafana, oauth2-proxy, Garage, Registry-Cache, n8n, Plane (API und Web),
+  Handbuch; Zot (`401` = lebt); Paperless; Ollama und LM Studio auf dem Mac Studio; TLS-Zertifikat über Traefik.
+  Ohne eigene Probe: Homepage, Netboot, cloudflared.
 - **Textfile-Metriken**: `backup-offsite.sh` schreibt Zeitstempel des letzten Offsite-Laufs und der neuesten
   Replika-Snapshots nach `/mnt/fast/appdata/node-exporter/textfile/`.
 
@@ -58,8 +59,21 @@ Ordner **Community**: Dashboards von grafana.com (`fetch-dashboards.sh`). Alle D
 **Dashboard ändern**: `build-dashboards.py` bearbeiten, `python3 stacks/20-observability/build-dashboards.py`
 ausführen, Skript **und** JSONs committen. Die CI bricht ab, wenn sie nicht zusammenpassen.
 
-## Berichte
+## Berichte und Telegram-Chats
 
-- **Tagesbericht** 07:30 per Telegram: Alarme der letzten 24 h und Renovate-Status, offene Renovate-PRs mit Risiko-Bewertung von LM Studio (n8n-Workflow `tagesbericht`).
-- **Backup-Wochenbericht** sonntags 09:00 per Telegram: Offsite-Backup, Snapshots, Replikation, Pools, nächster Restore-Drill (n8n-Workflow `backup-wochenbericht`).
+Alle Meldungen kommen vom selben Bot (1Password `homelab-alerting/telegram-bot-token`), aber in drei Chats:
+
+| Chat | Wer | Was |
+|---|---|---|
+| **Admin** | nur Christian | Alertmanager-Alarme, Alert-Erklärer (🧠), Tagesbericht, Backup-Wochenbericht, PR-Meldungen, TrueNAS-Alarme |
+| **Familie** | alle vier | Morgenbrief, Lokalnachrichten |
+| **Haushalt** | Christian + Frau | Paperless-Fristen, Paperless-Monatsbericht |
+
+Die Homelab-Berichte im Admin-Chat:
+
+- **Tagesbericht** 07:30: Alarme der letzten 24 h und Renovate-Status, offene Renovate-PRs mit Risiko-Bewertung von LM Studio (n8n-Workflow `tagesbericht`).
+- **Backup-Wochenbericht** sonntags 09:00: Offsite-Backup, Snapshots, Replikation, Pools, nächster Restore-Drill (n8n-Workflow `backup-wochenbericht`).
 - **PR-Meldungen**: neue PRs in `homelab-gitops` (n8n-Workflow `github-prs`).
+
+Alle Workflows mit Uhrzeiten stehen unter [n8n](../dienste/n8n.md#workflows-im-repo). Ausfälle des ganzen NAS meldet
+healthchecks.io ([Dead-Man's-Switch](alerts.md#wenn-gar-nichts-mehr-kommt-dead-mans-switch)).

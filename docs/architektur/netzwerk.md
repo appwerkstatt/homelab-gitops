@@ -35,10 +35,11 @@ und Git-over-SSH kann auf `.48:22` laufen, ohne den SSH-Dienst des NAS zu störe
 
 - **NAS-lokale Ports auf `127.0.0.1`**: Zot `127.0.0.1:5000`, Registry-Cache `127.0.0.1:5001`. Der Docker-Daemon
   des NAS zieht darüber Images.
-- **Netz-Aliase an Traefik**: In jedem `edge-<stack>` trägt Traefik die Aliase `auth.appsfab.org` und
-  `auth.lab.appsfab.org` (in `edge-home` weitere). Ein Container, der serverseitig Keycloak aufruft
-  (OIDC-Discovery, Token, JWKS), landet so über Docker-DNS direkt bei Traefik, ohne Hairpin und ohne Umweg
-  übers Internet.
+- **Netz-Aliase an Traefik**: In jedem `edge-<stack>` trägt Traefik die Aliase `traefik`, `auth.appsfab.org` und
+  `auth.lab.appsfab.org`. Ein Container, der serverseitig Keycloak aufruft (OIDC-Discovery, Token, JWKS),
+  landet so über Docker-DNS direkt bei Traefik, ohne Hairpin und ohne Umweg übers Internet. Zusätzliche Aliase:
+  `edge-n8n` → `docs.lab` (Paperless-API für die n8n-Workflows), `edge-obs` → `n8n.lab` (Alert-Erklärer-Webhook),
+  `edge-home` → `git.appsfab.org`, `grafana.lab`, `registry.lab`, `docs.lab` (Status und Widgets der Homepage).
 - **Fremde Hosts direkt**: Mac Studio und Pis sind eigene Geräte, dort gibt es kein Hairpin-Problem.
 
 ## Netze pro Stack (`edge-<stack>`)
@@ -71,7 +72,8 @@ Bewusste Ausnahmen, jeweils im `compose.yaml` kommentiert:
 |---|---|---|
 | blackbox-exporter | alle `edge-*` mit Backend | probt die Dienste direkt, ohne Traefik |
 | Forgejo | `edge-netboot` | die Netboot-Konsole klont und pusht über `http://forgejo:3000` |
-| VictoriaMetrics, Loki, Alertmanager | `edge-n8n` | n8n liest Metriken und Logs, Alertmanager ruft den Alert-Erklärer |
+| vmauth | `edge-n8n` | einziger Weg von n8n zu Metriken und Logs: nur Lese-Pfade, nur mit Token ([Rechtekonzept](../sicherheit/rechtekonzept.md#n8n-fur-entwickler)) |
+| Alertmanager | `edge-obs` | ruft den Alert-Erklärer über Traefik (`https://n8n.lab.appsfab.org/webhook/…`), nicht direkt in `edge-n8n` |
 
 Die Netze legt **`00-traefik`** an (im Stack selbst `external: true`). Ein neuer Stack braucht deshalb
 zuerst sein Netz in `00-traefik`, siehe [Neuen Stack anlegen](../betrieb/neuer-stack.md).

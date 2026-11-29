@@ -1,12 +1,12 @@
 # Alarme
 
-Alle Alarme gehen über **Alertmanager an Telegram**. Für `warning` und `critical` ruft Alertmanager zusätzlich
+Alle Alarme gehen über **Alertmanager an Telegram** (Admin-Chat, siehe [Telegram-Chats](index.md#berichte-und-telegram-chats)). Für `warning` und `critical` ruft Alertmanager zusätzlich
 den n8n-Workflow **Alert-Erklärer** auf: Er holt die passenden Logs aus Loki, lässt LM Studio auf dem Mac Studio
 eine Erklärung schreiben und schickt sie als zweite Nachricht (🧠). Pro Alarm höchstens alle 12 h.
 
 Regeln: [`config/alerts.yml`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/20-observability/config/alerts.yml) (vmalert) und
 [`config/loki-rules/fake/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/20-observability/config/loki-rules/fake) (Loki-Ruler: `keycloak.yml`, `n8n.yml`).
-Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h.
+Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h; `info`-Alarme gesammelt nach `alertname`, höchstens alle 24 h.
 
 ## Übersicht und erste Schritte
 

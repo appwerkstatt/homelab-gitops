@@ -50,7 +50,7 @@ x-plane-env: &plane-env
 
 services:
   plane-db:
-    image: postgres:17.12-alpine          # gleiche Linie wie Keycloak/Paperless/n8n; Major-Bump nur mit pg_upgrade
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73          # gleiche Linie wie Keycloak/Paperless/n8n; Major-Bump nur mit pg_upgrade
     environment:
       POSTGRES_DB: plane
       POSTGRES_USER: ${PLANE_DB_USER}
@@ -68,14 +68,14 @@ services:
     restart: unless-stopped
 
   plane-redis:
-    image: valkey/valkey:8.1.12-alpine
+    image: valkey/valkey:8.1.12-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc
     command: valkey-server --save "" --appendonly no --maxmemory 96mb --maxmemory-policy allkeys-lru
     networks: [plane-internal]
     mem_limit: 128m
     restart: unless-stopped
 
   plane-mq:
-    image: rabbitmq:3.13.7-alpine         # Linie wie upstream; 4.x erst, wenn Plane es offiziell nutzt
+    image: rabbitmq:3.13.7-alpine@sha256:d7af1c87c5f1eda13fcfca06db452bf3aeab6619fc3358b68535c0c02c4e52bc         # Linie wie upstream; 4.x erst, wenn Plane es offiziell nutzt
     hostname: plane-mq                    # RabbitMQ legt die Daten unter dem Knotennamen ab -> fester Hostname
     environment:
       RABBITMQ_DEFAULT_USER: plane
@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   plane-minio:
-    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z   # MinIO-Fork, den das offizielle Plane-Compose nutzt
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329   # MinIO-Fork, den das offizielle Plane-Compose nutzt
     command: server /export
     environment:
       MINIO_ROOT_USER: ${PLANE_S3_ACCESS_KEY}

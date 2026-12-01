@@ -4,7 +4,7 @@ name: observability
 
 services:
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.156.0   # neuestes Community-Regular-Release (Stand 2026-05).
+    image: victoriametrics/victoria-metrics:v1.156.0@sha256:da8a90ac0912f16589be2b96a6441a2fca4bca415c83783d972d92e3b5b66970   # neuestes Community-Regular-Release (Stand 2026-05).
     # ACHTUNG: LTS-Patch-Releases (v1.136.x .1+) sind NUR Enterprise-Images -> Community zieht die Regular-Linie; Renovate hält sie aktuell.
     command:
       - -storageDataPath=/storage
@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
 
   loki:
-    image: grafana/loki:3.7.11
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     command: -config.file=/etc/loki/loki.yaml
     volumes:
       - /mnt/fast/appdata/loki:/loki
@@ -36,7 +36,7 @@ services:
   # series, labels) und nur mit Bearer-Token (1Password homelab-alerting/n8n-obs-read-token, in n8n als
   # Header-Auth-Credential des Owners, nicht mit Membern teilen). Alles andere (Admin-API, Löschen) -> 400/401.
   vmauth:
-    image: victoriametrics/vmauth:v1.156.0   # gleiche Linie wie victoriametrics
+    image: victoriametrics/vmauth:v1.156.0@sha256:e4b739ed468de88906550911c03fee2b0da89785679343a006639b8f471df051   # gleiche Linie wie victoriametrics
     command:
       - -auth.config=/etc/vmauth/auth.yml
       - -httpListenAddr=:8427
@@ -52,7 +52,7 @@ services:
   # Container-Logs des NAS -> Loki (alloy) und Container-Metadaten für cadvisor. Beide lesen Docker nur über
   # diesen read-only socket-proxy.
   socket-proxy-logs:
-    image: tecnativa/docker-socket-proxy:v0.5.0
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     environment:
       CONTAINERS: 1          # Container auflisten + Logs lesen
       NETWORKS: 1            # discovery.docker liest die Netze für Labels (sonst 403)
@@ -65,7 +65,7 @@ services:
     restart: unless-stopped
 
   alloy:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -80,7 +80,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     environment:
       GF_SERVER_ROOT_URL: https://grafana.${LAB_DOMAIN}
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
@@ -121,7 +121,7 @@ services:
     restart: unless-stopped
 
   node-exporter:
-    image: prom/node-exporter:v1.13.1   # neuester Stand (07.04.2026)
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe   # neuester Stand (07.04.2026)
     command:
       - --path.rootfs=/host
       # Textfile-Collector: Skripte (z.B. backup-offsite.sh) legen hier *.prom-Dateien ab
@@ -132,7 +132,7 @@ services:
     restart: unless-stopped
 
   cadvisor:
-    image: ghcr.io/google/cadvisor:v0.61.1
+    image: ghcr.io/google/cadvisor:v0.61.1@sha256:4929b70e82079d001d0028b85d6a4dd25ad4666b719455c9542b983489963916
     command:
       - -logtostderr
       - -docker_only=true                # nur Container, keine rohen cgroups
@@ -159,7 +159,7 @@ services:
   # Alertmanager; der stellt per Telegram zu. Secrets (Bot-Token, Chat-ID) aus 1Password via
   # Arcane-Env (scripts/render-env.sh observability). ---
   vmalert:
-    image: victoriametrics/vmalert:v1.157.0      # gleiche Linie wie victoriametrics
+    image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd      # gleiche Linie wie victoriametrics
     command:
       - -datasource.url=http://victoriametrics:8428
       - -remoteWrite.url=http://victoriametrics:8428   # Alert-State als ALERTS-Serie (Grafana, Restarts)
@@ -209,7 +209,7 @@ services:
   # Blackbox: prüft die Dienste direkt über deren edge-<stack>-Netze (intern, ohne Hairpin) und das Wildcard-Cert
   # über den Traefik-Alias auth.${LAB_DOMAIN}. Targets in config/scrape.yml.
   blackbox:
-    image: prom/blackbox-exporter:v0.29.1
+    image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
     command: [--config.file=/etc/blackbox/blackbox.yml]
     volumes:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro

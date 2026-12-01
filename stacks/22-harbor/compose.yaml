@@ -7,7 +7,7 @@ services:
   # das OIDC-Credentials-File einmalig beim Start aus dem Arcane-Env rendern (1Password
   # bleibt Quelle, s. .env.example ZOT_OIDC_CLIENT_SECRET). $$ = literales $ für Compose.
   zot-oidc-creds:
-    image: busybox:1.38.0
+    image: busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
     command:
       - sh
       - -c
@@ -23,7 +23,7 @@ services:
     restart: "no"
 
   zot:
-    image: ghcr.io/project-zot/zot:v2.1.23     # neuester Patch der v2.1.x-Linie (Stand 2026-03)
+    image: ghcr.io/project-zot/zot:v2.1.23@sha256:9d3de83ac2099e6f4843045b4c9b65b7e8baf40f92d28f54906dee9d4d390fd7     # neuester Patch der v2.1.x-Linie (Stand 2026-03)
     ports:
       # NAS-lokaler Pull-Pfad: der NAS-Host kann die macvlan-IP .48 (Traefik) nicht erreichen
       # (Hairpin), also Zot zusätzlich auf 127.0.0.1:5000 — Docker behandelt loopback automatisch

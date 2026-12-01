@@ -7,7 +7,7 @@ name: registry-cache
 
 services:
   dockerhub:
-    image: registry:3.1.2                      # Distribution registry, proxy/pull-through
+    image: registry:3.1.2@sha256:82f6ff4a7f982960c8aa51617fea3aabc485df6e55cce80d22deb1de36f1bc3c                      # Distribution registry, proxy/pull-through
     environment:
       REGISTRY_PROXY_REMOTEURL: https://registry-1.docker.io
       REGISTRY_PROXY_USERNAME: ${DOCKERHUB_USERNAME}   # aus Arcane-ENV

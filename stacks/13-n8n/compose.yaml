@@ -11,7 +11,7 @@ name: n8n
 
 services:
   n8n-db:
-    image: postgres:17.12-alpine          # gleiche Linie wie Keycloak/Paperless; Major-Bump nur mit pg_upgrade
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73          # gleiche Linie wie Keycloak/Paperless; Major-Bump nur mit pg_upgrade
     environment:
       POSTGRES_DB: n8n
       POSTGRES_USER: ${N8N_DB_USER}
@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
 
   n8n:
-    image: n8nio/n8n:3.4.1               # = Tag "stable" (27.11.2026); Updates prüft scripts/check-n8n-sso-hook.sh (CI)
+    image: n8nio/n8n:3.4.1@sha256:95f4fabd308669b35761ccf5b0d0a63526da06135e7e44d19d14694dbfd340be               # = Tag "stable" (27.11.2026); Updates prüft scripts/check-n8n-sso-hook.sh (CI)
     environment:
       # --- URLs: Editor unter n8n.lab (nur LAN), Webhook-URLs öffentlich ---
       N8N_HOST: n8n.${LAB_DOMAIN}

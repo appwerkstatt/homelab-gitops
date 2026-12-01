@@ -5,7 +5,7 @@ name: traefik
 
 services:
   socket-proxy:
-    image: tecnativa/docker-socket-proxy:v0.5.0
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
     environment:
       CONTAINERS: 1          # nur lesen, was Traefik braucht
       NETWORKS: 1
@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
 
   traefik:
-    image: traefik:v3.7.19
+    image: traefik:v3.7.19@sha256:a6c0194dda77bcb804824580f36fa7edc56e315b1acfe933366c8b52844a78a4
     command:
       - --providers.docker=true
       - --providers.docker.endpoint=tcp://socket-proxy:2375    # statt direktem Socket

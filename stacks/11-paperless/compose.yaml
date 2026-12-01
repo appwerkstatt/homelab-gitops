@@ -4,7 +4,7 @@ name: paperless
 
 services:
   paperless-db:
-    image: postgres:17.12-alpine          # NICHT auf 18 bumpen: pg_upgrade nötig (Incident 2026-06-05)
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73          # NICHT auf 18 bumpen: pg_upgrade nötig (Incident 2026-06-05)
     environment:
       POSTGRES_DB: paperless
       POSTGRES_USER: ${PAPERLESS_DB_USER}
@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
 
   paperless-redis:
-    image: redis:8.10-alpine   # Minor-Tag bewusst: immer gültig + neuester 8.10-Patch; zustandsloser Celery-Broker
+    image: redis:8.10-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3   # Minor-Tag bewusst: immer gültig + neuester 8.10-Patch; zustandsloser Celery-Broker
     volumes:
       - /mnt/fast/appdata/paperless/redis:/data
     networks: [pl-internal]
@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
 
   paperless:
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.5.1@sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9
     environment:
       PAPERLESS_REDIS: redis://paperless-redis:6379
       PAPERLESS_DBHOST: paperless-db
@@ -93,7 +93,7 @@ services:
     restart: unless-stopped
 
   paperless-ai:
-    image: clusterzx/paperless-ai:4.8.0       # bestätigt (Docker Hub); aktuelle Stable
+    image: clusterzx/paperless-ai:4.8.0@sha256:1a015fd3109da1659e454b5827d33b87fb3d43560722916478e06d03edbf8a78       # bestätigt (Docker Hub); aktuelle Stable
     environment:
       PAPERLESS_API_URL: http://paperless:8000/api
       PAPERLESS_API_TOKEN: ${PAPERLESS_AI_API_KEY}   # in Paperless erzeugen (Profil -> API-Token)

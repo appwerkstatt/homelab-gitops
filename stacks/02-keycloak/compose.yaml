@@ -3,7 +3,7 @@ name: keycloak
 
 services:
   keycloak-db:
-    image: postgres:17.12-alpine          # Major 17 wie im Altsystem (Migration!) — NICHT auf 18 bumpen: pg_upgrade nötig (Incident 2026-06-05)
+    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73          # Major 17 wie im Altsystem (Migration!) — NICHT auf 18 bumpen: pg_upgrade nötig (Incident 2026-06-05)
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: ${KC_DB_USER}
@@ -20,7 +20,7 @@ services:
       retries: 5
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
     command:
       - start
       - --hostname=https://auth.${LAB_DOMAIN}
@@ -82,7 +82,7 @@ services:
   # IMPORT_VARSUBSTITUTION_PREFIX/SUFFIX here, because "$(" in a compose value would be
   # mangled by Compose's own $-interpolation.
   keycloak-config-cli:
-    image: adorsys/keycloak-config-cli:6.5.0-26.5.4   # tag = {kcc-version}-{keycloak-version}; Renovate-tracked
+    image: adorsys/keycloak-config-cli:6.5.0-26.5.4@sha256:2d2a0663cf324379d9ffab896db8d00293cd0326151968b319cf166f6eec8fca   # tag = {kcc-version}-{keycloak-version}; Renovate-tracked
     depends_on:
       keycloak:
         condition: service_started

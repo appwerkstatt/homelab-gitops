@@ -5,7 +5,7 @@ name: netboot
 
 services:
   dnsmasq:
-    image: dockurr/dnsmasq:2.93      # gepinnt (war :latest = Update-Risiko)
+    image: dockurr/dnsmasq:2.93@sha256:b40fbaa3a9c3742d5943a4bec789dabc6c5c932b2db76a4e052c84f0b8d173a2      # gepinnt (war :latest = Update-Risiko)
     cap_add: [NET_ADMIN]
     volumes:
       # Phase 2 Hygiene: dnsmasq.conf wird (analog zu nginx-seed.conf) aus dem
@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
 
   nginx:
-    image: nginx:1.31-alpine          # gepinnt (war :alpine = floating)
+    image: nginx:1.31-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae          # gepinnt (war :alpine = floating)
     volumes:
       # Phase 2 Hygiene: nginx-seed.conf wird jetzt aus dem GitOps-Repo bind-
       # gemountet (vorher /mnt/data/provisioning/nginx-seed.conf manuell scp'd).

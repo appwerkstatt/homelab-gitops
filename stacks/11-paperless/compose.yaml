@@ -93,7 +93,7 @@ services:
     restart: unless-stopped
 
   paperless-ai:
-    image: clusterzx/paperless-ai:4.8.0@sha256:1a015fd3109da1659e454b5827d33b87fb3d43560722916478e06d03edbf8a78       # bestätigt (Docker Hub); aktuelle Stable
+    image: clusterzx/paperless-ai:4.9.1@sha256:465869dd1a2803cbae9da8f383d903c2a4f30fcebffc470abbfdd612ecae9359       # bestätigt (Docker Hub); aktuelle Stable
     environment:
       PAPERLESS_API_URL: http://paperless:8000/api
       PAPERLESS_API_TOKEN: ${PAPERLESS_AI_API_KEY}   # in Paperless erzeugen (Profil -> API-Token)

@@ -40,7 +40,7 @@ flowchart LR
 
 | | Polo | Mini |
 |---|---|---|
-| Bluetooth verbunden | Start (Zeit, Position) | Frage „Fährst du selbst?“, dann Start (Zeit, Position) |
+| Bluetooth verbunden | „Polo Start“: Start (Zeit, Position) | „Mini Start“: Frage „Fährst du selbst?“, dann Start |
 | Bluetooth getrennt | Kilometerstand eintippen, Ende (Position) | Ende (Position), keine Eingabe |
 | km | Stand jetzt − letzter bekannter Stand | aus MINI Connected über Home Assistant, 20 min nach dem Aussteigen |
 
@@ -157,72 +157,63 @@ Bericht für einen bestimmten Monat testen: `berichtMonat` im Node **Config** au
 
 ## Kurzbefehle für die Kinder
 
-Einmal pro iPhone, etwa 10 Minuten. Dazu braucht ihr von Papa den **Token** (eine lange Zeichenkette). Die Autos
-müssen mit dem iPhone per Bluetooth gekoppelt sein.
+Vier kleine Kurzbefehle, je einer pro Situation, ohne Variablen-Bastelei. Papa baut sie einmal und schickt sie per
+AirDrop; die **Automationen** richtet jedes Kind auf seinem eigenen iPhone ein (auf Papas iPhone würden sonst seine
+Fahrten als Toms zählen). Polo und MINI müssen per Bluetooth mit dem iPhone gekoppelt sein.
 
-!!! tip "Einfacher: Papa baut die Kurzbefehle einmal und teilt sie"
-    Papa richtet die drei Kurzbefehle auf seinem iPhone ein und schickt sie per AirDrop. Dann muss jedes Kind
-    nur noch seinen Namen ändern und die vier Automationen (Schritt 2 und 4) anlegen.
+### 1. „Mini Ende“ bauen (Vorlage für alle)
 
-### 1. Kurzbefehl „Fahrt melden“
-
-Kurzbefehle-App → **+** → Name „Fahrt melden“. Dieser Kurzbefehl wird von den Automationen aufgerufen und bekommt
-von ihnen einen Text wie `Polo start` oder `Mini ende`.
-
-1. Unter *Details* (ⓘ unten) **Eingabe empfangen** einschalten: Typ *Text*, „Wenn keine Eingabe: Stopp“.
-2. **Text aufteilen**: *Kurzbefehl-Eingabe* bei *Leerzeichen*.
-3. **Objekt aus Liste abrufen**: *Erstes Objekt* aus *Geteilter Text* → in Variable `Auto` umbenennen.
-4. **Objekt aus Liste abrufen**: *Letztes Objekt* aus *Geteilter Text* → `Ereignis`.
-5. **Aktuellen Standort abrufen**.
-6. **Wenn** `Ereignis` *ist* `ende` **und** `Auto` *ist* `Polo`:
-    - **Nach Eingabe fragen**: *Zahl*, Frage „Kilometerstand Polo?“ → `Km`.
-      (Wenn du nur mitgefahren bist: *Abbrechen*, dann passiert nichts.)
-7. **Sonst Wenn** `Ereignis` *ist* `start` **und** `Auto` *ist* `Mini`:
-    - **Aus Menü auswählen** „Fährst du selbst?“ mit *Ja* und *Nein*. Unter *Nein*: **Kurzbefehl stoppen**.
-8. **Ende Wenn**.
-9. **Inhalte von URL abrufen**:
-    - URL `https://hooks.appsfab.org/webhook/fahrtenbuch/fahrt`
+1. Kurzbefehle → **+** → Name `Mini Ende`.
+2. **Aktuellen Standort abrufen** (*Get Current Location*).
+3. **Inhalte von URL abrufen** (*Get Contents of URL*): `https://hooks.appsfab.org/webhook/fahrtenbuch/fahrt`,
+   dann **›**:
     - Methode **POST**
-    - Header: `X-Fahrtenbuch-Token` = Token von Papa
-    - Hauptteil **JSON**: `person` = dein Name (z. B. `Tom`), `auto` = Variable `Auto`, `ereignis` = `Ereignis`,
-      `km` = `Km` (bleibt leer, wenn nicht gefragt), `lat` = *Aktueller Standort → Breitengrad*,
-      `lon` = *Aktueller Standort → Längengrad*
-10. **Mitteilung anzeigen**: *Inhalte der URL*.
+    - Header `X-Fahrtenbuch-Token` = Token (`op read -n op://AppsFab/homelab-n8n/fahrtenbuch-token | pbcopy` auf dem
+      Mac, über die universelle Zwischenablage einfügen)
+    - Hauptteil **JSON**, Felder vom Typ Text: `person` = `Tom`, `auto` = `Mini`, `ereignis` = `ende`,
+      `lat` = *Aktueller Standort → Breitengrad*, `lon` = *Aktueller Standort → Längengrad*
+4. **Mitteilung anzeigen** (*Show Notification*) mit *Inhalte von URL*.
 
-### 2. Automationen „Bluetooth“ (vier Stück)
+Test: antippen → „ℹ️ Keine offene Mini-Fahrt, nichts gespeichert …“ (speichert nichts).
 
-Kurzbefehle → **Automation** → **+** → **Bluetooth**:
+### 2. Die anderen drei (Vorlage duplizieren)
 
-| Gerät | Wann | Aktion |
+| Kurzbefehl | Änderungen gegenüber „Mini Ende“ |
+|---|---|
+| **Polo Start** | `auto` = `Polo`, `ereignis` = `start` |
+| **Mini Start** | `ereignis` = `start`; ganz oben **Aus Menü auswählen** „Fährst du selbst?“ mit *Ja* / *Nein*, unter *Nein* **Kurzbefehl stoppen** (nur mitgefahren = nichts senden) |
+| **Polo Ende** | `auto` = `Polo`; ganz oben **Nach Eingabe fragen** (*Zahl*, „Kilometerstand Polo?“); neues Feld `km` (Typ Zahl) = *Angegebene Eingabe* |
+
+Beim ersten **Polo Ende** den echten km-Stand eingeben: Das ist der Startwert („0 km gespeichert“).
+Für Cara in allen vier `person` auf `Cara` ändern.
+
+### 3. Automationen (auf dem iPhone des Kindes, viermal)
+
+Kurzbefehle → **Automation** → **+** → **Bluetooth** → Gerät wählen → *Ist verbunden* bzw. *Ist getrennt* →
+**Sofort ausführen**, *Bei Ausführung mitteilen* aus → Kurzbefehl wählen.
+
+| Gerät | Wann | Kurzbefehl |
 |---|---|---|
-| Polo (Name des Autos im Bluetooth-Menü) | **Ist verbunden** | Kurzbefehl „Fahrt melden“ ausführen, Eingabe `Polo start` |
-| Polo | **Ist getrennt** | „Fahrt melden“ mit `Polo ende` |
-| MINI | **Ist verbunden** | „Fahrt melden“ mit `Mini start` |
-| MINI | **Ist getrennt** | „Fahrt melden“ mit `Mini ende` |
-
-Jeweils **Sofort ausführen** wählen und *Bei Ausführung mitteilen* aus. Die Aktion ist **Kurzbefehl ausführen**
-(„Fahrt melden“), als Eingabe einen **Text** mit `Polo start` usw.
+| Polo | Ist verbunden | Polo Start |
+| Polo | Ist getrennt | Polo Ende |
+| MINI | Ist verbunden | Mini Start |
+| MINI | Ist getrennt | Mini Ende |
 
 !!! note "Kilometerstand beim Polo"
     Das iPhone trennt sich, wenn der Motor aus ist. Schau dir den km-Stand **vor dem Ausschalten** an. Fragt das
-    iPhone nicht sofort, kommt eine Mitteilung „Automation braucht Eingabe“: antippen und Zahl eingeben.
+    iPhone nicht sofort, kommt eine Mitteilung: antippen und Zahl eingeben. Nur mitgefahren: *Abbrechen*.
 
-### 3. Kurzbefehl „Kosten erfassen“
+### 4. „Kosten erfassen“
 
 Für Tanken, Laden unterwegs, Reparaturen, die **du** bezahlt hast. Auf den Home-Bildschirm legen.
 
-1. **Aus Menü auswählen** „Welches Auto?“: *Polo*, *Mini* → jeweils **Text** mit dem Namen → Variable `Auto`.
-2. **Aus Menü auswählen** „Was?“: *Tanken*, *Laden*, *Reparatur*, *Sonstiges* → Variable `Art`.
-3. **Nach Eingabe fragen**: *Zahl* „Betrag in €?“ → `Betrag`.
-4. **Aus Menü auswählen** „Beleg fotografieren?“: *Ja* → **Foto aufnehmen** → `Beleg`; *Nein* → nichts.
-5. **Inhalte von URL abrufen**:
-    - URL `https://hooks.appsfab.org/webhook/fahrtenbuch/kosten`, Methode **POST**
-    - Header `X-Fahrtenbuch-Token` = Token von Papa
-    - Hauptteil **Formular**: `person` = dein Name, `auto` = `Auto`, `art` = `Art`, `betrag` = `Betrag`,
-      `beleg` = *Datei* `Beleg`
-6. **Mitteilung anzeigen**: *Inhalte der URL* („✅ Tanken Polo: 61,37 € gespeichert. Beleg ist in Paperless.“).
+1. **Aus Menü auswählen** „Welches Auto?“: *Polo*, *Mini*; unter jedem Punkt **Text** mit dem Namen → Variable `Auto`.
+2. **Aus Menü auswählen** „Was?“: *Tanken*, *Laden*, *Reparatur*, *Sonstiges*, ebenso → `Art`.
+3. **Nach Eingabe fragen**: *Zahl* „Betrag in €?“.
+4. **Foto aufnehmen** (optional; ohne Foto die Aktion weglassen).
+5. **Inhalte von URL abrufen**: `https://hooks.appsfab.org/webhook/fahrtenbuch/kosten`, **POST**, gleicher Header,
+   Hauptteil **Formular**: `person` = dein Name, `auto` = `Auto`, `art` = `Art`, `betrag` = *Angegebene Eingabe*,
+   `beleg` = *Datei* → *Foto*.
+6. **Mitteilung anzeigen**: *Inhalte von URL* („✅ Tanken Polo: 61,37 € gespeichert. Beleg ist in Paperless.“).
 
-### Testen
-
-Kurz ins Auto setzen, Zündung an (Bluetooth verbindet), Zündung aus. Es sollte „🚗 Gute Fahrt“ und danach
-„✅ Polo: 0 km gespeichert“ kommen. Bei ❌ steht in der Mitteilung, was nicht passt (z. B. falsch geschriebener Name).
+Bei ❌ steht in der Mitteilung, was nicht passt (z. B. falsch geschriebener Name).

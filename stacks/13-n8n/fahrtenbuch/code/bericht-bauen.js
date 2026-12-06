@@ -62,8 +62,10 @@ if (autosFix.length) {
   for (const auto of autosFix) {
     const conf = fixJahr.filter(f => f.auto === auto);
     const teile = conf.map(f => `${esc(f.art)} ${eur(f.jahr / 12)}/Monat`);
-    const erfasst = r.kosten_12m.filter(k => k.auto === auto && k.fix).reduce((a, k) => a + n(k.betrag), 0);
-    if (erfasst) teile.push(`erfasst seit ${r.satz_von.split('-').reverse().join('.')}: ${eur(erfasst)}`);
+    // als Beleg erfasste Fixkosten der letzten satz_monate Monate, je Art, mit Monatsschnitt
+    for (const k of r.kosten_12m.filter(k => k.auto === auto && k.fix)) {
+      teile.push(`${esc(k.art)} ${eur(k.betrag)} in ${r.satz_monate} Monaten (≈ ${eur(n(k.betrag) / r.satz_monate)}/Monat)`);
+    }
     z.push(`${esc(auto)}: ${teile.join(', ')}`);
   }
 }

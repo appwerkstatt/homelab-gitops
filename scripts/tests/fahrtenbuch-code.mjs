@@ -6,6 +6,7 @@ const wf = JSON.parse(fs.readFileSync('stacks/13-n8n/workflows/fahrtenbuch.json'
 const node = name => wf.nodes.find(n => n.name === name);
 const cfg = Object.fromEntries(node('Config').parameters.assignments.assignments.map(a => [a.name, a.value]));
 cfg.personen = 'Tom, Anna';
+cfg.adminChatId = '42';
 let fail = 0;
 const check = (name, ok, info) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) { fail = 1; console.log(info); } };
 
@@ -61,11 +62,26 @@ check('Mini: HA nicht erreichbar -> null', r.json.start === null && r.json.ende 
 r = run('Berichtsmonat', { Config: C });
 check('Bericht: Vormonat', r[0].json.c.monat === '2026-11-01' && r[0].json.c.umlage_arten.includes('Tanken'), r);
 
+const tg = (caption, binary) => run('Telegram prüfen', { Config: C, 'Telegram-Beleg': { json: { message: { chat: { id: 42 }, caption } }, binary } });
+r = tg('Polo Versicherung 650,40', { data: bin });
+check('Telegram: Fixkosten mit Beleg, Papa zahlt', r[0].json.gueltig && r[0].json.payload.person === 'Papa'
+  && r[0].json.payload.auto === 'Polo' && r[0].json.payload.art === 'Versicherung' && r[0].json.payload.betrag === 650.4
+  && r[0].binary.beleg === bin && r[0].json.chatId === 42, r);
+r = tg('1.234,50 € steuer mini anna Jahresbescheid');
+check('Telegram: Reihenfolge egal, Person, Notiz, ohne Beleg', r[0].json.gueltig && r[0].json.payload.betrag === 1234.5
+  && r[0].json.payload.art === 'Steuer' && r[0].json.payload.person === 'Anna' && r[0].json.payload.notiz === 'Jahresbescheid' && !r[0].json.beleg, r);
+r = tg('Versicherung 650', { data: bin });
+check('Telegram: Auto fehlt -> Hilfe', !r[0].json.gueltig && r[0].json.text.includes('Auto fehlt') && r[0].json.chatId === 42, r);
+r = run('Telegram prüfen', { Config: C, 'Telegram-Beleg': { json: { message: { chat: { id: 42 }, text: '/start' } } } });
+check('Telegram: /start zeigt Format', !r[0].json.gueltig && r[0].json.text.startsWith('Format'), r);
+r = run('Beleg merken', { 'Telegram prüfen': { json: { payload: { betrag: 1 }, beleg: true, chatId: 42 } }, 'Kosten prüfen': {} }, [{ json: { data: '0f1e2d3c-1111-4222-8333-444455556666' } }]);
+check('Beleg: Telegram-Weg behält chatId', r[0].json.belegOk && r[0].json.chatId === 42, r);
+
 const bericht = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 r = run('Bericht bauen', { Config: { json: { ...cfg, papa: 'Christian', fixkostenProJahr: 'Polo Versicherung=600; Polo Steuer=120' } } }, [{ json: { r: bericht } }]);
 const t = r[0].json.text;
 for (const s of ['Fahrtenbuch November 2026', '0,956 €/km', '<b>Anna</b>: 207 km', 'zahlt 138,21 € an Christian',
-  'zahlt 21,54 € an Christian', 'bekommt 29,05 € für 30 km', 'Versicherung 50,00 €/Monat', 'Zu prüfen (3)', 'wirklich etwa']) {
+  'zahlt 21,54 € an Christian', 'bekommt 29,05 € für 30 km', 'Versicherung 50,00 €/Monat', 'Versicherung 600,00 € in 12 Monaten (≈ 50,00 €/Monat)', 'Zu prüfen (3)', 'wirklich etwa']) {
   check(`Bericht enthält "${s}"`, t.includes(s), t);
 }
 check('Bericht unter 4096 Zeichen (Telegram)', t.length < 4096, t.length);

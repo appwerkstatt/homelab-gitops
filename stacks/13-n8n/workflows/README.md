@@ -10,7 +10,7 @@ drei Chats. Die `chatId` steht im Node **Config** bzw. **Telegram**; der Platzha
 
 | Chat | 1Password (`homelab-alerting/…`) | Platzhalter | Workflows |
 |---|---|---|---|
-| **Admin** (nur Christian) | `telegram-chat-id` | `TELEGRAM_CHAT_ID` | Tagesbericht, Backup-Wochenbericht, GitHub-PRs, Alert-Erklärer, Alertmanager |
+| **Admin** (nur Christian) | `telegram-chat-id` | `TELEGRAM_CHAT_ID` | Tagesbericht, Backup-Wochenbericht, GitHub-PRs, Alert-Erklärer, Alertmanager, Fahrtenbuch (Belege an den Bot) |
 | **Familie** (Gruppe mit allen) | `telegram-family-chat-id` | `TELEGRAM_FAMILY_CHAT_ID` | Morgenbrief, Lokalnachrichten, Fahrtenbuch |
 | **Haushalt** (Christian + Frau) | `telegram-household-chat-id` | `TELEGRAM_HOUSEHOLD_CHAT_ID` | Paperless-Fristen, Paperless-Monatsbericht |
 
@@ -267,7 +267,8 @@ n8n-Member (z. B. aus der Gruppe `devs`) nicht an alle Logs und kann keine Alert
 
 iPhone-Kurzbefehle melden Fahrten (Bluetooth verbunden/getrennt) und Kosten an zwei Webhooks, n8n speichert sie im
 Schema `fahrtenbuch` der n8n-DB, holt die Mini-km aus Home Assistant und schickt am 1. den Monatsbericht in den
-Familien-Chat. **Nicht im JSON bearbeiten**: Es wird aus `stacks/13-n8n/fahrtenbuch/` gebaut
+Familien-Chat. Belege für Fixkosten schickt Papa per Telegram an den Bot (Telegram-Trigger, nur Admin-Chat; Telegram
+erlaubt einen Webhook pro Bot). **Nicht im JSON bearbeiten**: Es wird aus `stacks/13-n8n/fahrtenbuch/` gebaut
 (`python3 stacks/13-n8n/fahrtenbuch/build-workflow.py`), die CI prüft das (`scripts/tests/fahrtenbuch.sh`).
 Rechnung, Einrichtung und Anleitung für die Kurzbefehle: Handbuch → Dienste → 13 n8n: Fahrtenbuch
 (`docs/dienste/fahrtenbuch.md`).

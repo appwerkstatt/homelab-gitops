@@ -98,29 +98,35 @@ def webhook(name, pos, pfad, wid):
 
 
 CONFIG = [
-    ("personen", "Tom, Tochter"),                      # Kinder, die fahren (Namen wie im Kurzbefehl)
+    ("personen", "Tom, Cara"),                         # Kinder, die fahren (Namen wie im Kurzbefehl)
     ("papa", "Papa"),                                  # zahlt Fixkosten und den Mini, ist Gegenstelle beim Saldo
     ("autos", "Polo:eingabe, Mini:automatisch"),       # eingabe = km tippen, automatisch = km aus Home Assistant
     ("kostenarten", "Tanken, Laden, Reparatur, Wartung, TÜV, Reifen, Versicherung, Steuer, Sonstiges"),
     ("umlageAuto", "Polo"),                            # dessen Kosten ergeben den Satz pro km
     ("umlageArten", "Tanken, Reparatur, Reifen"),      # werden auf die km der Kinder verteilt
     ("fixArten", "Versicherung, Steuer, Wartung, TÜV"),  # zahlt Papa, nur zur Info im Bericht
-    ("fixkostenProJahr", "Polo Versicherung=0; Polo Steuer=0; Mini Versicherung=0; Mini Steuer=0"),
+    ("fixkostenProJahr", ""),                          # nur falls nicht als Beleg erfasst: "Polo Versicherung=650; Polo Steuer=110"
     ("satzMonate", 12),                                # Satz über die letzten 12 Monate (glättet Reparaturen)
     ("mindestKm", 300),                                # darunter gilt ersatzSatz
     ("ersatzSatz", 0.15),                              # €/km, solange noch zu wenig Daten da sind
     ("maxKmProFahrt", 800),                            # mehr = zur Prüfung markiert
     ("maxBetrag", 2000),
-    ("haUrl", "http://HOME-ASSISTANT-IP:8123"),
+    ("haUrl", "http://192.168.70.113:8123"),
     ("miniKmEntity", "sensor.mini_kilometerstand"),
     ("warteMinuten", 20),                              # so lange nach dem Aussteigen auf den km-Stand vom Mini warten
     ("paperlessUrl", "https://docs.lab.appsfab.org"),
     ("berichtMonat", ""),                              # leer = Vormonat; "2026-11" für einen Test
-    ("chatId", "TELEGRAM_FAMILY_CHAT_ID"),
+    ("chatId", "TELEGRAM_FAMILY_CHAT_ID"),            # Monatsbericht
+    ("adminChatId", "TELEGRAM_CHAT_ID"),               # nur von hier nimmt der Bot Belege an (Trigger Telegram-Beleg)
     ("timezone", "Europe/Berlin"),
 ]
 
-TRIGGER = ["Fahrt-Webhook", "Kosten-Webhook", "Mini-km alle 15 min", "Monatlich am 1., 8:30", "Einrichten"]
+# Rückmeldung nach dem Speichern (oder der Fehlertext aus der Prüfung), für Kurzbefehl und Telegram
+ANTWORT_TEXT = ("={{ $json.r ? $json.r.text + ($('Beleg merken').isExecuted ? ($('Beleg merken').first().json.belegOk "
+                "? ' Beleg ist in Paperless.' : ' ⚠️ Beleg konnte nicht nach Paperless.') : '') : $json.text }}")
+
+TRIGGER = ["Fahrt-Webhook", "Kosten-Webhook", "Mini-km alle 15 min", "Monatlich am 1., 8:30", "Einrichten",
+           "Telegram-Beleg"]
 
 nodes = [
     webhook("Fahrt-Webhook", [0, 0], "fahrtenbuch/fahrt", "fb000000-0000-4000-8000-000000000901"),
@@ -130,6 +136,12 @@ nodes = [
     node("Monatlich am 1., 8:30", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 600],
          {"rule": {"interval": [{"field": "cronExpression", "expression": "30 8 1 * *"}]}}),
     node("Einrichten", "n8n-nodes-base.manualTrigger", 1, [0, 800], {}),
+    # Belege (z. B. Versicherung, Steuer) per Telegram an den Bot. Telegram kennt nur EINEN Webhook pro Bot: kein
+    # anderer Workflow darf einen Telegram-Trigger mit demselben Bot haben. Nur Nachrichten aus dem Admin-Chat.
+    node("Telegram-Beleg", "n8n-nodes-base.telegramTrigger", 1.2, [0, 1000], {
+        "updates": ["message"],
+        "additionalFields": {"download": True, "imageSize": "extraLarge", "chatIds": "TELEGRAM_CHAT_ID"},
+    }, webhookId="fb000000-0000-4000-8000-000000000903"),
     node("Config", "n8n-nodes-base.set", 3.4, [240, 400], {
         "assignments": {"assignments": [wert(i, k, v) for i, (k, v) in enumerate(CONFIG, 1)]},
         "options": {},
@@ -148,6 +160,8 @@ nodes = [
     # --- Kosten ---
     code("Kosten prüfen", [700, 200], "kosten-pruefen"),
     wenn("Kosten gültig?", [920, 200], wahr("={{ $json.gueltig }}")),
+    code("Telegram prüfen", [700, 1000], "telegram-pruefen"),
+    wenn("Telegram gültig?", [920, 1000], wahr("={{ $json.gueltig }}")),
     wenn("Beleg dabei?", [1140, 160], wahr("={{ $json.beleg }}")),
     node("Beleg nach Paperless", "n8n-nodes-base.httpRequest", 4.2, [1360, 100], {
         "method": "POST",
@@ -164,10 +178,13 @@ nodes = [
     }, credentials={"httpHeaderAuth": {"name": "Paperless Upload"}}, onError="continueRegularOutput"),
     code("Beleg merken", [1580, 100], "kosten-beleg"),
     pg("Kosten speichern", [1800, 200], "select fahrtenbuch.kosten_melden($1::jsonb) as r", "={{ [$json.payload] }}"),
-    antwort("Antwort Kosten", [2020, 200],
-            "={{ $json.r ? $json.r.text + ($('Kosten prüfen').first().json.beleg ? "
-            "($('Beleg merken').isExecuted && $('Beleg merken').first().json.belegOk ? ' Beleg ist in Paperless.' "
-            ": ' ⚠️ Beleg konnte nicht nach Paperless.') : '') : $json.text }}"),
+    wenn("Über Telegram?", [2020, 200], wahr("={{ $('Telegram prüfen').isExecuted }}")),
+    antwort("Antwort Kosten", [2240, 280], ANTWORT_TEXT),
+    node("Antwort Telegram", "n8n-nodes-base.telegram", 1.2, [2240, 1000], {
+        "chatId": "={{ $('Telegram prüfen').first().json.chatId }}",
+        "text": ANTWORT_TEXT,
+        "additionalFields": {"appendAttribution": False},
+    }),
     # --- Mini-km aus Home Assistant ---
     pg("Wartende Mini-Fahrten", [700, 400],
        "select id,\n"
@@ -222,14 +239,17 @@ def ver(*paare):
 connections = ver(
     *[(t, "Config") for t in TRIGGER],
     ("Weiche", "Fahrt prüfen", 0), ("Weiche", "Kosten prüfen", 1), ("Weiche", "Wartende Mini-Fahrten", 2),
-    ("Weiche", "Berichtsmonat", 3), ("Weiche", "Schema anlegen", 4),
+    ("Weiche", "Berichtsmonat", 3), ("Weiche", "Schema anlegen", 4), ("Weiche", "Telegram prüfen", 5),
+    ("Telegram prüfen", "Telegram gültig?"), ("Telegram gültig?", "Beleg dabei?", 0),
+    ("Telegram gültig?", "Antwort Telegram", 1),
     ("Config", "Weiche"),
     ("Fahrt prüfen", "Fahrt gültig?"), ("Fahrt gültig?", "Fahrt melden", 0), ("Fahrt gültig?", "Antwort Fahrt", 1),
     ("Fahrt melden", "Antwort Fahrt"),
     ("Kosten prüfen", "Kosten gültig?"), ("Kosten gültig?", "Beleg dabei?", 0), ("Kosten gültig?", "Antwort Kosten", 1),
     ("Beleg dabei?", "Beleg nach Paperless", 0), ("Beleg dabei?", "Kosten speichern", 1),
     ("Beleg nach Paperless", "Beleg merken"), ("Beleg merken", "Kosten speichern"),
-    ("Kosten speichern", "Antwort Kosten"),
+    ("Kosten speichern", "Über Telegram?"), ("Über Telegram?", "Antwort Telegram", 0),
+    ("Über Telegram?", "Antwort Kosten", 1),
     ("Wartende Mini-Fahrten", "HA-Verlauf"), ("HA-Verlauf", "km bestimmen"), ("km bestimmen", "km setzen"),
     ("Berichtsmonat", "Zahlen holen"), ("Zahlen holen", "Bericht bauen"), ("Bericht bauen", "Telegram"),
 )

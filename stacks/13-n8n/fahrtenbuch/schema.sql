@@ -314,9 +314,11 @@ begin
         'person', personen, 'fix', art = any(v_farten), 'umlage', auto = v_uauto and art = any(v_uarten))
         order by auto, art) from (select auto, art, sum(betrag) s, count(*) n, string_agg(distinct person, ', ') personen
         from k group by auto, art) x), '[]'),
-    'kosten_12m', coalesce((select jsonb_agg(jsonb_build_object('auto', auto, 'betrag', s, 'fix', fix))
-        from (select auto, art = any(v_farten) as fix, sum(betrag) s from fahrtenbuch.kosten
+    'kosten_12m', coalesce((select jsonb_agg(jsonb_build_object('auto', auto, 'art', art, 'betrag', s,
+        'fix', art = any(v_farten)) order by auto, art)
+        from (select auto, art, sum(betrag) s from fahrtenbuch.kosten
                where datum >= v_svon and datum < v_bis group by 1, 2) x), '[]'),
+    'satz_monate', coalesce((c->>'satz_monate')::int, 12),
     'km_monat', coalesce((select jsonb_object_agg(auto, s) from (select auto, sum(km) s from f group by auto) x), '{}'),
     'pruefen', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'person', person, 'auto', auto,
         'zeit', to_char(coalesce(end_at, start_at) at time zone v_tz, 'DD.MM. HH24:MI'), 'km', km, 'status', status,

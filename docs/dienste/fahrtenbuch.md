@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Zweck** | Kilometer der Kinder mit Polo und Mini zählen und die Polo-Kosten (Sprit, Reparaturen) danach verteilen |
-| **Erfassung** | iPhone-Kurzbefehle: Bluetooth verbunden/getrennt (Fahrt) und „Kosten erfassen“ |
+| **Erfassung** | iPhone-Kurzbefehle: Bluetooth verbunden/getrennt (Fahrt) und „Kosten erfassen“; Papa: Beleg per Telegram an den Bot |
 | **Adresse** | `https://hooks.appsfab.org/webhook/fahrtenbuch/fahrt` und `…/fahrtenbuch/kosten` (öffentlich, nur mit Token) |
 | **Daten** | Schema `fahrtenbuch` in der n8n-Datenbank (`n8n-db`), damit im nächtlichen `pg_dump` offsite |
 | **Bericht** | am 1. um 8:30 in den Telegram-Chat **Familie** |
@@ -28,8 +28,10 @@ flowchart LR
   abgezogen. Am Ende steht je Kind „zahlt X € an Papa“ oder „bekommt X € von Papa“. Papa ist die Kasse: Er bekommt
   seine Polo-Ausgaben und den Mini-Anteil zurück.
 - **Fixkosten** (Versicherung, Steuer, Wartung, TÜV) zahlt Papa. Sie stehen nur zur Info im Bericht, samt
-  „Ein Polo-km kostet inklusive Fixkosten wirklich etwa … €“. Jahresbeträge für Versicherung und Steuer stehen in
-  `fixkostenProJahr` (Node **Config**); einmalige Fixkosten wie Inspektion oder TÜV erfasst man als Kosten.
+  „Ein Polo-km kostet inklusive Fixkosten wirklich etwa … €“. Papa schickt die Belege (Versicherung, Steuer,
+  Inspektion, TÜV) per [Telegram](#3-belege-per-telegram); der Bericht zeigt die Summe der letzten 12 Monate und den
+  Monatsschnitt. Nur wenn es keinen Beleg gibt, trägt man einen Jahresbetrag in `fixkostenProJahr` (Node **Config**)
+  ein, z. B. `Polo Versicherung=650; Polo Steuer=110` (nicht beides, sonst zählt er doppelt).
 - Die Frau fährt den Mini, ohne etwas zu erfassen. Gezählt werden nur Fahrten, die das iPhone eines Kindes meldet.
 - Ladestrom des Mini zu Hause geht nicht in die Rechnung ein: Den zahlt Papa, und die Wallbox ist nicht in Home
   Assistant. Wer unterwegs lädt, erfasst das als Kosten *Laden* beim Mini und bekommt es gutgeschrieben.
@@ -73,9 +75,9 @@ Die Position (Breiten- und Längengrad beim Verbinden und Trennen) wird nur gesp
    - **Paperless Upload** (*Header Auth*): Name `Authorization`, Value `Token <dein Paperless-API-Token>`
      (Paperless → Profil → API-Token). Der Benutzer `n8n` darf nur lesen, deshalb dein eigener Token; die Belege
      gehören dann dir. Im Node **Beleg nach Paperless**.
-   - **Telegram API**: das vorhandene Credential im Node **Telegram**.
-4. Node **Config**: `personen` (Namen der Kinder, genau so schreiben sie die Kurzbefehle), `fixkostenProJahr`,
-   `haUrl`, `miniKmEntity`.
+   - **Telegram API**: das vorhandene Credential in den Nodes **Telegram**, **Antwort Telegram** und **Telegram-Beleg**.
+4. Node **Config**: `personen` (Tom, Cara; genau so schreiben sie die Kurzbefehle), `miniKmEntity`. `haUrl` ist
+   `http://192.168.70.113:8123`.
 5. Oben bei *Execute workflow* den Trigger **Einrichten** wählen und ausführen. Das legt das Schema an. Nach jedem
    Update des Workflows noch einmal ausführen (ändert nur Funktionen, Daten bleiben). Geht das nicht, auf dem NAS
    von Hand: `docker exec -i n8n-n8n-db-1 psql -U n8n -d n8n -v ON_ERROR_STOP=1 < schema.sql`
@@ -99,11 +101,32 @@ den Stand zur Start- und Endzeit der Fahrt, braucht also keine eigene BMW-Anmeld
    `miniKmEntity` eintragen. Prüfen: Nach einer Fahrt muss er sich ändern.
 4. In Home Assistant *Profil → Sicherheit → Langlebige Zugriffstoken* einen Token `n8n-fahrtenbuch` anlegen
    (1Password `homelab-n8n/home-assistant-token`) und ins Credential **Home Assistant** eintragen.
-5. `haUrl` = `http://<IP des Home-Assistant-Pi>:8123`. n8n erreicht Geräte im LAN direkt (wie den Mac Studio).
+5. `haUrl` = `http://192.168.70.113:8123` (Home-Assistant-Pi im VLAN 70). n8n auf dem NAS muss den Pi über die
+   UniFi erreichen: Falls eine Firewall-Regel VLAN 40/80 → 70 sperrt, Port 8123 vom NAS (192.168.80.50 und
+   192.168.40.168) zum Pi freigeben. Test auf dem NAS:
+   `docker exec n8n-n8n-1 wget -qO- --header "Authorization: Bearer <Token>" http://192.168.70.113:8123/api/`
+   muss `{"message":"API running."}` liefern.
 
 Bis Home Assistant läuft, bleiben Mini-Fahrten auf „wartet auf km“ und kommen nach 24 h unter **Zu prüfen**.
 
-### 3. Korrigieren
+### 3. Belege per Telegram
+
+Für Papa: Foto oder PDF an den Homelab-Bot schicken, im **privaten Chat** mit dem Bot (= Admin-Chat; aus anderen
+Chats ignoriert der Bot Belege). Als Bildunterschrift Auto, Art und Betrag in beliebiger Reihenfolge:
+
+- `Polo Versicherung 650,40`
+- `Mini Steuer 120 Bescheid 2027` (übriger Text wird Notiz)
+- `Polo Tanken 58,20 Cara` (mit Namen: Cara hat bezahlt und bekommt es gutgeschrieben)
+
+Ohne Namen hat Papa bezahlt. Der Bot antwortet mit „✅ Versicherung Polo: 650,40 € gespeichert. Beleg ist in
+Paperless.“, bei einem Fehler mit dem Format. Text ohne Anhang geht auch. `/hilfe` zeigt das Format.
+
+!!! warning "Ein Telegram-Webhook pro Bot"
+    Telegram schickt alle Nachrichten an den Bot an genau einen Webhook. Der Trigger **Telegram-Beleg** belegt ihn.
+    Ein anderer Workflow mit Telegram-Trigger für denselben Bot würde ihn übernehmen (und umgekehrt). Senden
+    (Berichte, Alerts) ist davon nicht betroffen.
+
+### 4. Korrigieren
 
 Fahrten und Kosten liegen in Postgres. Auf dem NAS:
 

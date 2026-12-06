@@ -100,6 +100,7 @@ def webhook(name, pos, pfad, wid):
 CONFIG = [
     ("personen", "Tom, Cara"),                         # Kinder, die fahren (Namen wie im Kurzbefehl)
     ("papa", "Papa"),                                  # zahlt Fixkosten und den Mini, ist Gegenstelle beim Saldo
+    ("familie", "Familie"),                            # Familienfahrt: km gleichmäßig auf alle personen
     ("autos", "Polo:eingabe, Mini:automatisch"),       # eingabe = km tippen, automatisch = km aus Home Assistant
     ("kostenarten", "Tanken, Laden, Reparatur, Wartung, TÜV, Reifen, Versicherung, Steuer, Sonstiges"),
     ("umlageAuto", "Polo"),                            # dessen Kosten ergeben den Satz pro km

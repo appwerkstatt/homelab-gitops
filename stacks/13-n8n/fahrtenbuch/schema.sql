@@ -64,7 +64,9 @@ returns numeric language sql stable as $$
 $$;
 
 -- Eine Meldung aus dem Kurzbefehl (Bluetooth verbunden/getrennt).
--- p: {person, auto, ereignis: start|ende, km?, lat?, lon?, zeit?, modus: eingabe|automatisch, max_km, tz}
+-- p: {person, auto, ereignis: start|ende, km?, lat?, lon?, zeit?, modus: eingabe|automatisch, max_km, tz, familie}
+--   person = familie ("Familie"): Familienfahrt, im Bericht gleichmäßig auf alle Kinder verteilt. Sitzen mehrere
+--   Kinder im Auto, melden mehrere iPhones: Mitfahrer-Starts werden storniert, doppelte Enden nicht gespeichert.
 --   modus eingabe     = km-Stand wird beim Aussteigen eingetippt (Polo); fehlt der Start-Stand, gilt der letzte bekannte
 --   modus automatisch = km kommen aus Home Assistant (Mini); Fahrt wartet auf km_setzen()
 -- Antwort: {ok, text, id}; text zeigt der Kurzbefehl als Mitteilung an.
@@ -88,12 +90,18 @@ declare
   v_status text := 'fertig';
   v_km_f   numeric;
   v_andere text;
+  v_fam    text := coalesce(nullif(p->>'familie', ''), 'Familie');
 begin
   if v_person is null or v_auto is null or v_ev not in ('start', 'ende') then
     return jsonb_build_object('ok', false, 'text', 'Unvollständige Meldung (person, auto, ereignis start/ende).');
   end if;
 
   if v_ev = 'start' then
+    -- Familienfahrt läuft schon (das zweite iPhone im Auto meldet sie auch)
+    if v_person = v_fam and exists (select 1 from fahrtenbuch.fahrten where person = v_fam and auto = v_auto
+        and status = 'offen' and start_at > v_zeit - interval '12 hours') then
+      return jsonb_build_object('ok', true, 'text', format('🚗 Familienfahrt im %s läuft schon. Gute Fahrt!', v_auto));
+    end if;
     -- Ein noch offener Start derselben Person mit demselben Auto hatte kein Ende
     update fahrtenbuch.fahrten set status = 'pruefen', hinweis = 'kein Ende gemeldet'
      where person = v_person and auto = v_auto and status = 'offen';
@@ -114,12 +122,36 @@ begin
    where person = v_person and auto = v_auto and status = 'offen'
      and start_at between v_zeit - interval '24 hours' and v_zeit
    order by start_at desc limit 1;
+  -- sonst eine offene Familienfahrt mit diesem Auto (Start vom anderen iPhone)
+  if v_f.id is null then
+    select * into v_f from fahrtenbuch.fahrten
+     where person = v_fam and auto = v_auto and status = 'offen'
+       and start_at between v_zeit - interval '24 hours' and v_zeit
+     order by start_at desc limit 1;
+  end if;
+  -- Familienfahrt beim Aussteigen gewählt: den frühesten offenen Start mit diesem Auto übernehmen (egal wessen)
+  if v_f.id is null and v_person = v_fam then
+    select * into v_f from fahrtenbuch.fahrten
+     where auto = v_auto and status = 'offen' and start_at between v_zeit - interval '24 hours' and v_zeit
+     order by start_at limit 1;
+  end if;
+  -- Starts anderer iPhones während dieser Fahrt waren Mitfahrer
+  if v_f.start_at is not null then
+    update fahrtenbuch.fahrten set status = 'storniert', hinweis = 'mitgefahren'
+     where auto = v_auto and status = 'offen' and id <> v_f.id
+       and start_at between v_f.start_at - interval '15 minutes' and v_zeit;
+  end if;
 
   if v_modus = 'eingabe' then
     if v_km is null then
       return jsonb_build_object('ok', false, 'text', format('Bitte den Kilometerstand vom %s eingeben.', v_auto));
     end if;
     v_letzt := coalesce(v_f.km_start, fahrtenbuch.letzter_stand(v_auto, v_zeit, v_f.id));
+    -- gleicher Stand wie eben schon gemeldet (zweites iPhone im Auto): nichts doppelt speichern
+    if v_f.id is null and v_km = v_letzt and exists (select 1 from fahrtenbuch.fahrten where auto = v_auto
+        and status <> 'storniert' and km_end = v_km and end_at > v_zeit - interval '30 minutes') then
+      return jsonb_build_object('ok', true, 'text', format('ℹ️ Diese %s-Fahrt ist schon gespeichert.', v_auto));
+    end if;
     if v_letzt is not null and v_km < v_letzt then
       return jsonb_build_object('ok', false, 'text', format(
         'Der Kilometerstand %s ist kleiner als der letzte (%s). Tippfehler? Bitte nochmal.', v_km, v_letzt));
@@ -137,7 +169,7 @@ begin
       if v_f.km_start is null then
         select string_agg(distinct person, ', ') into v_andere from fahrtenbuch.fahrten
          where auto = v_auto and person <> v_person and status in ('offen', 'pruefen') and km_end is null
-           and start_at <= v_zeit and start_at >= coalesce(
+           and id is distinct from v_f.id and start_at <= v_zeit and start_at >= coalesce(
              (select max(coalesce(end_at, erstellt)) from fahrtenbuch.fahrten
                where auto = v_auto and km_end is not null and status <> 'storniert' and coalesce(end_at, erstellt) <= v_zeit),
              '-infinity');
@@ -145,7 +177,8 @@ begin
           v_status := 'pruefen';
           v_hinw := v_hinw || format('dazwischen ist %s ohne Kilometerstand gefahren, km evtl. gemischt', v_andere);
           update fahrtenbuch.fahrten set status = 'pruefen', hinweis = 'kein Ende gemeldet'
-           where auto = v_auto and person <> v_person and status = 'offen' and start_at <= v_zeit;
+           where auto = v_auto and person <> v_person and status = 'offen' and start_at <= v_zeit
+             and id is distinct from v_f.id;
         end if;
       end if;
     end if;
@@ -156,6 +189,7 @@ begin
       returning id into v_id;
     else
       update fahrtenbuch.fahrten set end_at = v_zeit, km_start = v_letzt, km_end = v_km, km = v_km_f,
+             person = case when v_person = v_fam then v_fam else person end,
              end_lat = v_lat, end_lon = v_lon,
              status = v_status, hinweis = nullif(array_to_string(v_hinw, '; '), '')
        where id = v_f.id returning id into v_id;
@@ -169,7 +203,12 @@ begin
 
   -- modus automatisch (Mini): km kommen später über km_setzen() aus Home Assistant
   if v_f.id is null then
-    -- Kein Start: meist nur mitgefahren (beim Start "nur mitgefahren" gewählt), dann nichts speichern
+    -- Kein Start: meist nur mitgefahren (beim Start "nur mitgefahren" gewählt) oder die Familienfahrt hat schon
+    -- das andere iPhone beendet: nichts speichern
+    if exists (select 1 from fahrtenbuch.fahrten where person = v_fam and auto = v_auto
+        and end_at > v_zeit - interval '30 minutes') then
+      return jsonb_build_object('ok', true, 'text', format('ℹ️ Die Familienfahrt im %s ist schon gespeichert.', v_auto));
+    end if;
     return jsonb_build_object('ok', true, 'text', format(
       'ℹ️ Keine offene %s-Fahrt, nichts gespeichert. Selbst gefahren? Dann Papa Bescheid sagen.', v_auto));
   end if;
@@ -237,7 +276,7 @@ end
 $$;
 
 -- Zahlen für den Monatsbericht. c: {monat: 'YYYY-MM-01', tz, umlage_auto, umlage_arten[], fix_arten[],
---   satz_monate, mindest_km, ersatz_satz, papa}
+--   satz_monate, mindest_km, ersatz_satz, papa, familie, kinder[]}
 -- Satz = Umlage-Kosten des Umlage-Autos (Polo: Tanken, Reparatur …) der letzten satz_monate Monate / dessen km.
 -- Jede Person zahlt Satz × ALLE ihre km (Polo und Mini), damit der Mini nie günstiger ist; bezahlte Umlage-Kosten
 -- und Ausgaben für die anderen Autos (die Papa trägt) werden gutgeschrieben. Saldo > 0: bekommt Geld von Papa.
@@ -256,6 +295,9 @@ declare
                        then array(select jsonb_array_elements_text(c->'fix_arten'))
                        else '{Versicherung,Steuer,Wartung,TÜV}' end;
   v_papa   text := coalesce(c->>'papa', 'Papa');
+  v_fam    text := coalesce(nullif(c->>'familie', ''), 'Familie');
+  v_kinder text[] := case when jsonb_typeof(c->'kinder') = 'array'
+                       then array(select jsonb_array_elements_text(c->'kinder')) else '{}' end;
   v_kosten numeric;
   v_km     numeric;
   v_satz   numeric;
@@ -279,9 +321,15 @@ begin
     v_quelle := 'ersatz';
   end if;
 
-  with f as (
+  with roh as (
     select person, auto, km from fahrtenbuch.fahrten
      where status in ('fertig', 'pruefen') and end_at >= v_von and end_at < v_bis and km is not null
+  ), f as (
+    -- Familienfahrten gleichmäßig auf die Kinder verteilen
+    select person, auto, km, false as familie from roh where person <> v_fam or cardinality(v_kinder) = 0
+    union all
+    select k, auto, round(km / cardinality(v_kinder), 1), true from roh, unnest(v_kinder) k
+     where person = v_fam and cardinality(v_kinder) > 0
   ), k as (
     select * from fahrtenbuch.kosten where datum >= v_von and datum < v_bis
   ), leute as (
@@ -291,6 +339,7 @@ begin
       coalesce((select sum(km) from f where f.person = l.person and f.auto = v_uauto), 0) as km_umlage,
       coalesce((select sum(km) from f where f.person = l.person and f.auto <> v_uauto), 0) as km_andere,
       coalesce((select count(*) from f where f.person = l.person), 0) as fahrten,
+      coalesce((select sum(km) from f where f.person = l.person and f.familie), 0) as km_familie,
       coalesce((select sum(betrag) from k where k.person = l.person and k.auto = v_uauto and k.art = any(v_uarten)), 0)
         as bezahlt_umlage,
       -- Ausgaben der Kinder für andere Autos (z. B. Mini laden unterwegs) und für Fixkosten trägt Papa: Gutschrift
@@ -306,6 +355,7 @@ begin
     'satz_von', to_char(v_svon at time zone v_tz, 'YYYY-MM-DD'),
     'personen', coalesce((select jsonb_agg(jsonb_build_object(
         'person', person, 'km_umlage', km_umlage, 'km_andere', km_andere, 'fahrten', fahrten, 'anteil', anteil,
+        'km_familie', km_familie,
         'bezahlt_umlage', bezahlt_umlage, 'bezahlt_papa_kosten', bezahlt_papa_kosten,
         'saldo', bezahlt_umlage + bezahlt_papa_kosten - anteil) order by person) from p2), '[]'),
     'papa_anteil_andere', coalesce((select round(v_satz * sum(km_andere), 2) from p2), 0),

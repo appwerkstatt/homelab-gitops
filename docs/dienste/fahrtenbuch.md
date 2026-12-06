@@ -32,6 +32,9 @@ flowchart LR
   Inspektion, TÜV) per [Telegram](#3-belege-per-telegram); der Bericht zeigt die Summe der letzten 12 Monate und den
   Monatsschnitt. Nur wenn es keinen Beleg gibt, trägt man einen Jahresbetrag in `fixkostenProJahr` (Node **Config**)
   ein, z. B. `Polo Versicherung=650; Polo Steuer=110` (nicht beides, sonst zählt er doppelt).
+- **Familienfahrt**: Wählt ein Kind beim Mini-Start oder Polo-Ende „Familienfahrt“, zählen die km je zur Hälfte
+  für Tom und Cara (gleichmäßig auf alle in `personen`). Melden beide iPhones dieselbe Fahrt, wird sie nur einmal
+  gespeichert. Starts von Mitfahrern (beide iPhones verbinden sich mit dem Auto) werden automatisch storniert.
 - Die Frau fährt den Mini, ohne etwas zu erfassen. Gezählt werden nur Fahrten, die das iPhone eines Kindes meldet.
 - Ladestrom des Mini zu Hause geht nicht in die Rechnung ein: Den zahlt Papa, und die Wallbox ist nicht in Home
   Assistant. Wer unterwegs lädt, erfasst das als Kosten *Laden* beim Mini und bekommt es gutgeschrieben.
@@ -181,11 +184,11 @@ Test: antippen → „ℹ️ Keine offene Mini-Fahrt, nichts gespeichert …“ 
 | Kurzbefehl | Änderungen gegenüber „Mini Ende“ |
 |---|---|
 | **Polo Start** | `auto` = `Polo`, `ereignis` = `start` |
-| **Mini Start** | `ereignis` = `start`; ganz oben **Aus Menü auswählen** „Fährst du selbst?“ mit *Ja* / *Nein*, unter *Nein* **Kurzbefehl stoppen** (nur mitgefahren = nichts senden) |
-| **Polo Ende** | `auto` = `Polo`; ganz oben **Nach Eingabe fragen** (*Zahl*, „Kilometerstand Polo?“); neues Feld `km` (Typ Zahl) = *Angegebene Eingabe* |
+| **Mini Start** | `ereignis` = `start`; ganz oben **Aus Menü auswählen** „Fährst du selbst?“ mit *Ja* / *Familienfahrt* / *Nein*: unter *Ja* **Text** `Tom`, unter *Familienfahrt* **Text** `Familie`, unter *Nein* **Kurzbefehl stoppen**; Feld `person` = *Menüergebnis* |
+| **Polo Ende** | `auto` = `Polo`; ganz oben **Aus Menü auswählen** „Wer ist gefahren?“ mit *Ich* (**Text** `Tom`) / *Familienfahrt* (**Text** `Familie`) / *Nur mitgefahren* (**Kurzbefehl stoppen**), darunter **Nach Eingabe fragen** (*Zahl*, „Kilometerstand Polo?“); Feld `person` = *Menüergebnis*, neues Feld `km` (Typ Zahl) = *Angegebene Eingabe* |
 
 Beim ersten **Polo Ende** den echten km-Stand eingeben: Das ist der Startwert („0 km gespeichert“).
-Für Cara in allen vier `person` auf `Cara` ändern.
+Für Cara in allen vier `person` auf `Cara` ändern (bei Mini Start und Polo Ende im Menü-Text unter *Ja* bzw. *Ich*).
 
 ### 3. Automationen (auf dem iPhone des Kindes, viermal)
 

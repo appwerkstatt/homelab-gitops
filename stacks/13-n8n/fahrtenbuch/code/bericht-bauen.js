@@ -34,6 +34,7 @@ for (const p of r.personen) {
   const ges = n(p.km_umlage) + n(p.km_andere);
   const teile = [`${esc(umlageAuto)} ${km(p.km_umlage)}`];
   if (n(p.km_andere)) teile.push(`andere ${km(p.km_andere)}`);
+  if (n(p.km_familie)) teile.push(`davon Familienfahrten ${km(p.km_familie)}`);
   z.push(`👤 <b>${esc(p.person)}</b>: ${km(ges)} (${teile.join(', ')}), ${p.fahrten} Fahrten`);
   const bez = n(p.bezahlt_umlage) + n(p.bezahlt_papa_kosten);
   const s = n(p.saldo);

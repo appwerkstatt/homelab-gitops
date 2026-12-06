@@ -34,6 +34,10 @@ r = run('Fahrt prüfen', { Config: C, 'Fahrt-Webhook': { json: { body: { person:
 check('Fahrt: Position mit Komma', r[0].json.payload.lat === 53.3459 && r[0].json.payload.lon === 9.9866, r);
 r = run('Fahrt prüfen', { Config: C, 'Fahrt-Webhook': { json: { body: { person: 'Anna', auto: 'Polo', ereignis: 'start', ort: '53.3459, 9.9866' } } } });
 check('Fahrt: Position als ort-Text', r[0].json.payload.lat === 53.3459 && r[0].json.payload.lon === 9.9866, r);
+r = run('Fahrt prüfen', { Config: C, 'Fahrt-Webhook': { json: { body: { person: 'familie', auto: 'Polo', ereignis: 'ende', km: '9050' } } } });
+check('Fahrt: Familie erlaubt, familie im Payload', r[0].json.gueltig && r[0].json.payload.person === 'Familie' && r[0].json.payload.familie === 'Familie', r);
+r = run('Berichtsmonat', { Config: C });
+check('Bericht: Kinder und Familie an SQL', JSON.stringify(r[0].json.c.kinder) === '["Tom","Anna"]' && r[0].json.c.familie === 'Familie', r);
 r = run('Fahrt prüfen', { Config: C, 'Fahrt-Webhook': { json: { body: { person: 'Max', auto: 'Polo', ereignis: 'ende' } } } });
 check('Fahrt: unbekannte Person abgelehnt', !r[0].json.gueltig && r[0].json.text.includes('Unbekannte Person'), r);
 r = run('Fahrt prüfen', { Config: C, 'Fahrt-Webhook': { json: { body: { person: 'Tom', auto: 'Polo', ereignis: 'ende', km: 'abc' } } } });

@@ -13,7 +13,7 @@ const zahl = v => {
   s = s.replace(',', '.');
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 };
-const person = finde(body.person, liste(cfg.personen));
+const person = finde(body.person, liste(cfg.personen).concat(liste(cfg.familie)));
 const auto = finde(body.auto, Object.keys(autos));
 const ereignis = String(body.ereignis || '').trim().toLowerCase();
 const km = zahl(body.km);
@@ -33,4 +33,5 @@ else if (Number.isNaN(km)) fehler = `"${body.km}" ist kein Kilometerstand`;
 if (fehler) return [{ json: { gueltig: false, text: `❌ ${fehler}` } }];
 return [{ json: { gueltig: true, payload: {
   person, auto, ereignis, km, lat, lon, modus: autos[auto] || 'eingabe', max_km: cfg.maxKmProFahrt, tz: cfg.timezone,
+  familie: liste(cfg.familie)[0],
 } } }];

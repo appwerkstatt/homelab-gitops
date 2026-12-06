@@ -126,8 +126,52 @@ eq "Ersatzsatz unter mindest_km" "0.15|ersatz" \
 eq "Monat ohne Daten: leere Listen" "[]|0" \
   "select r->>'personen', r->>'papa_anteil_andere' from (select fahrtenbuch.bericht('{\"monat\":\"2025-01-01\"}'::jsonb)) x(r)"
 
+q "$B" > "${TMPDIR:-/tmp}/fahrtenbuch-bericht.json"   # Novemberbericht vor den Oktober-Daten sichern
+
+# Familienfahrten (Oktober, eigener Monat): zwei iPhones im Auto, km halb/halb im Bericht
+O=2026-10
+m '{"person":"Tom","auto":"Polo","ereignis":"ende","km":9000,"zeit":"'$O'-01T10:00:00+02"}' >/dev/null
+m '{"person":"Tom","auto":"Polo","ereignis":"start","zeit":"'$O'-02T10:00:00+02"}' >/dev/null
+m '{"person":"Cara","auto":"Polo","ereignis":"start","zeit":"'$O'-02T10:01:00+02"}' >/dev/null
+m '{"person":"Familie","auto":"Polo","ereignis":"ende","km":9050,"zeit":"'$O'-02T11:00:00+02"}' >/dev/null
+eq "Familie-Ende übernimmt den ersten Start (Tom), 50 km" "Familie|50.0|fertig|2026-10-02 08:00:00+00" \
+  "select person, km, status, start_at from fahrtenbuch.fahrten where end_at::date = '$O-02'"
+eq "Caras Start war Mitfahrt -> storniert" "storniert|mitgefahren" \
+  "select status, hinweis from fahrtenbuch.fahrten where person='Cara' and start_at::date = '$O-02'"
+n=$(q "select count(*) from fahrtenbuch.fahrten")
+r=$(m '{"person":"Familie","auto":"Polo","ereignis":"ende","km":9050,"zeit":"'$O'-02T11:01:00+02"}')
+[[ $r == *"schon gespeichert"* ]] && echo "ok   zweites Familie-Ende: schon gespeichert" || { echo "FAIL zweites Ende: $r"; fail=1; }
+eq "zweites Familie-Ende speichert nichts" "$n" "select count(*) from fahrtenbuch.fahrten"
+
+m '{"person":"Familie","auto":"Mini","ereignis":"start","modus":"automatisch","zeit":"'$O'-03T08:00:00+02"}' >/dev/null
+r=$(m '{"person":"Familie","auto":"Mini","ereignis":"start","modus":"automatisch","zeit":"'$O'-03T08:01:00+02"}')
+[[ $r == *"läuft schon"* ]] && echo "ok   zweiter Familie-Start: läuft schon" || { echo "FAIL zweiter Start: $r"; fail=1; }
+m '{"person":"Tom","auto":"Mini","ereignis":"ende","modus":"automatisch","zeit":"'$O'-03T09:00:00+02"}' >/dev/null
+eq "Mini-Ende (Tom) beendet die offene Familienfahrt" "Familie|warte_km" \
+  "select person, status from fahrtenbuch.fahrten where auto='Mini' and start_at::date = '$O-03'"
+r=$(m '{"person":"Cara","auto":"Mini","ereignis":"ende","modus":"automatisch","zeit":"'$O'-03T09:01:00+02"}')
+[[ $r == *"Familienfahrt im Mini ist schon gespeichert"* ]] && echo "ok   zweites Mini-Ende: schon gespeichert" || { echo "FAIL: $r"; fail=1; }
+q "select fahrtenbuch.km_setzen(id, 6000, 6040) from fahrtenbuch.fahrten where status='warte_km'" >/dev/null
+
+# normale Fahrt mit Mitfahrerin: beide iPhones melden den Start, nur Tom das Ende
+m '{"person":"Tom","auto":"Polo","ereignis":"start","zeit":"'$O'-04T08:00:00+02"}' >/dev/null
+m '{"person":"Cara","auto":"Polo","ereignis":"start","zeit":"'$O'-04T08:00:30+02"}' >/dev/null
+m '{"person":"Tom","auto":"Polo","ereignis":"ende","km":9080,"zeit":"'$O'-04T08:40:00+02"}' >/dev/null
+eq "Tom fährt, Cara fährt mit: 30 km Tom, Caras Start storniert, nichts zu prüfen" "30.0|fertig|storniert" \
+  "select (select km||'|'||status from fahrtenbuch.fahrten where person='Tom' and end_at::date='$O-04'),
+          (select status from fahrtenbuch.fahrten where person='Cara' and start_at::date='$O-04')"
+r=$(m '{"person":"Cara","auto":"Polo","ereignis":"ende","km":9080,"zeit":"'$O'-04T08:41:00+02"}')
+[[ $r == *"schon gespeichert"* ]] && echo "ok   Mitfahrerin tippt denselben Stand: schon gespeichert" || { echo "FAIL: $r"; fail=1; }
+
+BO="select fahrtenbuch.bericht('{\"monat\":\"$O-01\",\"kinder\":[\"Tom\",\"Cara\"]}'::jsonb)"
+eq "Familien-km halb/halb: Tom 25+30 Polo, 20 Mini, 45 Familie" "55.0|20.0|45.0" \
+  "select p->>'km_umlage', p->>'km_andere', p->>'km_familie' from ($BO r) x(r), jsonb_array_elements(r->'personen') p where p->>'person'='Tom'"
+eq "Familien-km halb/halb: Cara 25 Polo, 20 Mini" "25.0|20.0|45.0" \
+  "select p->>'km_umlage', p->>'km_andere', p->>'km_familie' from ($BO r) x(r), jsonb_array_elements(r->'personen') p where p->>'person'='Cara'"
+eq "Familie selbst steht nicht als Person im Bericht, nichts zu prüfen" "2|0" \
+  "select jsonb_array_length(r->'personen'), jsonb_array_length(r->'pruefen') from ($BO r) x(r)"
+
 # Code-Nodes des Workflows mit dem echten Bericht von oben
-q "$B" > "${TMPDIR:-/tmp}/fahrtenbuch-bericht.json"
 node scripts/tests/fahrtenbuch-code.mjs "${TMPDIR:-/tmp}/fahrtenbuch-bericht.json" || fail=1
 
 # Workflow-JSON muss zum Generator passen (schema.sql und code/*.js werden hineinkopiert)

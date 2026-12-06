@@ -8,4 +8,5 @@ return [{ json: { c: {
   monat, tz: cfg.timezone, umlage_auto: cfg.umlageAuto, umlage_arten: liste(cfg.umlageArten),
   fix_arten: liste(cfg.fixArten), satz_monate: cfg.satzMonate, mindest_km: cfg.mindestKm,
   ersatz_satz: cfg.ersatzSatz, papa: liste(cfg.papa)[0],
+  familie: liste(cfg.familie)[0], kinder: liste(cfg.personen),
 } } }];

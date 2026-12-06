@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Zweck** | Workflow-Automatisierung: Tagesbericht, PR-Meldungen, Alert-Erklärer, Lokalnachrichten, eigene Automationen |
+| **Zweck** | Workflow-Automatisierung: Tagesbericht, PR-Meldungen, Alert-Erklärer, Lokalnachrichten, [Fahrtenbuch](fahrtenbuch.md), eigene Automationen |
 | **Adresse** | Editor `https://n8n.lab.appsfab.org`; Webhooks öffentlich `https://hooks.appsfab.org/webhook/…` |
 | **Login** | `sso-devs@docker` (Gruppe `devs`, siehe [Rechtekonzept](../sicherheit/rechtekonzept.md)), danach automatisch im n8n-Konto mit derselben E-Mail ([Keycloak-Login](#keycloak-login)) |
 | **Daten** | `fast/appdata/n8n/{data,db}` |

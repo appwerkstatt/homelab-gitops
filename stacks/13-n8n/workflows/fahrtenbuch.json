@@ -121,7 +121,12 @@
         0,
         1000
       ],
-      "webhookId": "fb000000-0000-4000-8000-000000000903"
+      "webhookId": "fb000000-0000-4000-8000-000000000903",
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Fahrtenbuch"
+        }
+      }
     },
     {
       "parameters": {
@@ -807,7 +812,12 @@
       "position": [
         2240,
         1000
-      ]
+      ],
+      "credentials": {
+        "telegramApi": {
+          "name": "Telegram Fahrtenbuch"
+        }
+      }
     },
     {
       "parameters": {

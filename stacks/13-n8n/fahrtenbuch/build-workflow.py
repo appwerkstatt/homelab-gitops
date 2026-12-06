@@ -136,12 +136,14 @@ nodes = [
     node("Monatlich am 1., 8:30", "n8n-nodes-base.scheduleTrigger", 1.2, [0, 600],
          {"rule": {"interval": [{"field": "cronExpression", "expression": "30 8 1 * *"}]}}),
     node("Einrichten", "n8n-nodes-base.manualTrigger", 1, [0, 800], {}),
-    # Belege (z. B. Versicherung, Steuer) per Telegram an den Bot. Telegram kennt nur EINEN Webhook pro Bot: kein
-    # anderer Workflow darf einen Telegram-Trigger mit demselben Bot haben. Nur Nachrichten aus dem Admin-Chat.
+    # Belege (z. B. Versicherung, Steuer) per Telegram. Telegram kennt nur EINEN Webhook pro Bot, deshalb ein eigener
+    # Bot (Credential "Telegram Fahrtenbuch"), damit kein anderer Workflow mit Telegram-Trigger ihn verdrängt oder
+    # umgekehrt. Nur Nachrichten aus dem Admin-Chat (private Chat-ID = Telegram-User-ID von Papa).
     node("Telegram-Beleg", "n8n-nodes-base.telegramTrigger", 1.2, [0, 1000], {
         "updates": ["message"],
         "additionalFields": {"download": True, "imageSize": "extraLarge", "chatIds": "TELEGRAM_CHAT_ID"},
-    }, webhookId="fb000000-0000-4000-8000-000000000903"),
+    }, webhookId="fb000000-0000-4000-8000-000000000903",
+        credentials={"telegramApi": {"name": "Telegram Fahrtenbuch"}}),
     node("Config", "n8n-nodes-base.set", 3.4, [240, 400], {
         "assignments": {"assignments": [wert(i, k, v) for i, (k, v) in enumerate(CONFIG, 1)]},
         "options": {},
@@ -184,7 +186,7 @@ nodes = [
         "chatId": "={{ $('Telegram prüfen').first().json.chatId }}",
         "text": ANTWORT_TEXT,
         "additionalFields": {"appendAttribution": False},
-    }),
+    }, credentials={"telegramApi": {"name": "Telegram Fahrtenbuch"}}),
     # --- Mini-km aus Home Assistant ---
     pg("Wartende Mini-Fahrten", [700, 400],
        "select id,\n"

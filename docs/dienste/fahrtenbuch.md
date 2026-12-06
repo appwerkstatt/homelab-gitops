@@ -75,7 +75,10 @@ Die Position (Breiten- und Längengrad beim Verbinden und Trennen) wird nur gesp
    - **Paperless Upload** (*Header Auth*): Name `Authorization`, Value `Token <dein Paperless-API-Token>`
      (Paperless → Profil → API-Token). Der Benutzer `n8n` darf nur lesen, deshalb dein eigener Token; die Belege
      gehören dann dir. Im Node **Beleg nach Paperless**.
-   - **Telegram API**: das vorhandene Credential in den Nodes **Telegram**, **Antwort Telegram** und **Telegram-Beleg**.
+   - **Telegram API**: das vorhandene Credential im Node **Telegram** (Monatsbericht in den Familien-Chat).
+   - **Telegram Fahrtenbuch** (*Telegram API*): ein **eigener Bot** nur für Belege, in **Telegram-Beleg** und
+     **Antwort Telegram**. Bei @BotFather `/newbot`, z. B. „Fahrtenbuch“, Token in 1Password
+     `homelab-n8n/fahrtenbuch-bot-token`. Dann dem neuen Bot einmal `/start` schreiben.
 4. Node **Config**: `personen` (Tom, Cara; genau so schreiben sie die Kurzbefehle), `miniKmEntity`. `haUrl` ist
    `http://192.168.70.113:8123`.
 5. Oben bei *Execute workflow* den Trigger **Einrichten** wählen und ausführen. Das legt das Schema an. Nach jedem
@@ -111,8 +114,9 @@ Bis Home Assistant läuft, bleiben Mini-Fahrten auf „wartet auf km“ und komm
 
 ### 3. Belege per Telegram
 
-Für Papa: Foto oder PDF an den Homelab-Bot schicken, im **privaten Chat** mit dem Bot (= Admin-Chat; aus anderen
-Chats ignoriert der Bot Belege). Als Bildunterschrift Auto, Art und Betrag in beliebiger Reihenfolge:
+Für Papa: Foto oder PDF an den **Fahrtenbuch-Bot** schicken, im privaten Chat. Angenommen werden nur Nachrichten
+von der Chat-ID des Admin-Chats (`homelab-alerting/telegram-chat-id`, bei einem privaten Chat = deine Telegram-User-ID;
+ist der Admin-Chat eine Gruppe, im Trigger **Telegram-Beleg** unter *Restrict to Chat IDs* deine User-ID eintragen). Als Bildunterschrift Auto, Art und Betrag in beliebiger Reihenfolge:
 
 - `Polo Versicherung 650,40`
 - `Mini Steuer 120 Bescheid 2027` (übriger Text wird Notiz)
@@ -121,10 +125,10 @@ Chats ignoriert der Bot Belege). Als Bildunterschrift Auto, Art und Betrag in be
 Ohne Namen hat Papa bezahlt. Der Bot antwortet mit „✅ Versicherung Polo: 650,40 € gespeichert. Beleg ist in
 Paperless.“, bei einem Fehler mit dem Format. Text ohne Anhang geht auch. `/hilfe` zeigt das Format.
 
-!!! warning "Ein Telegram-Webhook pro Bot"
-    Telegram schickt alle Nachrichten an den Bot an genau einen Webhook. Der Trigger **Telegram-Beleg** belegt ihn.
-    Ein anderer Workflow mit Telegram-Trigger für denselben Bot würde ihn übernehmen (und umgekehrt). Senden
-    (Berichte, Alerts) ist davon nicht betroffen.
+!!! note "Warum ein eigener Bot"
+    Telegram schickt alle Nachrichten an einen Bot an genau einen Webhook. Mit dem Homelab-Bot würde der Trigger
+    **Telegram-Beleg** jeden anderen Telegram-Trigger desselben Bots verdrängen (z. B. ein früheres `/verkehr`),
+    und umgekehrt. Der eigene Bot vermeidet das; der Homelab-Bot bleibt fürs Senden (Berichte, Alerts).
 
 ### 4. Korrigieren
 

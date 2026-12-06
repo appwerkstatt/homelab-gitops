@@ -102,6 +102,7 @@ nav:
       - 11 Paperless: dienste/paperless.md
       - 12 Cloudflare-Tunnel: dienste/cloudflared.md
       - 13 n8n: dienste/n8n.md
+      - "13 n8n: Fahrtenbuch": dienste/fahrtenbuch.md
       - 14 Plane: dienste/plane.md
       - 15 Handbuch: dienste/doku.md
       - 20 Observability: dienste/observability.md

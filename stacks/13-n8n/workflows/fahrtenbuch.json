@@ -1,0 +1,1158 @@
+{
+  "name": "Fahrtenbuch",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fahrtenbuch/fahrt",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryPropertyName": "beleg"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000001",
+      "name": "Fahrt-Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Fahrtenbuch"
+        }
+      },
+      "webhookId": "fb000000-0000-4000-8000-000000000901"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fahrtenbuch/kosten",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryPropertyName": "beleg"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000002",
+      "name": "Kosten-Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Fahrtenbuch"
+        }
+      },
+      "webhookId": "fb000000-0000-4000-8000-000000000902"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000003",
+      "name": "Mini-km alle 15 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 1 * *"
+            }
+          ]
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000004",
+      "name": "Monatlich am 1., 8:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        600
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fb000000-0000-4000-8000-000000000005",
+      "name": "Einrichten",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "personen",
+              "value": "Tom, Tochter",
+              "type": "string"
+            },
+            {
+              "id": "c2",
+              "name": "papa",
+              "value": "Papa",
+              "type": "string"
+            },
+            {
+              "id": "c3",
+              "name": "autos",
+              "value": "Polo:eingabe, Mini:automatisch",
+              "type": "string"
+            },
+            {
+              "id": "c4",
+              "name": "kostenarten",
+              "value": "Tanken, Laden, Reparatur, Wartung, TÜV, Reifen, Versicherung, Steuer, Sonstiges",
+              "type": "string"
+            },
+            {
+              "id": "c5",
+              "name": "umlageAuto",
+              "value": "Polo",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "umlageArten",
+              "value": "Tanken, Reparatur, Reifen",
+              "type": "string"
+            },
+            {
+              "id": "c7",
+              "name": "fixArten",
+              "value": "Versicherung, Steuer, Wartung, TÜV",
+              "type": "string"
+            },
+            {
+              "id": "c8",
+              "name": "fixkostenProJahr",
+              "value": "Polo Versicherung=0; Polo Steuer=0; Mini Versicherung=0; Mini Steuer=0",
+              "type": "string"
+            },
+            {
+              "id": "c9",
+              "name": "satzMonate",
+              "value": 12,
+              "type": "number"
+            },
+            {
+              "id": "c10",
+              "name": "mindestKm",
+              "value": 300,
+              "type": "number"
+            },
+            {
+              "id": "c11",
+              "name": "ersatzSatz",
+              "value": 0.15,
+              "type": "number"
+            },
+            {
+              "id": "c12",
+              "name": "maxKmProFahrt",
+              "value": 800,
+              "type": "number"
+            },
+            {
+              "id": "c13",
+              "name": "maxBetrag",
+              "value": 2000,
+              "type": "number"
+            },
+            {
+              "id": "c14",
+              "name": "haUrl",
+              "value": "http://HOME-ASSISTANT-IP:8123",
+              "type": "string"
+            },
+            {
+              "id": "c15",
+              "name": "miniKmEntity",
+              "value": "sensor.mini_kilometerstand",
+              "type": "string"
+            },
+            {
+              "id": "c16",
+              "name": "warteMinuten",
+              "value": 20,
+              "type": "number"
+            },
+            {
+              "id": "c17",
+              "name": "paperlessUrl",
+              "value": "https://docs.lab.appsfab.org",
+              "type": "string"
+            },
+            {
+              "id": "c18",
+              "name": "berichtMonat",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "c19",
+              "name": "chatId",
+              "value": "TELEGRAM_FAMILY_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "c20",
+              "name": "timezone",
+              "value": "Europe/Berlin",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb000000-0000-4000-8000-000000000006",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Fahrt-Webhook').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "b0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Fahrt-Webhook"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Kosten-Webhook').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "b0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Kosten-Webhook"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Mini-km alle 15 min').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "b0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Mini-km alle 15 min"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Monatlich am 1., 8:30').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "b0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Monatlich am 1., 8:30"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('Einrichten').isExecuted }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "b0"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Einrichten"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb000000-0000-4000-8000-000000000007",
+      "name": "Weiche",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        460,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Meldung aus dem Kurzbefehl prüfen: Person und Auto müssen in der Config stehen (Groß-/Kleinschreibung egal),\n// ereignis start|ende, km als Zahl (Komma oder Punkt, Tausenderpunkte erlaubt). Die Rechenlogik steht in Postgres\n// (fahrtenbuch.melden, stacks/13-n8n/fahrtenbuch/schema.sql).\nconst cfg = $('Config').first().json;\nconst body = $('Fahrt-Webhook').first().json.body || {};\nconst liste = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);\nconst finde = (wert, namen) => namen.find(n => n.toLowerCase() === String(wert || '').trim().toLowerCase());\nconst autos = Object.fromEntries(liste(cfg.autos).map(a => a.split(':').map(x => x.trim())));\nconst zahl = v => {\n  if (v === undefined || v === null || String(v).trim() === '') return null;\n  let s = String(v).replace(/\\s|km/gi, '');\n  if (/^\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(s)) s = s.replace(/\\./g, '');   // 12.345 oder 12.345,6\n  s = s.replace(',', '.');\n  return /^\\d+(\\.\\d+)?$/.test(s) ? Number(s) : NaN;\n};\nconst person = finde(body.person, liste(cfg.personen));\nconst auto = finde(body.auto, Object.keys(autos));\nconst ereignis = String(body.ereignis || '').trim().toLowerCase();\nconst km = zahl(body.km);\n// Position (optional): lat/lon einzeln oder \"53.34, 9.98\" in ort; Kurzbefehle liefert Punkt oder Komma\nconst koord = v => { const x = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() !== '' && Number.isFinite(x) ? x : null; };\nlet lat = koord(body.lat), lon = koord(body.lon);\nif ((lat === null || lon === null) && body.ort) {\n  const m = String(body.ort).match(/(-?\\d+[.,]\\d+)\\s*[,;\\s]\\s*(-?\\d+[.,]\\d+)/);\n  if (m) { lat = koord(m[1]); lon = koord(m[2]); }\n}\nif (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180) { lat = null; lon = null; }\nlet fehler = null;\nif (!person) fehler = `Unbekannte Person \"${body.person ?? ''}\". Erlaubt: ${cfg.personen}`;\nelse if (!auto) fehler = `Unbekanntes Auto \"${body.auto ?? ''}\". Erlaubt: ${Object.keys(autos).join(', ')}`;\nelse if (!['start', 'ende'].includes(ereignis)) fehler = 'ereignis muss start oder ende sein';\nelse if (Number.isNaN(km)) fehler = `\"${body.km}\" ist kein Kilometerstand`;\nif (fehler) return [{ json: { gueltig: false, text: `❌ ${fehler}` } }];\nreturn [{ json: { gueltig: true, payload: {\n  person, auto, ereignis, km, lat, lon, modus: autos[auto] || 'eingabe', max_km: cfg.maxKmProFahrt, tz: cfg.timezone,\n} } }];\n"
+      },
+      "id": "fb000000-0000-4000-8000-000000000008",
+      "name": "Fahrt prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.gueltig }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "b0"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fb000000-0000-4000-8000-000000000009",
+      "name": "Fahrt gültig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fahrtenbuch.melden($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ [$json.payload] }}"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000010",
+      "name": "Fahrt melden",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1140,
+        -80
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "Fahrtenbuch DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.r ? $json.r.text : $json.text }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000011",
+      "name": "Antwort Fahrt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// \"Kosten erfassen\" prüfen: Person, Auto, Art aus der Config, Betrag \"12,50\" oder \"12.50\", optional Liter, km-Stand,\n// Notiz und ein Foto/PDF vom Beleg (beliebiges Datei-Feld im Formular; geht nach Paperless).\nconst cfg = $('Config').first().json;\nconst item = $('Kosten-Webhook').first();\nconst body = item.json.body || {};\nconst liste = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);\nconst finde = (wert, namen) => namen.find(n => n.toLowerCase() === String(wert || '').trim().toLowerCase());\nconst zahl = v => {\n  if (v === undefined || v === null || String(v).trim() === '') return null;\n  let s = String(v).replace(/\\s|€|eur|km|l$/gi, '');\n  if (/^\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(s)) s = s.replace(/\\./g, '');\n  s = s.replace(',', '.');\n  return /^\\d+(\\.\\d+)?$/.test(s) ? Number(s) : NaN;\n};\nconst person = finde(body.person, liste(cfg.personen).concat(liste(cfg.papa)));\nconst auto = finde(body.auto, liste(cfg.autos).map(a => a.split(':')[0].trim()));\nconst art = finde(body.art, liste(cfg.kostenarten));\nconst betrag = zahl(body.betrag), liter = zahl(body.liter), kmStand = zahl(body.km_stand ?? body.km);\nlet fehler = null;\nif (!person) fehler = `Unbekannte Person \"${body.person ?? ''}\"`;\nelse if (!auto) fehler = `Unbekanntes Auto \"${body.auto ?? ''}\"`;\nelse if (!art) fehler = `Unbekannte Art \"${body.art ?? ''}\". Erlaubt: ${cfg.kostenarten}`;\nelse if (betrag === null || Number.isNaN(betrag)) fehler = `\"${body.betrag ?? ''}\" ist kein Betrag`;\nelse if (betrag > cfg.maxBetrag) fehler = `${betrag} € ist mehr als ${cfg.maxBetrag} €. Tippfehler? Sonst bitte Papa fragen.`;\nelse if (Number.isNaN(liter) || Number.isNaN(kmStand)) fehler = 'Liter und km-Stand bitte als Zahl';\nif (fehler) return [{ json: { gueltig: false, text: `❌ ${fehler}` } }];\n\nconst binKey = Object.keys(item.binary || {})[0];\nconst heute = $now.setZone(cfg.timezone).toFormat('yyyy-MM-dd');\nconst out = {\n  json: {\n    gueltig: true,\n    beleg: !!binKey,\n    titel: `${art} ${auto} ${heute} (${person})`,\n    payload: { person, auto, art, betrag, liter, km_stand: kmStand, notiz: String(body.notiz || '').slice(0, 300) || null },\n  },\n};\nif (binKey) out.binary = { beleg: item.binary[binKey] };\nreturn [out];\n"
+      },
+      "id": "fb000000-0000-4000-8000-000000000012",
+      "name": "Kosten prüfen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.gueltig }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "b0"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fb000000-0000-4000-8000-000000000013",
+      "name": "Kosten gültig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.beleg }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "b0"
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "fb000000-0000-4000-8000-000000000014",
+      "name": "Beleg dabei?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1140,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.paperlessUrl }}/api/documents/post_document/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "document",
+              "inputDataFieldName": "beleg"
+            },
+            {
+              "name": "title",
+              "value": "={{ $json.titel }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000015",
+      "name": "Beleg nach Paperless",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Paperless Upload"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergebnis des Paperless-Uploads an die Kosten hängen. post_document antwortet mit der Task-ID (UUID) als\n// JSON-String; schlägt der Upload fehl, werden die Kosten trotzdem gespeichert.\nconst k = $('Kosten prüfen').first().json;\nconst r = $input.first().json;\nconst id = typeof r === 'string' ? r : (r.data ?? r.task_id ?? null);\nconst ok = typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id.replace(/\"/g, ''));\nreturn [{ json: { payload: { ...k.payload, beleg: ok ? id.replace(/\"/g, '') : null }, belegOk: ok, beleg: k.beleg } }];\n"
+      },
+      "id": "fb000000-0000-4000-8000-000000000016",
+      "name": "Beleg merken",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1580,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fahrtenbuch.kosten_melden($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ [$json.payload] }}"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000017",
+      "name": "Kosten speichern",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1800,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "Fahrtenbuch DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.r ? $json.r.text + ($('Kosten prüfen').first().json.beleg ? ($('Beleg merken').isExecuted && $('Beleg merken').first().json.belegOk ? ' Beleg ist in Paperless.' : ' ⚠️ Beleg konnte nicht nach Paperless.') : '') : $json.text }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000018",
+      "name": "Antwort Kosten",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2020,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select id,\n  to_char(coalesce(start_at, end_at) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as von,\n  to_char((end_at + make_interval(mins => $1::int)) at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as bis\nfrom fahrtenbuch.fahrten\nwhere status = 'warte_km' and end_at < now() - make_interval(mins => $1::int)\norder by id limit 20",
+        "options": {
+          "queryReplacement": "={{ [$('Config').first().json.warteMinuten] }}"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000019",
+      "name": "Wartende Mini-Fahrten",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        700,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "Fahrtenbuch DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.haUrl }}/api/history/period/{{ $json.von }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "filter_entity_id",
+              "value": "={{ $('Config').first().json.miniKmEntity }}"
+            },
+            {
+              "name": "end_time",
+              "value": "={{ $json.bis }}"
+            },
+            {
+              "name": "minimal_response",
+              "value": "1"
+            },
+            {
+              "name": "no_attributes",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000020",
+      "name": "HA-Verlauf",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        920,
+        400
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Home Assistant"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Home-Assistant-Verlauf -> km-Stand zu Beginn und Ende der Fahrt. Der erste Eintrag ist der Stand, der zur\n// Startzeit galt, der letzte der neueste bis Ende + warteMinuten. unknown/unavailable zählen nicht.\nconst cfg = $('Config').first().json;\nconst f = $('Wartende Mini-Fahrten').item.json;\nlet reihe = [];\ntry { reihe = (JSON.parse($json.data || '[]')[0]) || []; } catch (e) { reihe = []; }\nconst werte = reihe.map(s => Number(s.state)).filter(v => Number.isFinite(v) && v > 0);\nconst start = werte.length ? werte[0] : null;\nconst ende = werte.length ? werte[werte.length - 1] : null;\nreturn { json: { id: f.id, start, ende, max: cfg.maxKmProFahrt } };\n"
+      },
+      "id": "fb000000-0000-4000-8000-000000000021",
+      "name": "km bestimmen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fahrtenbuch.km_setzen($1::bigint, $2::numeric, $3::numeric, $4::numeric) as r",
+        "options": {
+          "queryReplacement": "={{ [$json.id, $json.start, $json.ende, $json.max] }}"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000022",
+      "name": "km setzen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1360,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "Fahrtenbuch DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Welcher Monat? Standard: der Vormonat (Bericht läuft am 1.). berichtMonat = \"2026-11\" erzwingt einen Monat.\nconst cfg = $('Config').first().json;\nconst liste = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);\nconst monat = /^\\d{4}-\\d{2}$/.test(String(cfg.berichtMonat || '').trim())\n  ? `${cfg.berichtMonat.trim()}-01`\n  : $now.setZone(cfg.timezone).startOf('month').minus({ months: 1 }).toFormat('yyyy-MM-dd');\nreturn [{ json: { c: {\n  monat, tz: cfg.timezone, umlage_auto: cfg.umlageAuto, umlage_arten: liste(cfg.umlageArten),\n  fix_arten: liste(cfg.fixArten), satz_monate: cfg.satzMonate, mindest_km: cfg.mindestKm,\n  ersatz_satz: cfg.ersatzSatz, papa: liste(cfg.papa)[0],\n} } }];\n"
+      },
+      "id": "fb000000-0000-4000-8000-000000000023",
+      "name": "Berichtsmonat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "select fahrtenbuch.bericht($1::jsonb) as r",
+        "options": {
+          "queryReplacement": "={{ [$json.c] }}"
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000024",
+      "name": "Zahlen holen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        920,
+        600
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "Fahrtenbuch DB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monatsbericht für Telegram (HTML). Zahlen aus fahrtenbuch.bericht(): Satz pro km, je Kind km, Anteil, bezahlt\n// und Saldo, Papas Mini-Anteil, Kosten des Monats, Fixkosten (zahlt Papa) und Fahrten, die Papa prüfen sollte.\nconst cfg = $('Config').first().json;\nconst r = $input.first().json.r;\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst n = v => Number(v || 0);\nconst eur = v => n(v).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';\nconst km = v => Math.round(n(v)).toLocaleString('de-DE') + ' km';\nconst MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober',\n  'November', 'Dezember'];\nconst [jahr, mon] = r.monat.split('-').map(Number);\nconst monatsname = `${MONATE[mon - 1]} ${jahr}`;\nconst umlageAuto = cfg.umlageAuto;\nconst papa = String(cfg.papa || 'Papa').split(',')[0].trim();\nconst satzText = n(r.satz).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 3 }) + ' €/km';\n\n// Fixkosten pro Jahr aus der Config: \"Polo Versicherung=650; Polo Steuer=110; Mini Versicherung=800\"\nconst fixJahr = String(cfg.fixkostenProJahr || '').split(';').map(s => s.trim()).filter(Boolean).map(s => {\n  const [name, wert] = s.split('=').map(x => x.trim());\n  const [auto, ...rest] = name.split(/\\s+/);\n  return { auto, art: rest.join(' ') || 'Fixkosten', jahr: Number(String(wert).replace(',', '.')) || 0 };\n}).filter(f => f.jahr > 0);\n\nconst z = [];\nz.push(`🚗 <b>Fahrtenbuch ${monatsname}</b>`);\nz.push(r.satz_quelle === 'berechnet'\n  ? `Satz: <b>${satzText}</b> (${esc(umlageAuto)}: ${cfg.umlageArten} seit ${r.satz_von.split('-').reverse().join('.')}: ` +\n    `${eur(r.satz_kosten)} / ${km(r.satz_km)})`\n  : `Satz: <b>${satzText}</b> (fester Ersatzsatz, bisher zu wenig ${esc(umlageAuto)}-km oder -Kosten)`);\nz.push('');\n\nif (!r.personen.length) z.push('Keine Fahrten und keine Kosten in diesem Monat.');\nfor (const p of r.personen) {\n  const ges = n(p.km_umlage) + n(p.km_andere);\n  const teile = [`${esc(umlageAuto)} ${km(p.km_umlage)}`];\n  if (n(p.km_andere)) teile.push(`andere ${km(p.km_andere)}`);\n  z.push(`👤 <b>${esc(p.person)}</b>: ${km(ges)} (${teile.join(', ')}), ${p.fahrten} Fahrten`);\n  const bez = n(p.bezahlt_umlage) + n(p.bezahlt_papa_kosten);\n  const s = n(p.saldo);\n  const ergebnis = Math.abs(s) < 0.005 ? 'quitt'\n    : s < 0 ? `<b>zahlt ${eur(-s)} an ${esc(papa)}</b>` : `<b>bekommt ${eur(s)} von ${esc(papa)}</b>`;\n  z.push(`   Anteil ${eur(p.anteil)}${bez ? `, schon bezahlt ${eur(bez)}` : ''} → ${ergebnis}`);\n}\nif (n(r.km_andere_kinder)) {\n  z.push(`👨 <b>${esc(papa)}</b>: bekommt ${eur(r.papa_anteil_andere)} für ${km(r.km_andere_kinder)} der Kinder ` +\n    `mit den anderen Autos (die zahlt ${esc(papa)} ganz).`);\n}\n\nconst nachAuto = {};\nfor (const k of r.kosten_monat) (nachAuto[k.auto] ||= []).push(k);\nz.push('', `<b>Kosten im ${MONATE[mon - 1]}</b>`);\nif (!r.kosten_monat.length) z.push('keine erfasst');\nfor (const [auto, liste] of Object.entries(nachAuto)) {\n  z.push(`${esc(auto)}: ` + liste.map(k => `${esc(k.art)} ${eur(k.betrag)}` +\n    (k.anzahl > 1 ? ` (${k.anzahl}×)` : '') + ` – ${esc(k.person)}${k.fix ? ' 🔒' : ''}`).join(', '));\n}\n\n// Fixkosten: zahlt Papa, nur zur Transparenz\nconst autosFix = [...new Set(fixJahr.map(f => f.auto).concat(r.kosten_12m.filter(k => k.fix).map(k => k.auto)))];\nif (autosFix.length) {\n  z.push('', `🔒 <b>Fixkosten (zahlt ${esc(papa)})</b>`);\n  for (const auto of autosFix) {\n    const conf = fixJahr.filter(f => f.auto === auto);\n    const teile = conf.map(f => `${esc(f.art)} ${eur(f.jahr / 12)}/Monat`);\n    const erfasst = r.kosten_12m.filter(k => k.auto === auto && k.fix).reduce((a, k) => a + n(k.betrag), 0);\n    if (erfasst) teile.push(`erfasst seit ${r.satz_von.split('-').reverse().join('.')}: ${eur(erfasst)}`);\n    z.push(`${esc(auto)}: ${teile.join(', ')}`);\n  }\n}\n// Was ein km mit dem Umlage-Auto wirklich kostet (inkl. Fixkosten), über denselben Zeitraum wie der Satz\nif (r.satz_quelle === 'berechnet' && n(r.satz_km) > 0) {\n  const fixZeitraum = fixJahr.filter(f => f.auto === umlageAuto).reduce((a, f) => a + f.jahr, 0) * cfg.satzMonate / 12;\n  const alle = r.kosten_12m.filter(k => k.auto === umlageAuto).reduce((a, k) => a + n(k.betrag), 0);\n  const wirklich = (alle + fixZeitraum) / n(r.satz_km);\n  if (wirklich > n(r.satz) + 0.005) {\n    z.push(`Ein ${esc(umlageAuto)}-km kostet inklusive Fixkosten wirklich etwa ` +\n      `${wirklich.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €.`);\n  }\n}\n\nif (r.pruefen.length) {\n  z.push('', `⚠️ <b>Zu prüfen (${r.pruefen.length})</b>`);\n  for (const f of r.pruefen.slice(0, 15)) {\n    z.push(`#${f.id} ${esc(f.person)}, ${esc(f.auto)}, ${esc(f.zeit)}` + (f.km !== null ? `, ${km(f.km)}` : '') +\n      `: ${esc(f.hinweis || (f.status === 'offen' ? 'kein Ende gemeldet' : 'km fehlen'))}`);\n  }\n  if (r.pruefen.length > 15) z.push(`… und ${r.pruefen.length - 15} weitere`);\n}\nreturn [{ json: { text: z.join('\\n') } }];\n"
+      },
+      "id": "fb000000-0000-4000-8000-000000000025",
+      "name": "Bericht bauen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1140,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Config').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "id": "fb000000-0000-4000-8000-000000000026",
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1360,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- Fahrtenbuch der Kinder (n8n-Workflow fahrtenbuch.json): Tabellen und Logik im Schema \"fahrtenbuch\" der n8n-DB.\n-- Idempotent: läuft beim Einrichten (Node \"Schema anlegen\") und nach jedem Update erneut, Daten bleiben erhalten.\n-- Die Rechenlogik steht hier und nicht in n8n, damit scripts/tests/fahrtenbuch.sh sie gegen ein echtes Postgres prüft.\n-- Diese Datei ist die Quelle; build-workflow.py kopiert sie in den Workflow.\n\ncreate schema if not exists fahrtenbuch;\n\ncreate table if not exists fahrtenbuch.fahrten (\n  id        bigserial primary key,\n  person    text not null,\n  auto      text not null,\n  start_at  timestamptz,                 -- Bluetooth verbunden (fehlt, wenn der Start nicht gemeldet wurde)\n  end_at    timestamptz,                 -- Bluetooth getrennt\n  km_start  numeric(9,1),\n  km_end    numeric(9,1),\n  km        numeric(8,1),                -- gefahrene km (erst bei Status fertig/pruefen gesetzt)\n  status    text not null default 'offen'\n            check (status in ('offen', 'warte_km', 'fertig', 'pruefen', 'storniert')),\n  hinweis   text,\n  erstellt  timestamptz not null default now()\n);\n-- Position vom iPhone beim Verbinden/Trennen (Kurzbefehl \"Aktuellen Standort abrufen\"), optional\nalter table fahrtenbuch.fahrten add column if not exists start_lat numeric(9,6);\nalter table fahrtenbuch.fahrten add column if not exists start_lon numeric(9,6);\nalter table fahrtenbuch.fahrten add column if not exists end_lat numeric(9,6);\nalter table fahrtenbuch.fahrten add column if not exists end_lon numeric(9,6);\ncreate index if not exists fahrten_auto_end on fahrtenbuch.fahrten (auto, end_at);\n\ncreate table if not exists fahrtenbuch.kosten (\n  id        bigserial primary key,\n  datum     timestamptz not null default now(),\n  person    text not null,               -- wer bezahlt hat\n  auto      text not null,\n  art       text not null,               -- Tanken, Laden, Reparatur, Wartung, Reifen, Versicherung, Steuer, Sonstiges\n  betrag    numeric(10,2) not null check (betrag >= 0),\n  liter     numeric(7,2),\n  km_stand  numeric(9,1),\n  notiz     text,\n  beleg     text,                        -- Paperless-Task-ID, wenn ein Foto mitkam\n  erstellt  timestamptz not null default now()\n);\ncreate index if not exists kosten_datum on fahrtenbuch.kosten (datum);\n\n-- Letzter bekannter Kilometerstand eines Autos vor einem Zeitpunkt (aus Start- und Endständen aller Fahrten).\ncreate or replace function fahrtenbuch.letzter_stand(p_auto text, p_vor timestamptz, p_ohne bigint default null)\nreturns numeric language sql stable as $$\n  select max(v) from (\n    select km_start as v from fahrtenbuch.fahrten\n     where auto = p_auto and status <> 'storniert' and km_start is not null\n       and coalesce(start_at, end_at, erstellt) <= p_vor and id is distinct from p_ohne\n    union all\n    select km_end from fahrtenbuch.fahrten\n     where auto = p_auto and status <> 'storniert' and km_end is not null\n       and coalesce(end_at, erstellt) <= p_vor and id is distinct from p_ohne\n  ) s\n$$;\n\n-- km einer Person in einem Monat (für die Rückmeldung nach der Fahrt)\ncreate or replace function fahrtenbuch.km_im_monat(p_person text, p_zeit timestamptz, p_tz text)\nreturns numeric language sql stable as $$\n  select coalesce(sum(km), 0) from fahrtenbuch.fahrten\n   where person = p_person and status in ('fertig', 'pruefen')\n     and date_trunc('month', end_at at time zone p_tz) = date_trunc('month', p_zeit at time zone p_tz)\n$$;\n\n-- Eine Meldung aus dem Kurzbefehl (Bluetooth verbunden/getrennt).\n-- p: {person, auto, ereignis: start|ende, km?, lat?, lon?, zeit?, modus: eingabe|automatisch, max_km, tz}\n--   modus eingabe     = km-Stand wird beim Aussteigen eingetippt (Polo); fehlt der Start-Stand, gilt der letzte bekannte\n--   modus automatisch = km kommen aus Home Assistant (Mini); Fahrt wartet auf km_setzen()\n-- Antwort: {ok, text, id}; text zeigt der Kurzbefehl als Mitteilung an.\ncreate or replace function fahrtenbuch.melden(p jsonb)\nreturns jsonb language plpgsql as $$\ndeclare\n  v_person text := p->>'person';\n  v_auto   text := p->>'auto';\n  v_ev     text := p->>'ereignis';\n  v_km     numeric := nullif(p->>'km', '')::numeric;\n  v_zeit   timestamptz := coalesce(nullif(p->>'zeit', '')::timestamptz, now());\n  v_modus  text := coalesce(p->>'modus', 'eingabe');\n  v_max    numeric := coalesce(nullif(p->>'max_km', '')::numeric, 800);\n  v_tz     text := coalesce(p->>'tz', 'Europe/Berlin');\n  v_lat    numeric := nullif(p->>'lat', '')::numeric;\n  v_lon    numeric := nullif(p->>'lon', '')::numeric;\n  v_letzt  numeric;\n  v_f      fahrtenbuch.fahrten;\n  v_id     bigint;\n  v_hinw   text[] := '{}';\n  v_status text := 'fertig';\n  v_km_f   numeric;\n  v_andere text;\nbegin\n  if v_person is null or v_auto is null or v_ev not in ('start', 'ende') then\n    return jsonb_build_object('ok', false, 'text', 'Unvollständige Meldung (person, auto, ereignis start/ende).');\n  end if;\n\n  if v_ev = 'start' then\n    -- Ein noch offener Start derselben Person mit demselben Auto hatte kein Ende\n    update fahrtenbuch.fahrten set status = 'pruefen', hinweis = 'kein Ende gemeldet'\n     where person = v_person and auto = v_auto and status = 'offen';\n    if v_km is not null and v_modus = 'eingabe' then\n      v_letzt := fahrtenbuch.letzter_stand(v_auto, v_zeit);\n      if v_letzt is not null and v_km < v_letzt then\n        return jsonb_build_object('ok', false, 'text', format(\n          'Der Kilometerstand %s ist kleiner als der letzte (%s). Tippfehler? Bitte nochmal.', v_km, v_letzt));\n      end if;\n    end if;\n    insert into fahrtenbuch.fahrten (person, auto, start_at, km_start, status, start_lat, start_lon)\n    values (v_person, v_auto, v_zeit, v_km, 'offen', v_lat, v_lon) returning id into v_id;\n    return jsonb_build_object('ok', true, 'id', v_id, 'text', format('🚗 Gute Fahrt, %s! (%s)', v_person, v_auto));\n  end if;\n\n  -- ereignis = ende: passenden offenen Start suchen (höchstens 24 h alt)\n  select * into v_f from fahrtenbuch.fahrten\n   where person = v_person and auto = v_auto and status = 'offen'\n     and start_at between v_zeit - interval '24 hours' and v_zeit\n   order by start_at desc limit 1;\n\n  if v_modus = 'eingabe' then\n    if v_km is null then\n      return jsonb_build_object('ok', false, 'text', format('Bitte den Kilometerstand vom %s eingeben.', v_auto));\n    end if;\n    v_letzt := coalesce(v_f.km_start, fahrtenbuch.letzter_stand(v_auto, v_zeit, v_f.id));\n    if v_letzt is not null and v_km < v_letzt then\n      return jsonb_build_object('ok', false, 'text', format(\n        'Der Kilometerstand %s ist kleiner als der letzte (%s). Tippfehler? Bitte nochmal.', v_km, v_letzt));\n    end if;\n    if v_letzt is null then\n      v_km_f := 0;\n      v_hinw := v_hinw || 'erster Kilometerstand (Startwert)'::text;\n    else\n      v_km_f := v_km - v_letzt;\n      if v_km_f > v_max then\n        v_status := 'pruefen';\n        v_hinw := v_hinw || format('ungewöhnlich viele km (%s)', v_km_f);\n      end if;\n      -- Ist seit dem letzten Stand jemand anderes losgefahren, ohne das Ende zu melden, stecken dessen km mit drin\n      if v_f.km_start is null then\n        select string_agg(distinct person, ', ') into v_andere from fahrtenbuch.fahrten\n         where auto = v_auto and person <> v_person and status in ('offen', 'pruefen') and km_end is null\n           and start_at <= v_zeit and start_at >= coalesce(\n             (select max(coalesce(end_at, erstellt)) from fahrtenbuch.fahrten\n               where auto = v_auto and km_end is not null and status <> 'storniert' and coalesce(end_at, erstellt) <= v_zeit),\n             '-infinity');\n        if v_andere is not null then\n          v_status := 'pruefen';\n          v_hinw := v_hinw || format('dazwischen ist %s ohne Kilometerstand gefahren, km evtl. gemischt', v_andere);\n          update fahrtenbuch.fahrten set status = 'pruefen', hinweis = 'kein Ende gemeldet'\n           where auto = v_auto and person <> v_person and status = 'offen' and start_at <= v_zeit;\n        end if;\n      end if;\n    end if;\n    if v_f.id is null then\n      insert into fahrtenbuch.fahrten (person, auto, end_at, km_start, km_end, km, status, hinweis, end_lat, end_lon)\n      values (v_person, v_auto, v_zeit, v_letzt, v_km, v_km_f, v_status, nullif(array_to_string(v_hinw, '; '), ''),\n              v_lat, v_lon)\n      returning id into v_id;\n    else\n      update fahrtenbuch.fahrten set end_at = v_zeit, km_start = v_letzt, km_end = v_km, km = v_km_f,\n             end_lat = v_lat, end_lon = v_lon,\n             status = v_status, hinweis = nullif(array_to_string(v_hinw, '; '), '')\n       where id = v_f.id returning id into v_id;\n    end if;\n    return jsonb_build_object('ok', true, 'id', v_id, 'text', format(\n      '%s %s: %s km gespeichert. Diesen Monat: %s km.%s',\n      case when v_status = 'fertig' then '✅' else '⚠️' end, v_auto, v_km_f,\n      fahrtenbuch.km_im_monat(v_person, v_zeit, v_tz),\n      case when v_status = 'pruefen' then ' Papa schaut sich die Fahrt nochmal an.' else '' end));\n  end if;\n\n  -- modus automatisch (Mini): km kommen später über km_setzen() aus Home Assistant\n  if v_f.id is null then\n    -- Kein Start: meist nur mitgefahren (beim Start \"nur mitgefahren\" gewählt), dann nichts speichern\n    return jsonb_build_object('ok', true, 'text', format(\n      'ℹ️ Keine offene %s-Fahrt, nichts gespeichert. Selbst gefahren? Dann Papa Bescheid sagen.', v_auto));\n  end if;\n  update fahrtenbuch.fahrten set end_at = v_zeit, km_end = coalesce(v_km, km_end), status = 'warte_km',\n         end_lat = v_lat, end_lon = v_lon\n   where id = v_f.id;\n  if v_f.km_start is not null and v_km is not null then\n    -- beide Stände eingetippt (z. B. Home Assistant aus): sofort fertig\n    perform fahrtenbuch.km_setzen(v_f.id, v_f.km_start, v_km, v_max);\n    select * into v_f from fahrtenbuch.fahrten where id = v_f.id;\n    return jsonb_build_object('ok', true, 'id', v_f.id, 'text', format('✅ %s: %s km gespeichert.', v_auto, v_f.km));\n  end if;\n  return jsonb_build_object('ok', true, 'id', v_f.id, 'text', format(\n    '✅ %s-Fahrt beendet. Die km kommen automatisch, sobald das Auto sie meldet.', v_auto));\nend\n$$;\n\n-- km einer wartenden Fahrt setzen (Stände aus Home Assistant). Ohne Stände bleibt sie warten, nach 24 h pruefen.\ncreate or replace function fahrtenbuch.km_setzen(p_id bigint, p_start numeric, p_end numeric, p_max numeric default 800)\nreturns jsonb language plpgsql as $$\ndeclare\n  v_f fahrtenbuch.fahrten;\n  v_km numeric;\nbegin\n  select * into v_f from fahrtenbuch.fahrten where id = p_id;\n  if v_f.id is null or v_f.status <> 'warte_km' then\n    return jsonb_build_object('id', p_id, 'status', coalesce(v_f.status, 'fehlt'));\n  end if;\n  if p_start is null or p_end is null then\n    if v_f.end_at < now() - interval '24 hours' then\n      update fahrtenbuch.fahrten set status = 'pruefen', hinweis = 'keine km vom Auto (Home Assistant)' where id = p_id;\n      return jsonb_build_object('id', p_id, 'status', 'pruefen');\n    end if;\n    return jsonb_build_object('id', p_id, 'status', 'warte_km');\n  end if;\n  v_km := p_end - p_start;\n  update fahrtenbuch.fahrten\n     set km_start = p_start, km_end = p_end, km = greatest(v_km, 0),\n         status = case when v_km < 0 or v_km > p_max then 'pruefen' else 'fertig' end,\n         hinweis = case when v_km < 0 then 'km-Stand rückwärts' when v_km > p_max then format('ungewöhnlich viele km (%s)', v_km) end\n   where id = p_id;\n  return jsonb_build_object('id', p_id, 'status', case when v_km < 0 or v_km > p_max then 'pruefen' else 'fertig' end, 'km', v_km);\nend\n$$;\n\n-- Kosten aus dem Kurzbefehl \"Kosten erfassen\".\n-- p: {person, auto, art, betrag, liter?, km_stand?, notiz?, beleg?, zeit?}\ncreate or replace function fahrtenbuch.kosten_melden(p jsonb)\nreturns jsonb language plpgsql as $$\ndeclare\n  v_id bigint;\nbegin\n  if coalesce(p->>'person', '') = '' or coalesce(p->>'auto', '') = '' or coalesce(p->>'art', '') = ''\n     or nullif(p->>'betrag', '') is null then\n    return jsonb_build_object('ok', false, 'text', 'Unvollständig: Person, Auto, Art und Betrag angeben.');\n  end if;\n  insert into fahrtenbuch.kosten (datum, person, auto, art, betrag, liter, km_stand, notiz, beleg)\n  values (coalesce(nullif(p->>'zeit', '')::timestamptz, now()), p->>'person', p->>'auto', p->>'art',\n          (p->>'betrag')::numeric, nullif(p->>'liter', '')::numeric, nullif(p->>'km_stand', '')::numeric,\n          nullif(p->>'notiz', ''), nullif(p->>'beleg', ''))\n  returning id into v_id;\n  return jsonb_build_object('ok', true, 'id', v_id, 'text', format('✅ %s %s: %s € gespeichert.',\n    p->>'art', p->>'auto', replace(to_char((p->>'betrag')::numeric, 'FM999990.00'), '.', ',')));\nend\n$$;\n\n-- Zahlen für den Monatsbericht. c: {monat: 'YYYY-MM-01', tz, umlage_auto, umlage_arten[], fix_arten[],\n--   satz_monate, mindest_km, ersatz_satz, papa}\n-- Satz = Umlage-Kosten des Umlage-Autos (Polo: Tanken, Reparatur …) der letzten satz_monate Monate / dessen km.\n-- Jede Person zahlt Satz × ALLE ihre km (Polo und Mini), damit der Mini nie günstiger ist; bezahlte Umlage-Kosten\n-- und Ausgaben für die anderen Autos (die Papa trägt) werden gutgeschrieben. Saldo > 0: bekommt Geld von Papa.\ncreate or replace function fahrtenbuch.bericht(c jsonb)\nreturns jsonb language plpgsql stable as $$\ndeclare\n  v_tz     text := coalesce(c->>'tz', 'Europe/Berlin');\n  v_monat  date := (c->>'monat')::date;\n  v_von    timestamptz;\n  v_bis    timestamptz;\n  v_svon   timestamptz;\n  v_uauto  text := coalesce(c->>'umlage_auto', 'Polo');\n  v_uarten text[] := case when jsonb_typeof(c->'umlage_arten') = 'array'\n                       then array(select jsonb_array_elements_text(c->'umlage_arten')) else '{Tanken,Reparatur}' end;\n  v_farten text[] := case when jsonb_typeof(c->'fix_arten') = 'array'\n                       then array(select jsonb_array_elements_text(c->'fix_arten'))\n                       else '{Versicherung,Steuer,Wartung,TÜV}' end;\n  v_papa   text := coalesce(c->>'papa', 'Papa');\n  v_kosten numeric;\n  v_km     numeric;\n  v_satz   numeric;\n  v_quelle text;\n  r        jsonb;\nbegin\n  v_von  := v_monat::timestamp at time zone v_tz;\n  v_bis  := (v_monat + interval '1 month')::timestamp at time zone v_tz;\n  v_svon := (v_monat + interval '1 month' - make_interval(months => coalesce((c->>'satz_monate')::int, 12)))::timestamp\n            at time zone v_tz;\n\n  select coalesce(sum(betrag), 0) into v_kosten from fahrtenbuch.kosten\n   where auto = v_uauto and art = any(v_uarten) and datum >= v_svon and datum < v_bis;\n  select coalesce(sum(km), 0) into v_km from fahrtenbuch.fahrten\n   where auto = v_uauto and status in ('fertig', 'pruefen') and end_at >= v_svon and end_at < v_bis;\n  if v_km >= coalesce((c->>'mindest_km')::numeric, 300) and v_kosten > 0 then\n    v_satz := round(v_kosten / v_km, 4);\n    v_quelle := 'berechnet';\n  else\n    v_satz := coalesce((c->>'ersatz_satz')::numeric, 0.15);\n    v_quelle := 'ersatz';\n  end if;\n\n  with f as (\n    select person, auto, km from fahrtenbuch.fahrten\n     where status in ('fertig', 'pruefen') and end_at >= v_von and end_at < v_bis and km is not null\n  ), k as (\n    select * from fahrtenbuch.kosten where datum >= v_von and datum < v_bis\n  ), leute as (\n    select person from f union select person from k where person <> v_papa\n  ), p as (\n    select l.person,\n      coalesce((select sum(km) from f where f.person = l.person and f.auto = v_uauto), 0) as km_umlage,\n      coalesce((select sum(km) from f where f.person = l.person and f.auto <> v_uauto), 0) as km_andere,\n      coalesce((select count(*) from f where f.person = l.person), 0) as fahrten,\n      coalesce((select sum(betrag) from k where k.person = l.person and k.auto = v_uauto and k.art = any(v_uarten)), 0)\n        as bezahlt_umlage,\n      -- Ausgaben der Kinder für andere Autos (z. B. Mini laden unterwegs) und für Fixkosten trägt Papa: Gutschrift\n      coalesce((select sum(betrag) from k where k.person = l.person\n                  and not (k.auto = v_uauto and k.art = any(v_uarten))), 0) as bezahlt_papa_kosten\n    from leute l where l.person <> v_papa\n  ), p2 as (\n    select *, round(v_satz * (km_umlage + km_andere), 2) as anteil from p\n  )\n  select jsonb_build_object(\n    'monat', to_char(v_monat, 'YYYY-MM'),\n    'satz', v_satz, 'satz_quelle', v_quelle, 'satz_kosten', v_kosten, 'satz_km', v_km,\n    'satz_von', to_char(v_svon at time zone v_tz, 'YYYY-MM-DD'),\n    'personen', coalesce((select jsonb_agg(jsonb_build_object(\n        'person', person, 'km_umlage', km_umlage, 'km_andere', km_andere, 'fahrten', fahrten, 'anteil', anteil,\n        'bezahlt_umlage', bezahlt_umlage, 'bezahlt_papa_kosten', bezahlt_papa_kosten,\n        'saldo', bezahlt_umlage + bezahlt_papa_kosten - anteil) order by person) from p2), '[]'),\n    'papa_anteil_andere', coalesce((select round(v_satz * sum(km_andere), 2) from p2), 0),\n    'km_andere_kinder', coalesce((select sum(km_andere) from p2), 0),\n    'kosten_monat', coalesce((select jsonb_agg(jsonb_build_object('auto', auto, 'art', art, 'betrag', s, 'anzahl', n,\n        'person', personen, 'fix', art = any(v_farten), 'umlage', auto = v_uauto and art = any(v_uarten))\n        order by auto, art) from (select auto, art, sum(betrag) s, count(*) n, string_agg(distinct person, ', ') personen\n        from k group by auto, art) x), '[]'),\n    'kosten_12m', coalesce((select jsonb_agg(jsonb_build_object('auto', auto, 'betrag', s, 'fix', fix))\n        from (select auto, art = any(v_farten) as fix, sum(betrag) s from fahrtenbuch.kosten\n               where datum >= v_svon and datum < v_bis group by 1, 2) x), '[]'),\n    'km_monat', coalesce((select jsonb_object_agg(auto, s) from (select auto, sum(km) s from f group by auto) x), '{}'),\n    'pruefen', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'person', person, 'auto', auto,\n        'zeit', to_char(coalesce(end_at, start_at) at time zone v_tz, 'DD.MM. HH24:MI'), 'km', km, 'status', status,\n        'hinweis', hinweis) order by coalesce(end_at, start_at))\n        from fahrtenbuch.fahrten\n       where coalesce(end_at, start_at) < v_bis and (\n             (status = 'pruefen' and coalesce(end_at, start_at) >= v_von)\n          or (status in ('offen', 'warte_km') and coalesce(end_at, start_at) < now() - interval '24 hours'))), '[]')\n  ) into r;\n  return r;\nend\n$$;\n",
+        "options": {}
+      },
+      "id": "fb000000-0000-4000-8000-000000000027",
+      "name": "Schema anlegen",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        700,
+        800
+      ],
+      "credentials": {
+        "postgres": {
+          "name": "Fahrtenbuch DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Fahrt-Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kosten-Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mini-km alle 15 min": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monatlich am 1., 8:30": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Einrichten": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weiche": {
+      "main": [
+        [
+          {
+            "node": "Fahrt prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kosten prüfen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wartende Mini-Fahrten",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Berichtsmonat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Schema anlegen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Weiche",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fahrt prüfen": {
+      "main": [
+        [
+          {
+            "node": "Fahrt gültig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fahrt gültig?": {
+      "main": [
+        [
+          {
+            "node": "Fahrt melden",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Antwort Fahrt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fahrt melden": {
+      "main": [
+        [
+          {
+            "node": "Antwort Fahrt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kosten prüfen": {
+      "main": [
+        [
+          {
+            "node": "Kosten gültig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kosten gültig?": {
+      "main": [
+        [
+          {
+            "node": "Beleg dabei?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Antwort Kosten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Beleg dabei?": {
+      "main": [
+        [
+          {
+            "node": "Beleg nach Paperless",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Kosten speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Beleg nach Paperless": {
+      "main": [
+        [
+          {
+            "node": "Beleg merken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Beleg merken": {
+      "main": [
+        [
+          {
+            "node": "Kosten speichern",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kosten speichern": {
+      "main": [
+        [
+          {
+            "node": "Antwort Kosten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wartende Mini-Fahrten": {
+      "main": [
+        [
+          {
+            "node": "HA-Verlauf",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HA-Verlauf": {
+      "main": [
+        [
+          {
+            "node": "km bestimmen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "km bestimmen": {
+      "main": [
+        [
+          {
+            "node": "km setzen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Berichtsmonat": {
+      "main": [
+        [
+          {
+            "node": "Zahlen holen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zahlen holen": {
+      "main": [
+        [
+          {
+            "node": "Bericht bauen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bericht bauen": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

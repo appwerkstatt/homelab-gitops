@@ -11,7 +11,7 @@ drei Chats. Die `chatId` steht im Node **Config** bzw. **Telegram**; der Platzha
 | Chat | 1Password (`homelab-alerting/…`) | Platzhalter | Workflows |
 |---|---|---|---|
 | **Admin** (nur Christian) | `telegram-chat-id` | `TELEGRAM_CHAT_ID` | Tagesbericht, Backup-Wochenbericht, GitHub-PRs, Alert-Erklärer, Alertmanager |
-| **Familie** (Gruppe mit allen) | `telegram-family-chat-id` | `TELEGRAM_FAMILY_CHAT_ID` | Morgenbrief, Lokalnachrichten |
+| **Familie** (Gruppe mit allen) | `telegram-family-chat-id` | `TELEGRAM_FAMILY_CHAT_ID` | Morgenbrief, Lokalnachrichten, Fahrtenbuch |
 | **Haushalt** (Christian + Frau) | `telegram-household-chat-id` | `TELEGRAM_HOUSEHOLD_CHAT_ID` | Paperless-Fristen, Paperless-Monatsbericht |
 
 Haushalt passt zum Rechtekonzept: Paperless-Rechnungen und -Verträge sehen nur Christian und seine Frau, nicht die Kinder.
@@ -262,3 +262,12 @@ n8n-Member (z. B. aus der Gruppe `devs`) nicht an alle Logs und kann keine Alert
    `Authorization`, Value `Bearer <Token>`. **Nicht** mit anderen Benutzern teilen.
 3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht), **Metriken** (Backup-Wochenbericht) und **Loki-Logs** (Alert-Erklärer) dieses
    Credential wählen. `vmUrl`/`lokiUrl` im Node **Config** sind `http://vmauth:8427`.
+
+## fahrtenbuch.json: Fahrtenbuch der Kinder (Polo und Mini)
+
+iPhone-Kurzbefehle melden Fahrten (Bluetooth verbunden/getrennt) und Kosten an zwei Webhooks, n8n speichert sie im
+Schema `fahrtenbuch` der n8n-DB, holt die Mini-km aus Home Assistant und schickt am 1. den Monatsbericht in den
+Familien-Chat. **Nicht im JSON bearbeiten**: Es wird aus `stacks/13-n8n/fahrtenbuch/` gebaut
+(`python3 stacks/13-n8n/fahrtenbuch/build-workflow.py`), die CI prüft das (`scripts/tests/fahrtenbuch.sh`).
+Rechnung, Einrichtung und Anleitung für die Kurzbefehle: Handbuch → Dienste → 13 n8n: Fahrtenbuch
+(`docs/dienste/fahrtenbuch.md`).

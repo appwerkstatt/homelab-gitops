@@ -26,7 +26,7 @@ services:
       OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
       KONSOLE_SESSION_KEY_FILE: /run/secrets/session-key
       INTERNAL_TOKEN_FILE: /run/secrets/internal-token
-      UNIFI_URL: https://192.168.1.1           # Cloud Gateway Ultra (selbstsigniert -> UNIFI_INSECURE default true)
+      UNIFI_URL: https://192.168.80.1          # Cloud Gateway Ultra im VLAN 80 (192.168.1.1 ist von .47 aus nicht erreichbar); selbstsigniert -> UNIFI_INSECURE default true
       UNIFI_API_KEY_FILE: /run/secrets/unifi-api-key
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}

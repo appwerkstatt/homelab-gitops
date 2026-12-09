@@ -1,0 +1,64 @@
+# 30-labor-boot · 31-labor-konsole
+
+| | |
+|---|---|
+| **Zweck** | Pi-Labor: Hardware-Register, Discovery per Netboot, PoE-Neustart über UniFi, MCP für Agenten (Custom-App, ersetzt `30-netboot`) |
+| **Adresse** | Konsole `https://konsole.lab.appsfab.org` (`.47`); Proxy-DHCP + bootd `192.168.80.49` |
+| **Login** | Keycloak-OIDC (Client `labor-konsole`); destruktive Aktionen nur `lab-admins`. MCP `/mcp` per Client-Credentials (Client `claude-code`) |
+| **Daten** | `fast/appdata/labor-konsole` (SQLite, Ereignis-Log), `data/provisioning/labor-boot` (Netboot-Set, Cache) |
+| **Backup** | Litestream repliziert die DB laufend nach Garage (Bucket `labor-konsole`); Tier 2 für das Dataset |
+| **Quelle** | Code: `git.appsfab.org/christian/labor-konsole`; Stacks: [`stacks/30-labor-boot/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/30-labor-boot), [`stacks/31-labor-konsole/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/31-labor-konsole) |
+
+## Bausteine
+
+| Dienst | Aufgabe |
+|---|---|
+| dnsmasq (labor-boot) | nur Proxy-DHCP auf `.49`, die IP vergibt weiter der CGU |
+| bootd (labor-boot) | TFTP/HTTP im Netz-Namespace von dnsmasq. Fragt die Konsole über `http://192.168.80.47:8080/internal`, cached die Antwort, ohne Konsole bootet der Pi von seiner Disk |
+| konsole (labor-konsole) | Go-Web-App unter Litestream. Register per Event Sourcing in SQLite, Datastar-UI, MCP-Endpunkt |
+
+Beide Stacks hängen nur im macvlan `vlan80`. Traefik (`.48`) erreicht die Konsole dort, `/internal` ist im
+Router ausgeschlossen. Secrets kommen aus der Arcane-Env und landen als Compose-Secrets unter `/run/secrets`.
+Images aus Zot (`localhost:5000/library/labor-*`, Git-SHA-Tag), gebaut auf dem Mac nach dem README des Code-Repos.
+
+## Einrichten
+
+1. 1Password-Item `homelab-labor-konsole` mit den Feldern aus `.env.example` anlegen
+   (`internal-token` und `session-key` je `openssl rand -hex 32`; Garage-Key nur für den Bucket):
+   ```sh
+   garage bucket create labor-konsole
+   garage key create labor-konsole
+   garage bucket allow --read --write --owner labor-konsole --key labor-konsole
+   ```
+2. Auf dem NAS: `mkdir -p /mnt/fast/appdata/labor-konsole && chown 10001:10001 /mnt/fast/appdata/labor-konsole`
+   und `mkdir -p /mnt/data/provisioning/labor-boot` (Netboot-Set unter `discovery/`).
+3. Inventar einmalig importieren (idempotent, nur `inventory.yaml`, keine Secrets):
+   ```sh
+   cp inventory.yaml /mnt/fast/appdata/labor-konsole/
+   docker run --rm -u 10001 -v /mnt/fast/appdata/labor-konsole:/data --entrypoint konsole \
+     localhost:5000/library/labor-konsole:<tag> import-inventory -db /data/konsole.db -actor user:christian /data/inventory.yaml
+   ```
+4. Arcane: **traefik** und **keycloak** deployen (Env von keycloak neu rendern), dann Gitsync-Apps
+   **labor-konsole** und **labor-boot** anlegen, Env je mit `scripts/render-env.sh labor-konsole` bzw. `labor-boot`.
+   Vorher den M0-Stack `m0-netboot` stoppen, er belegt `.49`.
+5. Prüfen: Login klappt, Rack zeigt alle Pis, Lampe „UniFi“ grün; `curl http://192.168.80.47:8080/internal/boot/x`
+   ohne Token → 401; über `konsole.lab` → 404; `garage bucket info labor-konsole` zeigt Objekte unter `konsole/`.
+
+## Claude Code als MCP-Client
+
+```sh
+TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=claude-code \
+  -d client_secret="$(op read 'op://AppsFab/homelab-labor-konsole/mcp-claude-code-secret')" \
+  https://auth.appsfab.org/realms/AppsFab/protocol/openid-connect/token | jq -r .access_token)
+claude mcp add --transport http labor-konsole https://konsole.lab.appsfab.org/mcp --header "Authorization: Bearer $TOKEN"
+```
+
+Das Token gilt 8 Stunden. Aktionen über MCP stehen im Ereignis-Log als `agent:claude-code`.
+
+## Stolperfallen
+
+- Die Arcane-Registry muss exakt `localhost:5000` heißen, sonst findet Arcane keine Credentials für den Pull.
+- Neues Image: Tag in beiden `compose.yaml` (bootd selten) per PR hochziehen; `check-images.sh` überspringt `localhost:*`.
+- Fehlt eine Secret-Variable in der Arcane-Env, bricht `docker compose up` laut ab (gewollt).
+- Noch keine blackbox-Probe: blackbox sitzt im Bridge-Netz und erreicht `.47` im macvlan nicht (Hairpin).
+- Die DB nie von Hand löschen, solange Litestream nicht repliziert hat: beim Start ohne DB holt `start.sh` sie aus Garage.

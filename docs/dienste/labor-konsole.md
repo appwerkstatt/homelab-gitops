@@ -19,7 +19,8 @@
 
 Beide Stacks hängen nur im macvlan `vlan80`. Traefik (`.48`) erreicht die Konsole dort, `/internal` ist im
 Router ausgeschlossen. Secrets kommen aus der Arcane-Env und landen als Compose-Secrets unter `/run/secrets`.
-Images aus Zot (`localhost:5000/library/labor-*`, Git-SHA-Tag), gebaut auf dem Mac nach dem README des Code-Repos.
+Images aus Zot (`localhost:5000/library/labor-*`, Git-SHA-Tag). Forgejo Actions baut sie bei jedem Merge auf `main`
+des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als Robot `ci`).
 
 ## Einrichten
 
@@ -58,7 +59,8 @@ Das Token gilt 8 Stunden. Aktionen über MCP stehen im Ereignis-Log als `agent:c
 ## Stolperfallen
 
 - Die Arcane-Registry muss exakt `localhost:5000` heißen, sonst findet Arcane keine Credentials für den Pull.
-- Neues Image: Tag in beiden `compose.yaml` (bootd selten) per PR hochziehen; `check-images.sh` überspringt `localhost:*`.
+- Neues Image: Den Tag aus dem Forgejo-Lauf in `stacks/31-labor-konsole/compose.yaml` per PR hochziehen (bootd nur,
+  wenn sich `cmd/bootd` geändert hat); `check-images.sh` überspringt `localhost:*`.
 - Fehlt eine Secret-Variable in der Arcane-Env, bricht `docker compose up` laut ab (gewollt).
 - Noch keine blackbox-Probe: blackbox sitzt im Bridge-Netz und erreicht `.47` im macvlan nicht (Hairpin).
 - Die DB nie von Hand löschen, solange Litestream nicht repliziert hat: beim Start ohne DB holt `start.sh` sie aus Garage.

@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:8e8107ab138d   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:d043abd7033c   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -28,6 +28,9 @@ services:
       INTERNAL_TOKEN_FILE: /run/secrets/internal-token
       UNIFI_URL: https://192.168.80.1          # Cloud Gateway Ultra im VLAN 80 (192.168.1.1 ist von .47 aus nicht erreichbar); selbstsigniert -> UNIFI_INSECURE default true
       UNIFI_API_KEY_FILE: /run/secrets/unifi-api-key
+      # Ab wie viel Watt am PoE-Port "Strom an" gilt. 0 = jede Leistung zählt; die Karte zeigt den Messwert.
+      # Erst setzen, wenn bekannt ist, was ein abgeschalteter Pi zieht.
+      KONSOLE_POE_ON_WATTS: "0"
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage

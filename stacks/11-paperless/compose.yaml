@@ -21,7 +21,7 @@ services:
     restart: unless-stopped
 
   paperless-redis:
-    image: redis:8.10-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3   # Minor-Tag bewusst: immer gültig + neuester 8.10-Patch; zustandsloser Celery-Broker
+    image: redis:8.10-alpine@sha256:4183efcc0997779539f3dbb0e4fd9adc85599c12e3adeeca600a22d21f8d3d7a   # Minor-Tag bewusst: immer gültig + neuester 8.10-Patch; zustandsloser Celery-Broker
     volumes:
       - /mnt/fast/appdata/paperless/redis:/data
     networks: [pl-internal]

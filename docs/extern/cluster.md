@@ -16,7 +16,7 @@ seit 2026-11-21 neu aufgebaut und läuft derzeit nicht. Sein Code liegt im Forge
 | Zot (`registry.lab`) | eigene Images, Login mit Robot `pull` |
 | Registry-Cache (`mirror.lab`) | Docker-Hub-Images |
 | Garage (`s3.lab`) | etcd- und Longhorn-Backups, Velero |
-| Netboot (`netboot.lab`) | Provisioning der Pis, Inventar, Wipe |
+| Labor-Konsole (`konsole.lab`) | Register der Pis, Netboot, PoE-Neustart |
 | NFS | Node-Exporte, auf die Node-IPs beschränkt |
 
 ## Vor dem Neuaufbau offen

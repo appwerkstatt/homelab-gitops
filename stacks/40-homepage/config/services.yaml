@@ -175,11 +175,11 @@
         href: https://traefik.lab.appsfab.org
         description: Reverse Proxy · Netze edge-<stack> · hinter SSO
         siteMonitor: https://traefik.lab.appsfab.org/
-    - Netboot:
+    - Labor-Konsole:
         icon: mdi-server-network
-        href: https://netboot.lab.appsfab.org
-        description: Pi-Provisionierung (PXE), Keycloak-Login
-        siteMonitor: https://netboot.lab.appsfab.org/
+        href: https://konsole.lab.appsfab.org
+        description: Pi-Labor (Register, Netboot, PoE-Neustart), Keycloak-Login
+        siteMonitor: https://konsole.lab.appsfab.org/
     - Garage:
         icon: mdi-bucket-outline
         description: s3.lab.appsfab.org · S3 für Cluster-Backups, nur CLI

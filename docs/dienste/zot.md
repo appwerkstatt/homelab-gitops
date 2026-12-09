@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Zweck** | Private OCI-Registry für eigene Images (netboot-console u. a.). **Kein** Harbor, Ordnername historisch |
+| **Zweck** | Private OCI-Registry für eigene Images (labor-konsole, labor-bootd u. a.). **Kein** Harbor, Ordnername historisch |
 | **Adresse** | `https://registry.lab.appsfab.org`; NAS-lokal `127.0.0.1:5000` |
 | **Login** | kein anonymer Zugriff. UI per Keycloak; CLI per Zot-API-Key; Robots `ci` (Push) und `pull` (Lesen) per htpasswd |
 | **Daten** | `data/harbor/zot` (Ordner, kein Dataset) |

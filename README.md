@@ -25,7 +25,7 @@ GitHub (dieses Repo)
          └─> 00-traefik         (legt die Netze "edge-<stack>" an, TLS via DNS-01)
                └─> 01-forgejo + 02-keycloak   (Identity/Infra-Fundament)
                      └─> Rest:  03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku · 20-observability
-                                21-garage · 22-harbor (= Zot) · 23-registry-cache · 30-netboot · 40-homepage
+                                21-garage · 22-harbor (= Zot) · 23-registry-cache · 30-labor-boot · 31-labor-konsole · 40-homepage
 ```
 
 1. **Arcane** als TrueNAS-App installieren (App-Pool = `fast`), dieses Repo als GitOps-Quelle hinterlegen.
@@ -53,7 +53,8 @@ Versionen stehen bewusst **nicht** hier, sondern nur im jeweiligen `compose.yaml
 | `21-garage` | Garage (S3; Buckets: velero, artifacts, k3s-etcd-backups, longhorn-backup; `loki` ungenutzt) | LAN (`s3`) | `fast/appdata/garage/meta`, `data/garage/data` |
 | `22-harbor` | **Zot** (OCI-Registry). Ordnername historisch (Arcane-Pfad), Harbor wird nicht genutzt | LAN (`registry`); UI per Keycloak-SSO, CLI per API-Key, Robots `ci`/`pull` per htpasswd; kein anonymer Pull | `data/harbor/zot` |
 | `23-registry-cache` | registry (proxy) — Pull-Through-Cache für Docker Hub, getrennt von Zot | LAN (`mirror`, nur VLAN 80 + 10) | `data/registry-cache` |
-| `30-netboot` | dnsmasq (macvlan `.49`) + nginx (`.47`) + Go-Konsole — **Custom-App** | LAN (`netboot`, Keycloak-OIDC) | `data/provisioning` |
+| `30-labor-boot` | dnsmasq (Proxy-DHCP) + bootd (TFTP/HTTP), macvlan `.49` — **Custom-App** | LAN (nur Pis) | `data/provisioning/labor-boot` |
+| `31-labor-konsole` | Labor-Konsole (Go, SQLite + Litestream → Garage), macvlan `.47` — **Custom-App** | LAN (`konsole`, Keycloak-OIDC; MCP per Client-Credentials) | `fast/appdata/labor-konsole` |
 | `40-homepage` | Homepage, zwei Instanzen: Familie und Admin (Config-as-Code) | LAN (`home` hinter SSO, `admin` hinter SSO-Admin) | – (Config im Repo) |
 
 **Außerhalb von Arcane:** `vms/n8n-sandbox` — Code-Sandbox des n8n-Assistenten in einer eigenen VM

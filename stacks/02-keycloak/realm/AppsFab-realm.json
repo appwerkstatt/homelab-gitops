@@ -210,15 +210,16 @@
       ]
     },
     {
-      "clientId": "netboot-console",
-      "name": "Netboot-Konsole",
+      "clientId": "labor-konsole",
+      "name": "Labor-Konsole",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": false,
       "standardFlowEnabled": true,
-      "secret": "$(env:NETBOOT_OIDC_CLIENT_SECRET)",
-      "redirectUris": ["https://netboot.lab.appsfab.org/auth/callback"],
-      "webOrigins": ["https://netboot.lab.appsfab.org"],
+      "directAccessGrantsEnabled": false,
+      "secret": "$(env:LABOR_KONSOLE_OIDC_CLIENT_SECRET)",
+      "redirectUris": ["https://konsole.lab.appsfab.org/auth/callback"],
+      "webOrigins": ["https://konsole.lab.appsfab.org"],
       "defaultClientScopes": ["profile", "email", "roles", "web-origins"],
       "protocolMappers": [
         {
@@ -234,6 +235,23 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "claude-code",
+      "name": "Claude Code (MCP der Labor-Konsole)",
+      "description": "Agent-Zugang zum MCP-Endpunkt der Labor-Konsole per Client Credentials; die Konsole erlaubt ihn über KONSOLE_MCP_CLIENTS (azp).",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "secret": "$(env:CLAUDE_CODE_MCP_CLIENT_SECRET)",
+      "attributes": {
+        "access.token.lifespan": "28800"
+      },
+      "defaultClientScopes": ["profile", "roles"]
     },
     {
       "clientId": "zot",

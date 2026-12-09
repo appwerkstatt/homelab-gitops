@@ -19,7 +19,7 @@ services:
       FORGEJO__service__ENABLE_INTERNAL_SIGNIN: "false"
       # Kein Passwort per Basic Auth auf API und Git-over-HTTPS (Security-Check 2026-11-22, H1): sonst gingen lokale
       # Passwörter aus dem Internet an Keycloak/Passkey/2FA und jeder Brute-Force-Sperre vorbei. Tokens funktionieren weiter
-      # (PAT als Passwort oder "Authorization: token …", z. B. FORGEJO_TOKEN der Netboot-Konsole), SSH ebenso.
+      # (PAT als Passwort oder "Authorization: token …"), SSH ebenso.
       FORGEJO__service__ENABLE_BASIC_AUTHENTICATION: "false"
       # Klassisches OpenID 2.0 ("Mit OpenID fortfahren") aus — Login nur über die Keycloak-Quelle.
       FORGEJO__openid__ENABLE_OPENID_SIGNIN: "false"
@@ -68,12 +68,10 @@ services:
       - traefik.tcp.routers.forgejo-ssh.entrypoints=ssh
       - traefik.tcp.routers.forgejo-ssh.service=forgejo-ssh
       - traefik.tcp.services.forgejo-ssh.loadbalancer.server.port=22   # Container-OpenSSH lauscht auf 22
-    networks: [edge-forgejo, edge-netboot]   # edge-netboot: netboot-console klont/pusht direkt über http://forgejo:3000
+    networks: [edge-forgejo]
     mem_limit: 1g
     restart: unless-stopped
 
 networks:
   edge-forgejo:
     external: true   # von 00-traefik angelegt; nur Traefik teilt es mit diesem Stack
-  edge-netboot:
-    external: true   # geteilt mit 30-netboot (console → forgejo:3000)

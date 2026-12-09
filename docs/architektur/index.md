@@ -83,7 +83,7 @@ GitHub (dieses Repo)
                └─> 01-forgejo + 02-keycloak   (Identität)
                      └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku
                          20-observability · 21-garage · 22-harbor (Zot) · 23-registry-cache
-                         30-netboot · 40-homepage
+                         30-labor-boot · 31-labor-konsole · 40-homepage
 ```
 
 Traefik muss vor jedem anderen Stack laufen, weil es die externen Netze `edge-<stack>` anlegt.

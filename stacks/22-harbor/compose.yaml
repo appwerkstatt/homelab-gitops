@@ -1,4 +1,4 @@
-# 22-harbor — Zot (OCI-Registry): private Registry für eigene Images (netboot-console, lab-status).
+# 22-harbor — Zot (OCI-Registry): private Registry für eigene Images (labor-konsole, labor-bootd, lab-status).
 # Kein Pull-Through-Cache (kein sync in zot.json); Docker Hub cached 23-registry-cache.
 name: registryzot
 

@@ -97,7 +97,6 @@ services:
       edge-garage: { aliases: *traefik_aliases }
       edge-zot: { aliases: *traefik_aliases }
       edge-mirror: { aliases: *traefik_aliases }
-      edge-netboot: { aliases: *traefik_aliases }
       # edge-home bekommt zusätzlich die FQDNs, die Homepage für siteMonitor/Widgets aufruft (40-homepage/config/services.yaml).
       edge-home:
         aliases:
@@ -109,7 +108,7 @@ services:
           - registry.${LAB_DOMAIN}
           - docs.${LAB_DOMAIN}
           - traefik.${LAB_DOMAIN}
-          - netboot.${LAB_DOMAIN}
+          - konsole.${LAB_DOMAIN}
           - s3.${LAB_DOMAIN}
           - n8n.${LAB_DOMAIN}
       socket: {}
@@ -119,7 +118,7 @@ services:
 networks:
   # Netze pro Stack — hier angelegt (Traefik deployt zuerst), in den Stacks als external genutzt.
   edge-forgejo:
-    name: edge-forgejo          # 01-forgejo (+ netboot-console für git clone/push)
+    name: edge-forgejo          # 01-forgejo
   edge-keycloak:
     name: edge-keycloak          # 02-keycloak
   edge-sso:
@@ -148,13 +147,11 @@ networks:
     name: edge-zot          # 22-harbor (Zot)
   edge-mirror:
     name: edge-mirror          # 23-registry-cache
-  edge-netboot:
-    name: edge-netboot          # 30-netboot (console)
   edge-home:
     name: edge-home          # 40-homepage
   socket:               # privates Netz nur zwischen Traefik und socket-proxy
   vlan80:
-    name: vlan80        # macvlan; andere Stacks (z.B. Netboot) nutzen es als external
+    name: vlan80        # macvlan; andere Stacks (30-labor-boot, 31-labor-konsole) nutzen es als external
     driver: macvlan
     driver_opts:
       parent: enp3s0    # aktives 2,5-G-Interface; bei späterem LACP-Bond -> bond0

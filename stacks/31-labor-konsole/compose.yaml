@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:7ab50986e901   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:c716928f03ba   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -31,6 +31,8 @@ services:
       # Ab wie viel Watt am PoE-Port "Strom an" gilt. 0 = jede Leistung zählt; die Karte zeigt den Messwert.
       # Erst setzen, wenn bekannt ist, was ein abgeschalteter Pi zieht.
       KONSOLE_POE_ON_WATTS: "0"
+      # DNS-A-Records <pi>.kubernetes im CGU (Integration-API, DNS-Policies) beim Übernehmen und IP reservieren.
+      KONSOLE_DNS_ZONE: kubernetes
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage

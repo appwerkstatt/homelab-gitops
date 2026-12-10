@@ -27,7 +27,9 @@ flowchart LR
 - **Probes** laufen direkt über die `edge`-Netze, nicht über Traefik:
   HTTP-Health von Keycloak, Forgejo, Grafana, oauth2-proxy, Garage, Registry-Cache, n8n, Plane (API und Web),
   Handbuch; Zot (`401` = lebt); Paperless; Ollama und LM Studio auf dem Mac Studio; TLS-Zertifikat über Traefik.
-  Ohne eigene Probe: Homepage, Netboot, cloudflared.
+  Ausnahme Labor-Konsole: Sie hängt nur im macvlan (`.47`), deshalb probt blackbox sie über Traefik
+  (`https://konsole.lab.appsfab.org/`, Alias in `edge-obs`, Redirect zum Login = lebt).
+  Ohne eigene Probe: Homepage, labor-boot (dnsmasq/bootd auf `.49`), cloudflared.
 - **Textfile-Metriken**: `backup-offsite.sh` schreibt Zeitstempel des letzten Offsite-Laufs und der neuesten
   Replika-Snapshots nach `/mnt/fast/appdata/node-exporter/textfile/`.
 

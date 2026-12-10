@@ -54,7 +54,7 @@ Ohne Zähler, also von Hand neu starten:
 ## Routing und Login
 
 - Jeder geroutete Dienst setzt `traefik.docker.network=edge-<stack>`.
-- **SSO**: Kann die App OIDC, spricht sie selbst mit Keycloak (Grafana, Forgejo, Zot, Netboot, Paperless). Sonst
+- **SSO**: Kann die App OIDC, spricht sie selbst mit Keycloak (Grafana, Forgejo, Zot, Labor-Konsole, Paperless). Sonst
   kommt die Traefik-Middleware `sso@docker` (oauth2-proxy) davor.
 - Für jeden neuen Host hinter `sso@docker` muss dessen Callback `https://<host>/oauth2/callback` beim
   Keycloak-Client `oauth2-proxy` eingetragen werden (Keycloak kennt keine Host-Wildcards). Details:

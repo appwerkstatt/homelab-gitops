@@ -30,13 +30,39 @@ die es gerade nicht gibt, und jeder Umbau bräuchte einen PR an der Homepage.
 Die Gruppe **Pi-Labor** auf `admin.lab` enthält die Labor-Konsole als Einstieg (Register, Bedienfeld,
 Ereignis-Log). Die Kacheln ArgoCD und Longhorn sind weg.
 
-### Stufe 2: Status aus der Labor-Konsole
+### Stufe 2: Status aus der Labor-Konsole (gewählt 2026-12-10, als Nächstes)
 
 Die Konsole weiß, welches Profil gerade auf welchem Pi läuft. Eine kleine, nur lesende JSON-Schnittstelle
 (z. B. `GET /api/status`: Distribution + Version, Pis gesamt/online/übernommen, offene Abweichungen) mit
 eigenem Lese-Token genügt für ein `customapi`-Widget an der Kachel Labor-Konsole.
 
 - Braucht eine Änderung im Code-Repo `christian/labor-konsole` (Forgejo).
+
+Vorschlag für die Schnittstelle:
+
+```http
+GET /api/status
+Authorization: Bearer <KONSOLE_STATUS_TOKEN>
+```
+
+```json
+{
+  "cluster": {"profil": "k0s", "version": "v1.36.4+k0s.1", "zustand": "aus"},
+  "pis": {"gesamt": 8, "online": 6, "uebernommen": 4},
+  "abweichungen": 1,
+  "unifi": true,
+  "stand": "2026-12-10T12:00:00Z"
+}
+```
+
+- `zustand`: `aus` (kein Pi mit Profil), `baut` (Installation läuft), `laeuft`, `gestoert`.
+- Nur lesend, keine Seriennummern, MACs oder Secrets. Eigenes Token (`KONSOLE_STATUS_TOKEN_FILE`, Compose-Secret wie
+  die anderen), nicht das `internal-token` von bootd und kein Keycloak-Login, damit Homepage ohne Browser-Sitzung abfragen kann.
+- Traefik-Router bleibt wie er ist (`/api/status` liegt nicht unter `/internal`).
+- Homepage-Seite (in diesem Repo, sobald das Image die API hat): `customapi`-Widget an der Kachel Labor-Konsole mit
+  Feldern Cluster (`cluster.profil` + `cluster.zustand`), Pis online (`pis.online`/`pis.gesamt`), Abweichungen;
+  `HOMEPAGE_VAR_KONSOLE_TOKEN` in `homepage-admin`, `.env.example` und 1Password `homelab-homepage` und
+  `homelab-labor-konsole` (gleicher Wert).
 - Token als `HOMEPAGE_VAR_KONSOLE_TOKEN` (1Password `homelab-homepage`), Aufruf über den Alias `konsole.lab`
   in `edge-home`, der schon existiert.
 

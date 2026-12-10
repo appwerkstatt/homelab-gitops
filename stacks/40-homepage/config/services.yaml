@@ -175,11 +175,6 @@
         href: https://traefik.lab.appsfab.org
         description: Reverse Proxy · Netze edge-<stack> · hinter SSO
         siteMonitor: https://traefik.lab.appsfab.org/
-    - Labor-Konsole:
-        icon: mdi-server-network
-        href: https://konsole.lab.appsfab.org
-        description: Pi-Labor (Register, Netboot, PoE-Neustart), Keycloak-Login
-        siteMonitor: https://konsole.lab.appsfab.org/
     - Garage:
         icon: mdi-bucket-outline
         description: s3.lab.appsfab.org · S3 für Cluster-Backups, nur CLI
@@ -195,12 +190,11 @@
         # Kein Widget: Arcane v3.1.1 hat die API nicht unter /api/environments/… (Homepage-Widget ≤ v2.8.0
         # erwartet genau das) -> 404 "API endpoint not found". Wieder einbauen, wenn Widget/Arcane passen.
 
-- Cluster:
-    - ArgoCD:
-        icon: argocd.png
-        href: https://argocd.k8s.cluster
-        description: GitOps (Pi-k3s) · Cluster im Neuaufbau
-    - Longhorn:
-        icon: longhorn.png
-        href: https://longhorn.k8s.cluster
-        description: Cluster-Storage · Cluster im Neuaufbau
+# Pi-Labor: nur das Feste auf dem NAS. Was im Cluster läuft, wechselt mit dem Profil und soll sich später selbst
+# melden (Konzept: docs/ideas/2026-12-10-homepage-cluster.md), deshalb keine festen ArgoCD-/Longhorn-Kacheln mehr.
+- Pi-Labor:
+    - Labor-Konsole:
+        icon: mdi-server-network
+        href: https://konsole.lab.appsfab.org
+        description: Register, Bedienfeld (Basis + Distribution), Netboot, PoE-Neustart · Keycloak-Login
+        siteMonitor: https://konsole.lab.appsfab.org/

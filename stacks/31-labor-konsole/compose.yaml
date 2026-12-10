@@ -26,6 +26,7 @@ services:
       OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
       KONSOLE_SESSION_KEY_FILE: /run/secrets/session-key
       INTERNAL_TOKEN_FILE: /run/secrets/internal-token
+      KONSOLE_STATUS_TOKEN_FILE: /run/secrets/status-token   # Lese-API /api/status für das Homepage-Widget (admin.lab)
       UNIFI_URL: https://192.168.80.1          # Cloud Gateway Ultra im VLAN 80 (192.168.1.1 ist von .47 aus nicht erreichbar); selbstsigniert -> UNIFI_INSECURE default true
       UNIFI_API_KEY_FILE: /run/secrets/unifi-api-key
       # Ab wie viel Watt am PoE-Port "Strom an" gilt. 0 = jede Leistung zählt; die Karte zeigt den Messwert.
@@ -39,7 +40,7 @@ services:
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
-    secrets: [oidc-client-secret, session-key, internal-token, unifi-api-key, s3-access-key-id, s3-secret-access-key]
+    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key]
     volumes:
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
       - ./profiles.yaml:/config/profiles.yaml:ro
@@ -64,6 +65,7 @@ secrets:
   oidc-client-secret:   {environment: LABOR_KONSOLE_OIDC_CLIENT_SECRET}
   session-key:          {environment: LABOR_KONSOLE_SESSION_KEY}
   internal-token:       {environment: LABOR_INTERNAL_TOKEN}
+  status-token:         {environment: LABOR_KONSOLE_STATUS_TOKEN}
   unifi-api-key:        {environment: LABOR_KONSOLE_UNIFI_API_KEY}
   s3-access-key-id:     {environment: LABOR_KONSOLE_S3_ACCESS_KEY_ID}
   s3-secret-access-key: {environment: LABOR_KONSOLE_S3_SECRET_ACCESS_KEY}

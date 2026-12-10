@@ -6,7 +6,7 @@
 | **Adresse** | Konsole `https://konsole.lab.appsfab.org` (`.47`); Proxy-DHCP + bootd `192.168.80.49` |
 | **Login** | Keycloak-OIDC (Client `labor-konsole`); destruktive Aktionen nur `lab-admins`. MCP `/mcp` per Client-Credentials (Client `claude-code`) |
 | **Daten** | `fast/appdata/labor-konsole` (SQLite, Ereignis-Log), `data/provisioning/labor-boot` (Netboot-Set, Cache) |
-| **Backup** | Litestream repliziert die DB laufend nach Garage (Bucket `labor-konsole`); Tier 2 für das Dataset |
+| **Backup** | Litestream repliziert die DB laufend nach Garage (Bucket `labor-konsole`); Tier 2 für das Dataset (Snapshots + lokale Replika). Kein Offsite: Garage selbst wird nicht gesichert |
 | **Quelle** | Code: `git.appsfab.org/christian/labor-konsole`; Stacks: [`stacks/30-labor-boot/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/30-labor-boot), [`stacks/31-labor-konsole/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/31-labor-konsole) |
 
 ## Bausteine
@@ -62,5 +62,6 @@ Das Token gilt 8 Stunden. Aktionen über MCP stehen im Ereignis-Log als `agent:c
 - Neues Image: Den Tag aus dem Forgejo-Lauf in `stacks/31-labor-konsole/compose.yaml` per PR hochziehen (bootd nur,
   wenn sich `cmd/bootd` geändert hat); `check-images.sh` überspringt `localhost:*`.
 - Fehlt eine Secret-Variable in der Arcane-Env, bricht `docker compose up` laut ab (gewollt).
-- Noch keine blackbox-Probe: blackbox sitzt im Bridge-Netz und erreicht `.47` im macvlan nicht (Hairpin).
+- blackbox sitzt im Bridge-Netz und erreicht `.47` im macvlan nicht (Hairpin). Die Probe `probe-konsole` läuft deshalb
+  über Traefik (Alias `konsole.lab` in `edge-obs`), Alarm `ServiceDown`. bootd/dnsmasq auf `.49` haben keine Probe.
 - Die DB nie von Hand löschen, solange Litestream nicht repliziert hat: beim Start ohne DB holt `start.sh` sie aus Garage.

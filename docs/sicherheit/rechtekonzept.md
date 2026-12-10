@@ -49,7 +49,7 @@ Zugriff auf Infrastruktur, kommt er hinter `sso-admin@docker`.
 | n8n | `sso-devs`, dann automatisch ins n8n-Konto mit gleicher E-Mail (Hook) | Owner | – | Member |
 | Zot | OIDC | alles (`lab-admins`) | – | lesen (`devs`) |
 | Grafana | OIDC, nur `lab-admins` | Admin | – | – |
-| Netboot | OIDC | „armen“ (`lab-admins`) | nur ansehen | nur ansehen |
+| Labor-Konsole | OIDC | übernehmen, PoE aus, quittieren (`lab-admins`) | nur ansehen | nur ansehen |
 | Handbuch | `sso` | ✓ | lesen | lesen |
 | paperless-ai, Traefik-Dashboard | `sso-admin` | ✓ | – | – |
 | Arcane, TrueNAS | eigenes Login, nur VLAN 10 | lokale Konten | – | – |

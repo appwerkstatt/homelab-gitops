@@ -198,3 +198,30 @@
         href: https://konsole.lab.appsfab.org
         description: Register, Bedienfeld (Basis + Distribution), Netboot, PoE-Neustart · Keycloak-Login
         siteMonitor: https://konsole.lab.appsfab.org/
+        # Lese-API der Konsole (nur Zahlen/Zustände, eigenes Token). Bis M2a meldet sie immer zustand "aus".
+        widget:
+          type: customapi
+          url: https://konsole.lab.appsfab.org/api/status
+          headers:
+            Authorization: Bearer {{HOMEPAGE_VAR_KONSOLE_TOKEN}}
+          refreshInterval: 60000
+          mappings:
+            - label: Cluster
+              field: cluster.zustand
+              remap:
+                - value: aus
+                  to: aus
+                - value: baut
+                  to: baut
+                - value: laeuft
+                  to: läuft
+                - value: gestoert
+                  to: gestört
+            - label: Profil
+              field: cluster.profil
+            - label: Pis an
+              field: pis.online
+              format: number
+            - label: Abweichungen
+              field: abweichungen
+              format: number

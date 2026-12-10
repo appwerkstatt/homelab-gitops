@@ -37,6 +37,7 @@ services:
       # Widget-Secrets (1Password-Item homelab-homepage, s. .env.example). In der Config als {{HOMEPAGE_VAR_…}}.
       HOMEPAGE_VAR_GRAFANA_TOKEN: ${HOMEPAGE_GRAFANA_TOKEN}       # Grafana-Service-Account "homepage", Rolle Viewer
       HOMEPAGE_VAR_PAPERLESS_TOKEN: ${HOMEPAGE_PAPERLESS_TOKEN}   # API-Token des Paperless-Users "homepage" (nur Lesen)
+      HOMEPAGE_VAR_KONSOLE_TOKEN: ${LABOR_KONSOLE_STATUS_TOKEN}   # Lese-Token der Labor-Konsole (/api/status), gleicher Wert wie in 31-labor-konsole
     volumes:
       - ./config:/app/config                 # Admin-Dashboard aus dem Repo (GitOps)
     labels:

@@ -30,7 +30,7 @@ die es gerade nicht gibt, und jeder Umbau bräuchte einen PR an der Homepage.
 Die Gruppe **Pi-Labor** auf `admin.lab` enthält die Labor-Konsole als Einstieg (Register, Bedienfeld,
 Ereignis-Log). Die Kacheln ArgoCD und Longhorn sind weg.
 
-### Stufe 2: Status aus der Labor-Konsole (gewählt 2026-12-10, als Nächstes)
+### Stufe 2: Status aus der Labor-Konsole (umgesetzt 2026-12-10)
 
 Die Konsole weiß, welches Profil gerade auf welchem Pi läuft. Eine kleine, nur lesende JSON-Schnittstelle
 (z. B. `GET /api/status`: Distribution + Version, Pis gesamt/online/übernommen, offene Abweichungen) mit

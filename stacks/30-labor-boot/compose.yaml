@@ -31,7 +31,11 @@ services:
     cap_add: [NET_BIND_SERVICE]
     secrets: [internal-token]
     volumes:
-      - /mnt/data/provisioning/labor-boot:/srv   # discovery/ (Netboot-Set), cache/, queue/
+      - /mnt/data/provisioning/labor-boot:/srv   # discovery/ + install/ (Netboot-Sets), cache/, queue/
+      # Image-Zwischenspeicher der Konsole (31, KONSOLE_INSTALL_CACHE): bootd liefert ihn als /files/install/cache/ aus.
+      # Den Ordner legt die Konsole beim Start an (UID 10001). Deshalb 31-labor-konsole VOR diesem Stack deployen,
+      # sonst legt Docker ihn als root an und die Konsole kann nicht hineinschreiben.
+      - /mnt/fast/appdata/labor-konsole/install-cache:/srv/install/cache:ro
     mem_limit: 128m
     restart: unless-stopped
 

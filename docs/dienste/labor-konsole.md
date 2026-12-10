@@ -45,6 +45,28 @@ des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als
 5. Prüfen: Login klappt, Rack zeigt alle Pis, Lampe „UniFi“ grün; `curl http://192.168.80.47:8080/internal/boot/x`
    ohne Token → 401; über `konsole.lab` → 404; `garage bucket info labor-konsole` zeigt Objekte unter `konsole/`.
 
+## Cluster bauen (M2a) einrichten
+
+Die Konsole baut Cluster aus dem Katalog-Repo `labor-katalog` (Entwürfe, Profile, Bausteine). Einmalig:
+
+1. Forgejo: Token für `christian` mit **nur** `read:repository` anlegen, als Feld `katalog-token` in das
+   1Password-Item `homelab-labor-konsole` legen, dann `scripts/render-env.sh labor-konsole` und die Env in Arcane
+   aktualisieren. Ohne das Feld startet der Stack nicht.
+2. **Erst `labor-konsole`, dann `labor-boot` deployen.** Die Konsole legt `/mnt/fast/appdata/labor-konsole/install-cache`
+   an; `labor-boot` mountet den Ordner nur lesend. In der anderen Reihenfolge legt Docker ihn als root an und
+   „Image holen“ scheitert (Abhilfe: `chown 10001:10001` auf den Ordner).
+3. Den SSH-Schlüssel für die Nodes erzeugt die Konsole beim ersten Start selbst
+   (`/mnt/fast/appdata/labor-konsole/ssh/`). Er bleibt auf dem NAS; geht er verloren, entsteht ein neuer und die
+   Cluster werden neu gebaut.
+4. Netboot-Sets mit dem neuen Agenten bauen und kopieren (im Repo `labor-konsole`): `make initramfs`, dann `out/discovery/`
+   und `out/install/` nach `/mnt/data/provisioning/labor-boot/`. Danach je Pi 5 einmal „Neu erkennen“, damit das
+   Register die Seriennummern der Disks kennt.
+5. Prüfen: Seite „Cluster“ zeigt die Entwürfe mit Katalog-Commit; `docker logs labor-konsole-katalog-sync-1` zeigt
+   einen erfolgreichen Sync; nach „Image holen“ liefert `curl -I http://192.168.80.49:8080/files/install/cache/<datei>` 200.
+
+Wo was liegt (alles unter `/mnt/fast/appdata/labor-konsole`): `katalog/` (Checkout), `install-cache/` (Images),
+`ssh/` (Schlüssel), `kubeconfig/` und `build/` (je Cluster). Litestream sichert davon nur `konsole.db`.
+
 ## Claude Code als MCP-Client
 
 ```sh

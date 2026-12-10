@@ -12,7 +12,7 @@ name: labor-boot
 services:
   dnsmasq:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-bootd:8f183d8a9720   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-bootd:4ccbebcec741   # Git-SHA-Tag, immutable
     entrypoint: ["dnsmasq", "--keep-in-foreground", "--conf-file=/etc/dnsmasq.d/labor.conf"]
     cap_add: [NET_ADMIN, NET_RAW]
     volumes:
@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
 
   bootd:
-    image: localhost:5000/library/labor-bootd:8f183d8a9720
+    image: localhost:5000/library/labor-bootd:4ccbebcec741
     command: ["-root", "/srv", "-tftp", ":69", "-http", ":8080",
               "-konsole", "http://192.168.80.47:8080", "-token-file", "/run/secrets/internal-token"]
     network_mode: "service:dnsmasq"      # gleiche IP .49: Proxy-DHCP meldet die eigene IP als TFTP-Server

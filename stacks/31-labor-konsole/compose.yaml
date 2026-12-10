@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:acdabfbc1421   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:c891f930c857   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -34,12 +34,16 @@ services:
       KONSOLE_POE_SWITCH: "1c:6a:1b:68:ed:10"   # USW Pro Max 16 PoE; PoE geht nur an diesen Switch
       # DNS-A-Records <pi>.kubernetes im CGU (Integration-API, DNS-Policies) beim Übernehmen und IP reservieren.
       KONSOLE_DNS_ZONE: kubernetes
+      # Bedienfeld: Basis-Images, Distributionen und NAS-Dienste aus profiles.yaml (liegt neben dieser Datei).
+      KONSOLE_PROFILES: /config/profiles.yaml
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
     secrets: [oidc-client-secret, session-key, internal-token, unifi-api-key, s3-access-key-id, s3-secret-access-key]
     volumes:
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
+      - ./profiles.yaml:/config/profiles.yaml:ro
+      - /mnt/data/provisioning:/provisioning:ro   # nur lesen: "Boot-Image bereit" prüft die netboot-Ordner
     networks:
       vlan80:
         ipv4_address: 192.168.80.47

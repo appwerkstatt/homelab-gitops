@@ -1,0 +1,45 @@
+# profiles.yaml – Basis-Images, Kubernetes-Distributionen und NAS-Dienste der Labor-Konsole.
+# Die Konsole liest die Datei über KONSOLE_PROFILES. Unbekannte Felder oder ein Tippfehler
+# sind ein Startfehler: Die Konsole startet dann nicht. Vorlage und Feldbeschreibung:
+# docs/profiles.example.yaml im Repo labor-konsole.
+#
+# netboot: Ordner mit den Netboot-Dateien, wie ihn die Konsole sieht (/provisioning ist
+#   /mnt/data/provisioning, read-only). "Bereit" heißt: Ordner existiert und ist nicht leer.
+#   Solange es kein Installations-Image gibt (kommt mit M2a), fehlt der Eintrag und das
+#   Bedienfeld zeigt das Image ehrlich als nicht bereit.
+
+basen:
+  - id: rpios-lite
+    name: RPi OS Lite (Debian 13)
+    logo: raspberrypi
+  - id: talos
+    name: Talos Linux
+    logo: talos
+
+profile:
+  - id: k0s
+    name: k0s
+    version: v1.36.4+k0s.1
+    logo: k0s
+    basis: rpios-lite
+    rollen: [controller, worker]
+  - id: talos
+    name: Talos
+    version: v1.14
+    logo: talos
+    basis: talos            # bringt sein eigenes OS mit; nur Pi 4
+    rollen: [controller, worker]
+
+nas:
+  name: DXP4800+
+  adresse: 192.168.80.50
+  dienste:
+    # check: jede HTTP-Antwort unter 500 innerhalb 3 s zählt als "läuft"; ohne check grau.
+    - name: Netboot
+      detail: bootd + dnsmasq (.49)
+    - name: Garage S3
+      check: https://s3.lab.appsfab.org/
+    - name: Registry
+      check: https://registry.lab.appsfab.org/v2/
+    - name: Backup
+      detail: Litestream → Garage

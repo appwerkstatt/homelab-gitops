@@ -16,3 +16,7 @@ der Host als Alias an Traefik im Netz `edge-home` stehen (`00-traefik`). Widget-
 1Password-Item `homelab-homepage` (Grafana-Service-Account, Paperless-Lesekonto).
 
 Das Arcane-Widget wurde entfernt, weil Arcane 3.1.1 die API-Pfade des Widgets nicht hat.
+
+Cluster-Dienste stehen bewusst nicht fest in der Config: Der Pi-Cluster ist konfigurierbar, `admin.lab` zeigt nur
+die Gruppe Pi-Labor (Labor-Konsole). Plan für Status und automatische Discovery:
+[Konzept Homepage für den Cluster](../ideas/2026-12-10-homepage-cluster.md).

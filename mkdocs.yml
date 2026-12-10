@@ -140,3 +140,4 @@ nav:
   - Roadmap:
       - roadmap.md
       - "Idee: RustFS statt Garage": ideas/2026-11-21-rustfs-statt-garage.md
+      - "Konzept: Homepage für den Cluster": ideas/2026-12-10-homepage-cluster.md

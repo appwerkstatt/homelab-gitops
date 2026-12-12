@@ -11,7 +11,7 @@ name: n8n
 
 services:
   n8n-db:
-    image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73          # gleiche Linie wie Keycloak/Paperless; Major-Bump nur mit pg_upgrade
+    image: postgres:17.12-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67          # gleiche Linie wie Keycloak/Paperless; Major-Bump nur mit pg_upgrade
     environment:
       POSTGRES_DB: n8n
       POSTGRES_USER: ${N8N_DB_USER}
@@ -140,7 +140,7 @@ services:
   # Metasuchmaschine für die Websuche des Assistenten. Nur im Stack-Netz (kein Traefik, kein Port),
   # fragt selbst Google/Bing/DuckDuckGo & Co. ab. JSON-Ausgabe ist in searxng-settings.yml eingeschaltet.
   searxng:
-    image: searxng/searxng:2026.12.6-fb4f59582@sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a
+    image: searxng/searxng:2026.12.12-01a122555@sha256:90a1434f9681b174675c183054238a37c55da9dac86bd4b0cec14045093eac4b
     environment:
       SEARXNG_SECRET: ${SEARXNG_SECRET}
       SEARXNG_BASE_URL: http://searxng:8080/

@@ -109,7 +109,7 @@ nav:
       - 21 Garage (S3): dienste/garage.md
       - 22 Zot (Registry): dienste/zot.md
       - 23 Registry-Cache: dienste/registry-cache.md
-      - 30 Netboot: dienste/netboot.md
+      - 30/31 Labor-Konsole: dienste/labor-konsole.md
       - 40 Homepage: dienste/homepage.md
   - Sicherheit:
       - sicherheit/index.md
@@ -140,3 +140,4 @@ nav:
   - Roadmap:
       - roadmap.md
       - "Idee: RustFS statt Garage": ideas/2026-11-21-rustfs-statt-garage.md
+      - "Konzept: Homepage für den Cluster": ideas/2026-12-10-homepage-cluster.md

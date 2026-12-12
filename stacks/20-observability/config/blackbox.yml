@@ -14,6 +14,15 @@ modules:
     http:
       valid_status_codes: [200, 401]
       preferred_ip_protocol: ip4
+  # Labor-Konsole über Traefik (macvlan .47, kein edge-Netz): ohne Login leitet sie zu Keycloak um.
+  # Redirect/401 = Konsole lebt; fehlt der Container, entfernt Traefik den Router -> 404 = rot.
+  http_konsole:
+    prober: http
+    timeout: 10s
+    http:
+      valid_status_codes: [200, 302, 303, 307, 401]
+      follow_redirects: false
+      preferred_ip_protocol: ip4
   tls_cert:
     prober: tcp
     timeout: 10s

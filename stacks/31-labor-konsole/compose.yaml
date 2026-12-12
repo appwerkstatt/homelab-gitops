@@ -1,0 +1,107 @@
+# 31-labor-konsole — CUSTOM-APP: Labor-Konsole (Hardware-Register, Discovery, PoE-Neustart, MCP).
+# Go-Konsole unter Litestream: das Ereignis-Log (SQLite) repliziert laufend in den Garage-Bucket
+# labor-konsole; fehlt die DB beim Start, holt start.sh sie von dort zurück.
+# Quelle: git.appsfab.org/christian/labor-konsole (cmd/konsole, Dockerfile.konsole).
+#
+# Netz: nur vlan80 (.47) statt edge-<name>. bootd (30-labor-boot) ruft /internal direkt auf .47 auf,
+# Traefik (.48) erreicht die Konsole im selben macvlan; dort gibt es auch keinen Hairpin zu auth.* / s3.*.
+#
+# Einmalig auf dem NAS:
+#   mkdir -p /mnt/fast/appdata/labor-konsole && chown 10001:10001 /mnt/fast/appdata/labor-konsole
+# Inventar einmalig importieren: siehe docs/dienste/labor-konsole.md.
+name: labor-konsole
+
+services:
+  konsole:
+    # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
+    image: localhost:5000/library/labor-konsole:607910a7a0d9   # Git-SHA-Tag, immutable
+    environment:
+      KONSOLE_DB: /data/konsole.db
+      KONSOLE_HTTP: ":8080"
+      KONSOLE_PUBLIC_URL: https://konsole.${LAB_DOMAIN}
+      KONSOLE_ADMIN_GROUP: lab-admins          # darf übernehmen, PoE aus, Abweichung quittieren
+      KONSOLE_MCP_CLIENTS: claude-code         # Keycloak-Clients (azp), die /mcp nutzen dürfen
+      OIDC_ISSUER: https://auth.appsfab.org/realms/AppsFab
+      OIDC_CLIENT_ID: labor-konsole
+      OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret
+      KONSOLE_SESSION_KEY_FILE: /run/secrets/session-key
+      INTERNAL_TOKEN_FILE: /run/secrets/internal-token
+      UNIFI_URL: https://192.168.80.1          # Cloud Gateway Ultra im VLAN 80 (192.168.1.1 ist von .47 aus nicht erreichbar); selbstsigniert -> UNIFI_INSECURE default true
+      UNIFI_API_KEY_FILE: /run/secrets/unifi-api-key
+      # Ab wie viel Watt am PoE-Port "Strom an" gilt. 0 = jede Leistung zählt; die Karte zeigt den Messwert.
+      # Erst setzen, wenn bekannt ist, was ein abgeschalteter Pi zieht.
+      KONSOLE_POE_ON_WATTS: "0"
+      KONSOLE_POE_SWITCH: "1c:6a:1b:68:ed:10"   # USW Pro Max 16 PoE; PoE geht nur an diesen Switch
+      # DNS-A-Records <pi>.kubernetes im CGU (Integration-API, DNS-Policies) beim Übernehmen und IP reservieren.
+      KONSOLE_DNS_ZONE: kubernetes
+      # Bedienfeld: Basis-Images, Distributionen und NAS-Dienste aus profiles.yaml (liegt neben dieser Datei).
+      KONSOLE_PROFILES: /config/profiles.yaml
+      # M2a Neubau-Knopf: Katalog (Entwürfe, Profile, Bausteine) als Checkout, den git-sync unten aktuell hält.
+      # Ohne KONSOLE_KATALOG bleibt die Seite "Cluster" aus. Alles Weitere liegt unter /data und entsteht von selbst:
+      #   /data/ssh/konsole_ed25519(.pub)  SSH-Schlüssel der Konsole für die Nodes (beim ersten Start erzeugt)
+      #   /data/install-cache              OS-Images und k0s-Binärdatei, SHA-256-geprüft; bootd (30) liefert sie aus
+      #   /data/kubeconfig, /data/build    Zugang und Arbeitsordner je Cluster (nicht im Litestream-Backup)
+      KONSOLE_KATALOG: /data/katalog/aktuell
+      KONSOLE_SSH_KEY_FILE: /data/ssh/konsole_ed25519
+      KONSOLE_INSTALL_CACHE: /data/install-cache
+      KONSOLE_BUILD_INSTALL_TIMEOUT: 20m   # Ubuntu-Image ist ~2,5x so groß wie RPi OS (Standard 10m)
+      LITESTREAM_BUCKET: labor-konsole
+      LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
+      LITESTREAM_REGION: garage
+    secrets: [oidc-client-secret, session-key, internal-token, unifi-api-key, s3-access-key-id, s3-secret-access-key]
+    volumes:
+      - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
+      - ./profiles.yaml:/config/profiles.yaml:ro
+      - /mnt/data/provisioning:/provisioning:ro   # nur lesen: "Boot-Image bereit" prüft die netboot-Ordner
+    networks:
+      vlan80:
+        ipv4_address: 192.168.80.47
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=vlan80
+      # /internal ist nur für bootd (direkt über .47), nie über Traefik
+      - traefik.http.routers.labor-konsole.rule=Host(`konsole.${LAB_DOMAIN}`) && !PathPrefix(`/internal`)
+      - traefik.http.routers.labor-konsole.entrypoints=websecure
+      - traefik.http.routers.labor-konsole.tls.certresolver=le
+      - traefik.http.services.labor-konsole.loadbalancer.server.port=8080
+    mem_limit: 512m   # k0sctl läuft während eines Baus als Kindprozess
+    restart: unless-stopped
+
+  # Hält den Katalog (Forgejo christian/labor-katalog, Branch main) unter /data/katalog/aktuell aktuell.
+  # Gleicher Netz-Namespace wie die Konsole (.47): git.appsfab.org zeigt im VLAN 80 auf Traefik (.48).
+  # Gleicher Pfad /data wie in der Konsole, damit der gitdir-Verweis des Checkouts dort auflösbar ist
+  # (sonst zeigt die Konsole keinen Katalog-Commit). Läuft als UID der Konsole, legt /data/katalog selbst an.
+  katalog-sync:
+    image: registry.k8s.io/git-sync/git-sync:v4.7.1
+    user: "10001:10001"
+    network_mode: "service:konsole"
+    command:
+      - --repo=https://git.appsfab.org/christian/labor-katalog.git
+      - --ref=main
+      - --root=/data/katalog
+      - --link=aktuell
+      - --period=60s
+      - --depth=1
+      - --username=christian
+      - --password-file=/run/secrets/katalog-token
+    secrets: [katalog-token]
+    volumes:
+      - /mnt/fast/appdata/labor-konsole:/data
+    mem_limit: 128m
+    restart: unless-stopped
+
+# Werte aus der Arcane-Env (scripts/render-env.sh labor-konsole); Compose legt sie als Dateien
+# unter /run/secrets ab (0444), die Konsole liest nur *_FILE. Nie in Git, Logs oder UI.
+secrets:
+  oidc-client-secret:   {environment: LABOR_KONSOLE_OIDC_CLIENT_SECRET}
+  session-key:          {environment: LABOR_KONSOLE_SESSION_KEY}
+  internal-token:       {environment: LABOR_INTERNAL_TOKEN}
+  unifi-api-key:        {environment: LABOR_KONSOLE_UNIFI_API_KEY}
+  s3-access-key-id:     {environment: LABOR_KONSOLE_S3_ACCESS_KEY_ID}
+  s3-secret-access-key: {environment: LABOR_KONSOLE_S3_SECRET_ACCESS_KEY}
+  katalog-token:        {environment: LABOR_KATALOG_TOKEN}
+
+networks:
+  vlan80:
+    external: true
+    name: vlan80

@@ -11,6 +11,7 @@ services:
       - -retentionPeriod=12                # Monate
       - -promscrape.config=/etc/vm/scrape.yml
       - -promscrape.maxScrapeSize=32MiB    # Sicherheitsnetz: cadvisor-/metrics kann >16MiB sein
+      - -promscrape.configCheckInterval=1m  # scrape.yml neu einlesen: Arcane recreatet nicht, wenn sich nur gemountete Dateien ändern
       - -httpListenAddr=:8428              # remote_write-Ziel + PromQL-API für Grafana & Cluster
     volumes:
       - /mnt/fast/appdata/vm:/storage

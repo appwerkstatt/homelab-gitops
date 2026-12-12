@@ -47,14 +47,15 @@ Ohne Zähler, also von Hand neu starten:
 | `stacks/20-observability/config/alertmanager.tmpl.yml` | `observability-alertmanager-1` neu starten (rendert die Config nur beim Start) |
 | `stacks/14-plane/patches/gitea.py` | `plane-api` neu starten |
 | `stacks/22-harbor/config/zot.json` oder `fast/appdata/registry/htpasswd` | Zot neu starten |
+| `stacks/20-observability/config/blackbox.yml` | `observability-blackbox-1` neu starten |
 
-`stacks/20-observability/config/alerts.yml` braucht nichts: vmalert liest die Regeln jede Minute neu
-(`-configCheckInterval=1m`).
+`stacks/20-observability/config/alerts.yml` und `scrape.yml` brauchen nichts: vmalert und VictoriaMetrics lesen sie
+jede Minute neu (`-configCheckInterval=1m` bzw. `-promscrape.configCheckInterval=1m`).
 
 ## Routing und Login
 
 - Jeder geroutete Dienst setzt `traefik.docker.network=edge-<stack>`.
-- **SSO**: Kann die App OIDC, spricht sie selbst mit Keycloak (Grafana, Forgejo, Zot, Netboot, Paperless). Sonst
+- **SSO**: Kann die App OIDC, spricht sie selbst mit Keycloak (Grafana, Forgejo, Zot, Labor-Konsole, Paperless). Sonst
   kommt die Traefik-Middleware `sso@docker` (oauth2-proxy) davor.
 - Für jeden neuen Host hinter `sso@docker` muss dessen Callback `https://<host>/oauth2/callback` beim
   Keycloak-Client `oauth2-proxy` eingetragen werden (Keycloak kennt keine Host-Wildcards). Details:

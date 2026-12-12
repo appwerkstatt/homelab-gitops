@@ -31,6 +31,6 @@ layout:
   Infrastruktur:
     style: row
     columns: 3
-  Cluster:
+  Pi-Labor:
     style: row
     columns: 2

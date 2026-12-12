@@ -11,7 +11,7 @@
 basen:
   - id: ubuntu-server
     name: Ubuntu Server 24.04.5 LTS
-    logo: raspberrypi       # Raspberry-Pi-Image von Ubuntu; ein Ubuntu-Logo liefert die Konsole noch nicht mit
+    logo: ubuntu            # mitgeliefert ab Konsole 08d0a17b7248
     netboot: /data/install-cache
   - id: talos
     name: Talos Linux

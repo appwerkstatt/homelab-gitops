@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   plane-minio:
-    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329   # MinIO-Fork, den das offizielle Plane-Compose nutzt
+    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293   # MinIO-Fork, den das offizielle Plane-Compose nutzt
     command: server /export
     environment:
       MINIO_ROOT_USER: ${PLANE_S3_ACCESS_KEY}

@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:ea0677125bf7   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:c08bf246b363   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -44,6 +44,7 @@ services:
       KONSOLE_KATALOG: /data/katalog/aktuell
       KONSOLE_SSH_KEY_FILE: /data/ssh/konsole_ed25519
       KONSOLE_INSTALL_CACHE: /data/install-cache
+      KONSOLE_BUILD_INSTALL_TIMEOUT: 20m   # Ubuntu-Image ist ~2,5x so groß wie RPi OS (Standard 10m)
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage

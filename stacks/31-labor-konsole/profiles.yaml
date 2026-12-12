@@ -5,13 +5,14 @@
 #
 # netboot: Ordner mit den Netboot-Dateien, wie ihn die Konsole sieht (/provisioning ist
 #   /mnt/data/provisioning, read-only). "Bereit" heißt: Ordner existiert und ist nicht leer.
-#   Solange es kein Installations-Image gibt (kommt mit M2a), fehlt der Eintrag und das
-#   Bedienfeld zeigt das Image ehrlich als nicht bereit.
+#   Seit M2a ist das der Image-Zwischenspeicher der Konsole (KONSOLE_INSTALL_CACHE); er füllt sich
+#   mit "Image holen" auf der Seite Cluster.
 
 basen:
   - id: rpios-lite
     name: RPi OS Lite (Debian 13)
     logo: raspberrypi
+    netboot: /data/install-cache
   - id: talos
     name: Talos Linux
     logo: talos
@@ -19,7 +20,7 @@ basen:
 profile:
   - id: k0s
     name: k0s
-    version: v1.36.4+k0s.1
+    version: v1.36.7+k0s.0
     logo: k0s
     basis: rpios-lite
     rollen: [controller, worker]

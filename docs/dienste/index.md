@@ -18,7 +18,7 @@ Versionen stehen bewusst nur im jeweiligen `compose.yaml`.
 | [21-garage](garage.md) | S3-Objektspeicher | `s3.lab` | S3-Keys | `fast/appdata/garage/meta`, `data/garage` |
 | [22-harbor](zot.md) | Zot, private OCI-Registry | `registry.lab` | Keycloak (UI), API-Key (CLI), htpasswd (Robots) | `data/harbor/zot` |
 | [23-registry-cache](registry-cache.md) | Pull-Through-Cache für Docker Hub | `mirror.lab` | IP-Allowlist | `data/registry-cache` |
-| [30-netboot](netboot.md) | Pi-Netboot und Provisioning | `netboot.lab` | Keycloak (OIDC) | `data/provisioning` |
+| [30-labor-boot, 31-labor-konsole](labor-konsole.md) | Pi-Labor: Netboot, Register, PoE-Neustart, MCP | `konsole.lab` | Keycloak (OIDC) | `fast/appdata/labor-konsole`, `data/provisioning/labor-boot` |
 | [40-homepage](homepage.md) | Startseiten Familie + Admin | `home.lab`, `admin.lab` | SSO / SSO-Admin | Config im Repo |
 
 `.lab` steht für `.lab.appsfab.org` (nur LAN). „SSO“ heißt Traefik-Middleware `sso@docker`, erlaubt ist

@@ -61,6 +61,15 @@ scrape_configs:
       - targets: ["http://paperless:8000/"]
     relabel_configs: *blackbox_relabel
 
+  # Labor-Konsole (31-labor-konsole) hängt nur im macvlan vlan80 (.47), blackbox erreicht sie von der Bridge
+  # aus nicht direkt (Hairpin). Deshalb über Traefik: Alias konsole.lab.appsfab.org in edge-obs (00-traefik).
+  - job_name: probe-konsole
+    metrics_path: /probe
+    params: { module: [http_konsole] }
+    static_configs:
+      - targets: ["https://konsole.lab.appsfab.org/"]
+    relabel_configs: *blackbox_relabel
+
   # LLM-Server auf dem Mac Studio: Ollama (n8n-Workflows + paperless-ai) und LM Studio (n8n-Assistent). Kein Container, sondern ein
   # Host im LAN: blackbox erreicht ihn über das NAT des NAS (.50) — das ist auch die einzige
   # Quelle, die die Mac-Firewall durchlässt (docs/mac-studio-llm.md). Eigener Job, weil eigener Alert.

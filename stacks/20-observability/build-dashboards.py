@@ -20,7 +20,7 @@ VM = {"type": "prometheus", "uid": "victoriametrics"}
 LOKI = {"type": "loki", "uid": "loki"}
 
 # --- wiederkehrende Selektoren -------------------------------------------------------------
-PROBE_SERVICES = 'job=~"probe-http|probe-registry|probe-paperless|probe-llm"'
+PROBE_SERVICES = 'job=~"probe-http|probe-registry|probe-paperless|probe-konsole|probe-llm"'
 POOLS = 'fstype="zfs",mountpoint=~"/mnt/[^/]+"'           # Pool-Root-Datasets (wie alerts.yml)
 # Pool-Belegung aus `zpool list` (backup-offsite.sh -> backup-snapshots.prom, täglich 03:30). Die node_filesystem-Werte
 # des Pool-Root-Datasets taugen dafür nicht: size = eigener Verbrauch + frei, ergibt immer ~0 % belegt.
@@ -42,6 +42,7 @@ def svc(expr):
     e = f'label_replace({e}, "svc", "lm-studio (Mac Studio)", "instance", ".*:1234/.*")'
     e = f'label_replace({e}, "svc", "zot", "instance", "http://zot:.*")'
     e = f'label_replace({e}, "svc", "registry-cache", "instance", "http://dockerhub:.*")'
+    e = f'label_replace({e}, "svc", "labor-konsole", "instance", "https://konsole\\\\..*")'
     e = f'label_replace({e}, "svc", "TLS-Wildcard", "instance", "auth\\\\.lab\\\\..*:443")'
     return e
 

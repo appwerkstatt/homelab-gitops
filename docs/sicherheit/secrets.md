@@ -44,7 +44,6 @@ und als **Dokument** in 1Password; die Zuordnung steht unten in `.env.example`.
 |---|---|
 | `cloudflared/credentials.json` | Tunnel |
 | `registry/htpasswd` | Zot-Robots `ci`, `pull` |
-| `netboot-console/wipe-ssh.key` | Netboot-Konsole |
 | `forgejo/jwt/private.pem` | Forgejo |
 | `_secrets/restic-b2.env` | Offsite-Backup |
 

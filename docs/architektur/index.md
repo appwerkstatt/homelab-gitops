@@ -33,7 +33,7 @@ flowchart LR
   stacks --- zfs
   stacks -- LLM-Aufrufe --> mac
   stacks -- Code-Sandbox --> vm
-  pis -- SSO · Registry · S3 · Netboot --> traefik
+  pis -- SSO · Registry · S3 · Labor-Konsole --> traefik
   zfs -- nachts --> b2
   stacks -- Alarme --> tg
 ```
@@ -49,7 +49,7 @@ flowchart LR
 | **Cloudflare** | DNS für `appsfab.org`, Tunnel für die drei öffentlichen Hosts, DNS-01 für Let's Encrypt | Dashboard + `stacks/12-cloudflared/config.yml` |
 | **Mac Studio** (`192.168.80.30`) | lokale LLMs: Ollama (`:11434`) und LM Studio (`:1234`), nur vom NAS erreichbar | [Runbook](../mac-studio-llm.md) |
 | **VM `n8n-sandbox`** (auf dem NAS) | Code-Sandbox des n8n-Assistenten, isoliert | [n8n-Sandbox](../extern/n8n-sandbox.md) |
-| **Pi-Cluster** (Pi 4 + Pi 5) | Kubernetes-Lernumgebung, nutzt Keycloak, Zot, Garage und Netboot des NAS | [Cluster](../extern/cluster.md) |
+| **Pi-Cluster** (Pi 4 + Pi 5) | Kubernetes-Lernumgebung, nutzt Keycloak, Zot, Garage und Labor-Konsole/Netboot des NAS | [Cluster](../extern/cluster.md) |
 | **Home Assistant** (eigener Pi 5) | Hausautomation, unabhängig vom NAS | [Außerhalb des NAS](../extern/index.md) |
 | **Backblaze B2** | Offsite-Kopie (restic, verschlüsselt) | [Backup](../backup/index.md) |
 | **Telegram** | Zustellung aller Alarme und des Tagesberichts | [Alarme](../monitoring/alerts.md) |
@@ -83,7 +83,7 @@ GitHub (dieses Repo)
                └─> 01-forgejo + 02-keycloak   (Identität)
                      └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku
                          20-observability · 21-garage · 22-harbor (Zot) · 23-registry-cache
-                         30-netboot · 40-homepage
+                         30-labor-boot · 31-labor-konsole · 40-homepage
 ```
 
 Traefik muss vor jedem anderen Stack laufen, weil es die externen Netze `edge-<stack>` anlegt.

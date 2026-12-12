@@ -20,7 +20,7 @@ services:
       retries: 5
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
     command:
       - start
       - --hostname=https://auth.${LAB_DOMAIN}
@@ -111,11 +111,12 @@ services:
       # Bump on every realm/ change. A changed env value forces Compose to recreate this
       # one-shot (so it re-runs), AND touching compose.yaml guarantees Arcane redeploys the
       # stack (a realm-only file edit alone may not trigger either). See RECONCILE.md.
-      KCC_REALM_REV: "21"
+      KCC_REALM_REV: "22"
       # OIDC client secrets — resolved into the realm by $(env:...). Same vars the consumers read.
       GRAFANA_OIDC_CLIENT_SECRET: ${GRAFANA_OIDC_CLIENT_SECRET}
       FORGEJO_OIDC_CLIENT_SECRET: ${FORGEJO_OIDC_CLIENT_SECRET}
-      NETBOOT_OIDC_CLIENT_SECRET: ${NETBOOT_OIDC_CLIENT_SECRET}
+      LABOR_KONSOLE_OIDC_CLIENT_SECRET: ${LABOR_KONSOLE_OIDC_CLIENT_SECRET}
+      CLAUDE_CODE_MCP_CLIENT_SECRET: ${CLAUDE_CODE_MCP_CLIENT_SECRET}
       OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET}
       ZOT_OIDC_CLIENT_SECRET: ${ZOT_OIDC_CLIENT_SECRET}
       PLANE_OIDC_CLIENT_SECRET: ${PLANE_OIDC_CLIENT_SECRET}

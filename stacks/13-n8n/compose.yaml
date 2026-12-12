@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
 
   n8n:
-    image: n8nio/n8n:3.4.1@sha256:95f4fabd308669b35761ccf5b0d0a63526da06135e7e44d19d14694dbfd340be               # = Tag "stable" (27.11.2026); Updates prüft scripts/check-n8n-sso-hook.sh (CI)
+    image: n8nio/n8n:3.6.2@sha256:e6d17232954915cb69d6dbba17286bdb108a427ea31e550e0dc17dbb4f0f6f14               # = Tag "stable" (27.11.2026); Updates prüft scripts/check-n8n-sso-hook.sh (CI)
     environment:
       # --- URLs: Editor unter n8n.lab (nur LAN), Webhook-URLs öffentlich ---
       N8N_HOST: n8n.${LAB_DOMAIN}

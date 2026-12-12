@@ -6,12 +6,12 @@
 # netboot: Ordner mit den Netboot-Dateien, wie ihn die Konsole sieht (/provisioning ist
 #   /mnt/data/provisioning, read-only). "Bereit" heißt: Ordner existiert und ist nicht leer.
 #   Seit M2a ist das der Image-Zwischenspeicher der Konsole (KONSOLE_INSTALL_CACHE); er füllt sich
-#   mit "Image holen" auf der Seite Cluster.
+#   mit "Image herunterladen" auf der Seite Cluster.
 
 basen:
-  - id: rpios-lite
-    name: RPi OS Lite (Debian 13)
-    logo: raspberrypi
+  - id: ubuntu-server
+    name: Ubuntu Server 24.04.5 LTS
+    logo: raspberrypi       # Raspberry-Pi-Image von Ubuntu; ein Ubuntu-Logo liefert die Konsole noch nicht mit
     netboot: /data/install-cache
   - id: talos
     name: Talos Linux
@@ -22,7 +22,7 @@ profile:
     name: k0s
     version: v1.36.7+k0s.0
     logo: k0s
-    basis: rpios-lite
+    basis: ubuntu-server
     rollen: [controller, worker]
   - id: talos
     name: Talos
@@ -37,10 +37,12 @@ nas:
   dienste:
     # check: jede HTTP-Antwort unter 500 innerhalb 3 s zählt als "läuft"; ohne check grau.
     - name: Netboot
-      detail: bootd + dnsmasq (.49)
+      detail: bootd (HTTP, .49)   # prüft nur, dass bootd antwortet; TFTP und dnsmasq nicht
+      check: http://192.168.80.49:8080/
     - name: Garage S3
       check: https://s3.lab.appsfab.org/
     - name: Registry
       check: https://registry.lab.appsfab.org/v2/
+    # Backup bleibt ohne check (grau): Die Konsole kennt den Stand der Litestream-Sicherung nicht.
     - name: Backup
       detail: Litestream → Garage

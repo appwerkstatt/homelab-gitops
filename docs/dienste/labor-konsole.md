@@ -67,6 +67,15 @@ Die Konsole baut Cluster aus dem Katalog-Repo `labor-katalog` (Entwürfe, Profil
 Wo was liegt (alles unter `/mnt/fast/appdata/labor-konsole`): `katalog/` (Checkout), `install-cache/` (Images),
 `ssh/` (Schlüssel), `kubeconfig/` und `build/` (je Cluster). Litestream sichert davon nur `konsole.db`.
 
+## Status für die Homepage
+
+`GET /api/status` liefert nur Zahlen und Zustände (Cluster-Profil, Version, Zustand `aus`/`baut`/`laeuft`/`gestoert`,
+Pis gesamt/online/übernommen, Abweichungen, UniFi). Auth per eigenem Bearer-Token aus `KONSOLE_STATUS_TOKEN_FILE`
+(Compose-Secret aus `LABOR_KONSOLE_STATUS_TOKEN`, 1Password `homelab-labor-konsole/status-token`); ohne Token-Datei
+antwortet der Endpunkt 404, mit falschem Token 401. `homepage-admin` nutzt denselben Wert als
+`HOMEPAGE_VAR_KONSOLE_TOKEN` für das Widget an der Kachel Labor-Konsole. „Online“ heißt: UniFi misst Strom am PoE-Port.
+Bis M2a ist kein Pi einem Cluster zugeordnet, deshalb meldet die API dort immer `aus`.
+
 ## Claude Code als MCP-Client
 
 ```sh

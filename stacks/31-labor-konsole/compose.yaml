@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:7c93dd9ab950   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:97e589efb176   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -46,10 +46,12 @@ services:
       KONSOLE_SSH_KEY_FILE: /data/ssh/konsole_ed25519
       KONSOLE_INSTALL_CACHE: /data/install-cache
       KONSOLE_BUILD_INSTALL_TIMEOUT: 20m   # Ubuntu-Image ist ~2,5x so groß wie RPi OS (Standard 10m)
+      # M2b-1: Flux im gebauten Cluster liest den Katalog mit demselben Lese-Token wie katalog-sync unten.
+      KONSOLE_KATALOG_TOKEN_FILE: /run/secrets/katalog-token
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
-    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key]
+    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key, katalog-token]
     volumes:
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
       - ./profiles.yaml:/config/profiles.yaml:ro

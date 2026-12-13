@@ -73,7 +73,7 @@ services:
   # Gleicher Pfad /data wie in der Konsole, damit der gitdir-Verweis des Checkouts dort auflösbar ist
   # (sonst zeigt die Konsole keinen Katalog-Commit). Läuft als UID der Konsole, legt /data/katalog selbst an.
   katalog-sync:
-    image: registry.k8s.io/git-sync/git-sync:v4.7.1
+    image: registry.k8s.io/git-sync/git-sync:v4.7.1@sha256:c5e1976da735bf0b53979f079a07475d77174c51863cd084e928ff6074480717
     user: "10001:10001"
     network_mode: "service:konsole"
     command:

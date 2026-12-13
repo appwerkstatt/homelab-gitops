@@ -4,7 +4,7 @@ Hier läuft **Zot** (ein Container, `compose.yaml` + `config/zot.json`), **nicht
 ist historisch und bleibt, weil die Arcane-Gitsync-App auf diesen Pfad zeigt (Projekt-Slug `registryzot`,
 Container `registryzot-zot-1`). Umbenennen hieße: Arcane-App neu anlegen, sonst entsteht ein zweites Projekt.
 
-- **Zweck:** private Registry für eigene Images (netboot-console, lab-status, gmb-*). Kein Pull-Through-Cache
+- **Zweck:** private Registry für eigene Images (labor-konsole, labor-bootd, gmb-*). Kein Pull-Through-Cache
   (Docker Hub cached `23-registry-cache`).
 - **Erreichbar:** `https://registry.lab.appsfab.org` (LAN, über Traefik) und NAS-lokal `127.0.0.1:5000`
   (der NAS-Host erreicht Traefik `.48` wegen macvlan-Hairpin nicht).
@@ -31,13 +31,14 @@ Einmaliger Rollout (erledigt 2026-11-21; für einen Neuaufbau):
    ```
    Zot liest das htpasswd beim Start → nach dem Merge Recreate (passiert durch den Deploy).
    Danach `homelab-zot-htpasswd` in 1Password durch die neue Datei ersetzen.
-3. NAS-Pulls (netboot-console `127.0.0.1:5000/...`): In Arcane unter Settings → Container
-   Registries `127.0.0.1:5000` mit User `pull` anlegen (oder auf dem NAS `sudo docker login 127.0.0.1:5000`).
+3. NAS-Pulls (`localhost:5000/library/labor-*`): In Arcane unter Settings → Container
+   Registries **exakt** `localhost:5000` mit User `pull` anlegen (muss zum Image-Präfix in den Stacks passen, sonst
+   findet Arcane keine Credentials; oder auf dem NAS `sudo docker login localhost:5000`).
 4. Cluster (`christian/cluster`, k3s `registries.yaml`): unter `configs:` für
    `registry.lab.appsfab.org` `auth: {username: pull, password: ...}` setzen und auf die Nodes ausrollen
    (k3s neu starten).
 5. Test vor dem Merge: `curl -u pull:… https://registry.lab.appsfab.org/v2/_catalog` → 200.
-   Nach dem Merge: ohne `-u` → 401, und netboot-console bzw. ein Pod mit Zot-Image lässt sich neu pullen.
+   Nach dem Merge: ohne `-u` → 401, und labor-konsole bzw. ein Pod mit Zot-Image lässt sich neu pullen.
 
 Rollback: `"anonymousPolicy": ["read"]` zurück.
 

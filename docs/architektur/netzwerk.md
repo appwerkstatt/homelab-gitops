@@ -6,7 +6,7 @@ Das Heimnetz läuft auf UniFi (Gateway: Cloud Gateway Ultra). Für das Homelab s
 
 | VLAN | Netz | Zweck | Wichtige Adressen |
 |---|---|---|---|
-| 80 „Kubernetes“ | `192.168.80.0/24` | Homelab-Dienste und Cluster | `.1` Gateway · `.30` Mac Studio · `.41–.44` Pi 4 · `.47` Netboot-nginx · `.48` Traefik · `.49` Netboot-dnsmasq · `.50` NAS (`enp3s0`) · `.51–.54` Pi 5 |
+| 80 „Kubernetes“ | `192.168.80.0/24` | Homelab-Dienste und Cluster | `.1` Gateway · `.30` Mac Studio · `.41–.44` Pi 4 · `.47` Labor-Konsole · `.48` Traefik · `.49` Labor-Boot (Proxy-DHCP + bootd) · `.50` NAS (`enp3s0`) · `.51–.54` Pi 5 |
 | 40 „Server“ | `192.168.40.0/24` | Server-Netz, Internet für die Sandbox-VM | `.168` NAS (`enp6s0`) · VM `n8n-sandbox` per DHCP |
 | 10 „Trusted“ | `192.168.10.0/24` | Laptops, Desktop | `.1` Gateway/DNS · Christians Mac |
 
@@ -62,7 +62,7 @@ flowchart TB
   T --- eg[edge-garage] --- garage
   T --- ez[edge-zot] --- zot
   T --- em[edge-mirror] --- regcache[registry-cache]
-  T --- enb[edge-netboot] --- console[netboot-console]
+  T --- v80[vlan80] --- konsole[labor-konsole]
   T --- eh[edge-home] --- homepage
 ```
 
@@ -71,7 +71,7 @@ Bewusste Ausnahmen, jeweils im `compose.yaml` kommentiert:
 | Container | Zusätzliche Netze | Grund |
 |---|---|---|
 | blackbox-exporter | alle `edge-*` mit Backend | probt die Dienste direkt, ohne Traefik |
-| Forgejo | `edge-netboot` | die Netboot-Konsole klont und pusht über `http://forgejo:3000` |
+| labor-konsole | nur `vlan80` statt `edge-*` | bootd ruft `/internal` direkt auf `.47` auf; Traefik erreicht die Konsole im selben macvlan |
 | vmauth | `edge-n8n` | einziger Weg von n8n zu Metriken und Logs: nur Lese-Pfade, nur mit Token ([Rechtekonzept](../sicherheit/rechtekonzept.md#n8n-fur-entwickler)) |
 | Alertmanager | `edge-obs` | ruft den Alert-Erklärer über Traefik (`https://n8n.lab.appsfab.org/webhook/…`), nicht direkt in `edge-n8n` |
 

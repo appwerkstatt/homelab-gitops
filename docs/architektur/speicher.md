@@ -27,13 +27,14 @@ was nicht in der TrueNAS-Konfiguration oder auf den Datenpools steht. Deshalb li
 | `fast/appdata/n8n` | n8n-Daten und -Postgres | Tier 2 + Offsite-Dump |
 | `fast/appdata/plane` | Plane-Postgres, Uploads (MinIO) | Tier 2 + Offsite-Dump + Uploads offsite |
 | `fast/appdata/{vm,loki,grafana,alertmanager,node-exporter}` | Observability | Tier 2 |
+| `fast/appdata/labor-konsole` | Labor-Konsole (SQLite-Ereignis-Log, Litestream → Garage) | Tier 2 |
 | `fast/appdata/garage/meta` | Garage-Metadaten (LMDB) | Tier 2 |
-| `fast/appdata/registry`, `fast/appdata/cloudflared`, `fast/appdata/netboot-console` | Datei-Secrets (htpasswd, Tunnel-Credentials, SSH-Key) | Tier 2 |
+| `fast/appdata/registry`, `fast/appdata/cloudflared` | Datei-Secrets (htpasswd, Tunnel-Credentials) | Tier 2 |
 | `fast/appdata/_secrets` | `restic-b2.env` für das Offsite-Backup | Tier 2 |
 | `data/paperless` | Paperless-Dokumente (`media`, `consume`, `export`) | **Tier 1** + offsite |
 | `data/homes`, `backup/HomeFolders` | Benutzer-Homes | **Tier 1** + offsite |
 | `data/makerlab` | Makerlab-Daten | Tier 2 |
-| `data/provisioning` | Netboot: Images, Seeds, TFTP, `control` | Tier 3 |
+| `data/provisioning` | Pi-Labor: Netboot-Set und Cache (`labor-boot`), Altdaten der früheren Netboot-Konsole | Tier 3 |
 | `data/media` | Medien | Tier 3 |
 | `data/garage` | Garage-Objekte (Cluster-Backups) | **bewusst kein Backup** |
 | `data/harbor/zot` (Ordner, kein Dataset) | Zot-Registry | **bewusst kein Backup**, Images sind neu baubar |

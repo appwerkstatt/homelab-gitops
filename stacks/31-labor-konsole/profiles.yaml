@@ -1,0 +1,48 @@
+# profiles.yaml – Basis-Images, Kubernetes-Distributionen und NAS-Dienste der Labor-Konsole.
+# Die Konsole liest die Datei über KONSOLE_PROFILES. Unbekannte Felder oder ein Tippfehler
+# sind ein Startfehler: Die Konsole startet dann nicht. Vorlage und Feldbeschreibung:
+# docs/profiles.example.yaml im Repo labor-konsole.
+#
+# netboot: Ordner mit den Netboot-Dateien, wie ihn die Konsole sieht (/provisioning ist
+#   /mnt/data/provisioning, read-only). "Bereit" heißt: Ordner existiert und ist nicht leer.
+#   Seit M2a ist das der Image-Zwischenspeicher der Konsole (KONSOLE_INSTALL_CACHE); er füllt sich
+#   mit "Image herunterladen" auf der Seite Cluster.
+
+basen:
+  - id: ubuntu-server
+    name: Ubuntu Server 24.04.5 LTS
+    logo: ubuntu            # mitgeliefert ab Konsole 08d0a17b7248
+    netboot: /data/install-cache
+  - id: talos
+    name: Talos Linux
+    logo: talos
+
+profile:
+  - id: k0s
+    name: k0s
+    version: v1.36.7+k0s.0
+    logo: k0s
+    basis: ubuntu-server
+    rollen: [controller, worker]
+  - id: talos
+    name: Talos
+    version: v1.14
+    logo: talos
+    basis: talos            # bringt sein eigenes OS mit; nur Pi 4
+    rollen: [controller, worker]
+
+nas:
+  name: DXP4800+
+  adresse: 192.168.80.50
+  dienste:
+    # check: jede HTTP-Antwort unter 500 innerhalb 3 s zählt als "läuft"; ohne check grau.
+    - name: Netboot
+      detail: bootd (HTTP, .49)   # prüft nur, dass bootd antwortet; TFTP und dnsmasq nicht
+      check: http://192.168.80.49:8080/
+    - name: Garage S3
+      check: https://s3.lab.appsfab.org/
+    - name: Registry
+      check: https://registry.lab.appsfab.org/v2/
+    # Backup bleibt ohne check (grau): Die Konsole kennt den Stand der Litestream-Sicherung nicht.
+    - name: Backup
+      detail: Litestream → Garage

@@ -4,13 +4,14 @@ name: observability
 
 services:
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.156.0@sha256:da8a90ac0912f16589be2b96a6441a2fca4bca415c83783d972d92e3b5b66970   # neuestes Community-Regular-Release (Stand 2026-05).
+    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20   # neuestes Community-Regular-Release (Stand 2026-05).
     # ACHTUNG: LTS-Patch-Releases (v1.136.x .1+) sind NUR Enterprise-Images -> Community zieht die Regular-Linie; Renovate hält sie aktuell.
     command:
       - -storageDataPath=/storage
       - -retentionPeriod=12                # Monate
       - -promscrape.config=/etc/vm/scrape.yml
       - -promscrape.maxScrapeSize=32MiB    # Sicherheitsnetz: cadvisor-/metrics kann >16MiB sein
+      - -promscrape.configCheckInterval=1m  # scrape.yml neu einlesen: Arcane recreatet nicht, wenn sich nur gemountete Dateien ändern
       - -httpListenAddr=:8428              # remote_write-Ziel + PromQL-API für Grafana & Cluster
     volumes:
       - /mnt/fast/appdata/vm:/storage
@@ -36,7 +37,7 @@ services:
   # series, labels) und nur mit Bearer-Token (1Password homelab-alerting/n8n-obs-read-token, in n8n als
   # Header-Auth-Credential des Owners, nicht mit Membern teilen). Alles andere (Admin-API, Löschen) -> 400/401.
   vmauth:
-    image: victoriametrics/vmauth:v1.156.0@sha256:e4b739ed468de88906550911c03fee2b0da89785679343a006639b8f471df051   # gleiche Linie wie victoriametrics
+    image: victoriametrics/vmauth:v1.158.0@sha256:40858d99ad669061db5ef48863f78d13e02edce45c53dcad0e4101ca8a7b3661   # gleiche Linie wie victoriametrics
     command:
       - -auth.config=/etc/vmauth/auth.yml
       - -httpListenAddr=:8427
@@ -65,7 +66,7 @@ services:
     restart: unless-stopped
 
   alloy:
-    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -80,7 +81,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     environment:
       GF_SERVER_ROOT_URL: https://grafana.${LAB_DOMAIN}
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}

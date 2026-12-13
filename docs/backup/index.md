@@ -30,7 +30,7 @@ flowchart LR
 | **Tier 3** reproduzierbar | `data/provisioning`, `data/media` | 03:00, 1 Woche | nein | nein |
 | **ohne** | `data/garage`, `data/harbor` (Zot), `data/registry-cache`, `fast/vm`, `fast/ix-apps` | – | – | – |
 
-Bewusst ohne Backup: Garage (Cluster-Daten, Cluster wird neu aufgebaut), Zot (Images aus Forgejo neu baubar),
+Bewusst ohne Backup: Garage (Cluster-Daten und die Litestream-Kopie der Labor-Konsole, deren Original in `fast/appdata` liegt), Zot (Images aus Forgejo neu baubar),
 Registry-Cache, Sandbox-VM, App-Engine-Interna. Time Machine bleibt lokal (100-Mbit-Uplink).
 
 ## Nächtlicher Ablauf

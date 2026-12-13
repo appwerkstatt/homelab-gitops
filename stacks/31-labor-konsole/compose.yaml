@@ -52,9 +52,6 @@ services:
       # nicht der Litestream-Key unten. Nur beide zusammen; Endpoint, Region und Bucket stehen im Katalog (umgebung.yaml).
       KONSOLE_S3_KEY_ID_FILE: /run/secrets/cluster-s3-access-key-id
       KONSOLE_S3_SECRET_FILE: /run/secrets/cluster-s3-secret-access-key
-      # NUR FÜR DAS GATE M2b-2: Backups laufen nach 3 Minuten ab statt nach 14 Tagen. Gilt für alle Entwürfe.
-      # Direkt nach dem Cleanup-Test wieder entfernen.
-      KONSOLE_AUFBEWAHRUNG_TEST: 3m
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage

@@ -22,6 +22,14 @@
       "pinDigests": true
     },
     {
+      "description": "Eigene Images aus der NAS-lokalen Zot-Registry (localhost:5000 bzw. 127.0.0.1:5000: Labor-Konsole, labor-bootd) nicht abfragen: Renovate erreicht sie aus GitHub Actions nicht (sonst WARN 'Error obtaining docker token'). Die Tags setzt der jeweilige Image-PR von Hand.",
+      "matchPackageNames": [
+        "localhost:5000/**",
+        "127.0.0.1:5000/**"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Major-Updates nur nach manueller Freigabe (verhindert Überraschungs-Breaks)",
       "matchUpdateTypes": [
         "major"

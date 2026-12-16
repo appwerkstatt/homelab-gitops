@@ -9,6 +9,7 @@
   "statusCheckNames": {
     "minimumReleaseAge": ""
   },
+  "prHourlyLimit": 6,
   "packageRules": [
     {
       "description": "Compose-Images per Digest pinnen (Review 2026-11-28, #7): Tags sind veränderlich, Arcane deployt main sofort. Digest-Updates laufen wie Patches (Automerge nach 3 Tagen). Die lokale Zot-Registry erreicht Renovate nicht.",

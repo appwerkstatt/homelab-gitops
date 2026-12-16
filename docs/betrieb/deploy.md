@@ -79,7 +79,10 @@ Dienst, damit Client und Secret schon existieren.
   SearXNG) wird wie Patch automatisch gemergt. Alle anderen Minors als PR zum Prüfen: Apps mit
   DB-Migration, Datenbanken, Traefik, Grafana, Loki. Die Liste hält `scripts/tests/renovate-automerge-list.sh` fest.
 - **Major** erst nach Freigabe im Dependency-Dashboard.
-- Einmal pro Woche 15 Minuten fürs Dependency-Dashboard (Issue #11) einplanen, sonst staut es sich am PR-Limit.
+- **PR-Limit:** höchstens 6 neue PRs pro Stunde (`prHourlyLimit`, Standard wäre 2). GitHub lässt geplante
+  Renovate-Läufe oft aus (real eher 1–2 statt 4 am Tag); mit 2 stauten sich Updates tagelang unter *Rate-Limited*.
+- Einmal pro Woche 15 Minuten fürs Dependency-Dashboard (Issue #11) einplanen. Die tägliche Prüfung um 7:42
+  (Claude, Thread „Auto-merge safe Renovate PRs daily“) mergt sichere Renovate-PRs und meldet den Rest.
 - **Postgres und Redis**: Majors sind abgeschaltet (Datenmigration nötig, Vorfall 2026-06-05).
 - Gruppen: alle `makeplane/*`-Images gemeinsam, mkdocs-material (Image in `15-doku` und `docs/requirements.txt`)
   gemeinsam. SearXNG und Silo (MinIO-Fork in Plane) haben ein eigenes Versionsschema (Regex).

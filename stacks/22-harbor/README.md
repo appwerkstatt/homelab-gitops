@@ -9,7 +9,7 @@ Container `registryzot-zot-1`). Umbenennen hieße: Arcane-App neu anlegen, sonst
 - **Erreichbar:** `https://registry.lab.appsfab.org` (LAN, über Traefik) und NAS-lokal `127.0.0.1:5000`
   (der NAS-Host erreicht Traefik `.48` wegen macvlan-Hairpin nicht).
 - **Daten:** `/mnt/data/harbor/zot`. **Extras:** UI, Suche, Trivy-CVE-Scan, scrub.
-- **Zugang:** kein anonymer Zugriff. Menschen per Keycloak-SSO (UI) bzw. Zot-API-Key (CLI),
+- **Zugang:** kein anonymer Zugriff (Ausnahme: `library/labor-operator`, siehe unten). Menschen per Keycloak-SSO (UI) bzw. Zot-API-Key (CLI),
   Robots per htpasswd (`/mnt/fast/appdata/registry/htpasswd`, Original als 1Password-Dokument
   `homelab-zot-htpasswd`): `ci` = Push aus CI, `pull` = nur Lesen (NAS über Arcane-Registry-Credentials,
   k3s über `registries.yaml` im Cluster-Repo).
@@ -41,6 +41,11 @@ Einmaliger Rollout (erledigt 2026-11-21; für einen Neuaufbau):
    Nach dem Merge: ohne `-u` → 401, und labor-konsole bzw. ein Pod mit Zot-Image lässt sich neu pullen.
 
 Rollback: `"anonymousPolicy": ["read"]` zurück.
+
+**Ausnahme (2026-12-16):** `library/labor-operator` ist anonym lesbar. Die Labor-Cluster (k0s, Baustein
+`restore-test` aus `labor-katalog`) ziehen das Operator-Image ohne Credentials; das Image enthält nichts
+Geheimes. Der Eintrag wiederholt die Policies von `**`, weil in Zot das längste passende Muster allein gilt.
+Alle anderen Repos bleiben gesperrt. Rollback: Eintrag `library/labor-operator` entfernen.
 
 ## Web-UI-Login über Keycloak (OIDC, #124)
 

@@ -72,7 +72,7 @@ Bewusste Ausnahmen, jeweils im `compose.yaml` kommentiert:
 |---|---|---|
 | blackbox-exporter | alle `edge-*` mit Backend | probt die Dienste direkt, ohne Traefik |
 | labor-konsole | nur `vlan80` statt `edge-*` | bootd ruft `/internal` direkt auf `.47` auf; Traefik erreicht die Konsole im selben macvlan |
-| vmauth | `edge-n8n` | einziger Weg von n8n zu Metriken und Logs: nur Lese-Pfade, nur mit Token ([Rechtekonzept](../sicherheit/rechtekonzept.md#n8n-fur-entwickler)) |
+| vmauth | `edge-n8n`, `edge-obs` | einziger Weg von n8n zu Metriken und Logs (nur Lese-Pfade, nur mit Token) und Schreibzugang der Labor-Cluster unter `obs-write.lab` (nur Schreiben, eigener Token) ([Rechtekonzept](../sicherheit/rechtekonzept.md#n8n-fur-entwickler)) |
 | Alertmanager | `edge-obs` | ruft den Alert-Erklärer über Traefik (`https://n8n.lab.appsfab.org/webhook/…`), nicht direkt in `edge-n8n` |
 
 Die Netze legt **`00-traefik`** an (im Stack selbst `external: true`). Ein neuer Stack braucht deshalb

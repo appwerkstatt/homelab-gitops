@@ -81,7 +81,7 @@ jobs:
           docker run --rm -v /tmp/am:/c:ro --entrypoint amtool "$am" config routes test --config.file=/c/alertmanager.yml --verify.receivers=n8n-alert-explainer,telegram alertname=ServiceDown severity=critical
           docker run --rm -v "$PWD/$cfg:/c:ro" "$bb" --config.file=/c/blackbox.yml --config.check
           va=$(grep -oE 'victoriametrics/vmauth:[^ ]+' stacks/20-observability/compose.yaml)
-          docker run --rm -e N8N_OBS_READ_TOKEN=dummy -v "$PWD/$cfg:/c:ro" "$va" -auth.config=/c/vmauth.yml -dryRun
+          docker run --rm -e N8N_OBS_READ_TOKEN=dummy -e LABOR_OBS_WRITE_TOKEN=dummy -v "$PWD/$cfg:/c:ro" "$va" -auth.config=/c/vmauth.yml -dryRun
           al=$(grep -oE 'grafana/alloy:[^ ]+' stacks/20-observability/compose.yaml)
           docker run --rm -v "$PWD/$cfg:/c:ro" "$al" fmt /c/config.alloy >/dev/null
           lk=$(grep -oE 'grafana/loki:[^ ]+' stacks/20-observability/compose.yaml)

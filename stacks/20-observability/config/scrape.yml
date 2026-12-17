@@ -1,5 +1,5 @@
 # VictoriaMetrics promscrape-Config (Prometheus-Format). Scrapt lokale Exporter.
-# Cluster-Metriken kommen zusätzlich per remote_write an :8428/api/v1/write.
+# Metriken der Labor-Cluster landen NICHT hier, sondern per remote_write (vmauth, obs-write.lab) in vm-labor.
 global:
   scrape_interval: 30s
 scrape_configs:
@@ -12,6 +12,9 @@ scrape_configs:
   - job_name: cadvisor
     static_configs:
       - targets: ["cadvisor:8080"]
+  - job_name: vm-labor          # nur ihr eigener Zustand (up, RAM, Serien); TargetDown greift
+    static_configs:
+      - targets: ["vm-labor:8428"]
   - job_name: vmalert
     static_configs:
       - targets: ["vmalert:8880"]

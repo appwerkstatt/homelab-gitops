@@ -11,6 +11,7 @@ users:
   # Labor-Cluster (Baustein monitoring in labor-katalog): nur schreiben. Metriken nach vm-labor, Logs nach Loki.
   # %{LABOR_OBS_WRITE_TOKEN} aus 1Password homelab-alerting/labor-obs-write-token; dieselbe Datei liest die Konsole
   # (KONSOLE_OBS_TOKEN_FILE). max_concurrent_requests begrenzt, was ein Cluster gleichzeitig schicken kann.
+  # Muss sich vom Lese-Token unterscheiden, sonst startet vmauth nicht (duplicate auth token).
   - bearer_token: "%{LABOR_OBS_WRITE_TOKEN}"
     max_concurrent_requests: 8
     url_map:

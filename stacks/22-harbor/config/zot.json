@@ -1,5 +1,22 @@
 {
-  "storage": { "rootDirectory": "/var/lib/registry" },
+  "storage": {
+    "rootDirectory": "/var/lib/registry",
+    "gc": true,
+    "gcDelay": "1h",
+    "gcInterval": "24h",
+    "retention": {
+      "dryRun": false,
+      "delay": "24h",
+      "policies": [
+        {
+          "repositories": ["**"],
+          "deleteReferrers": true,
+          "deleteUntagged": true,
+          "keepTags": [{ "mostRecentlyPushedCount": 10, "pulledWithin": "720h" }]
+        }
+      ]
+    }
+  },
   "http": {
     "address": "0.0.0.0",
     "port": "5000",

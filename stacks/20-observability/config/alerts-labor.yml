@@ -14,7 +14,9 @@ groups:
           summary: "[{{ $labels.cluster }}] nicht alarmbereit (Aufbau/Abbau/Abgleich, Einschwingzeit oder Ruhe)"
 
       - alert: LaborKonsoleStumm
-        expr: absent(up{job="konsole"} == 1)
+        # Nicht über up: Liefert /metrics eine Login- oder Fehlerseite mit 200, ist up trotzdem 1.
+        # Fehlt die Steuer-Metrik, gilt kein Cluster als ruhig und auch nichts als alarmbereit.
+        expr: absent(labor_cluster_alarmbereit)
         for: 10m
         labels: { severity: warning, cluster: konsole }
         annotations:

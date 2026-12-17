@@ -194,7 +194,7 @@
       "description": "Nodes mit Ready=true.",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 0,
@@ -206,7 +206,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "sum(kube_node_status_condition{cluster=\"$cluster\",aufbau=~\"$aufbau\",condition=\"Ready\",status=\"true\"}) or vector(0)",
           "refId": "A",
@@ -254,7 +254,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 3,
@@ -266,7 +266,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "sum(kube_node_status_condition{cluster=\"$cluster\",aufbau=~\"$aufbau\",condition=\"Ready\",status!=\"true\"}) or vector(0)",
           "refId": "A",
@@ -321,7 +321,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 6,
@@ -333,7 +333,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "sum(kube_pod_status_phase{cluster=\"$cluster\",aufbau=~\"$aufbau\",phase=\"Running\"})",
           "refId": "A",
@@ -381,7 +381,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 9,
@@ -393,7 +393,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "sum(kube_pod_status_phase{cluster=\"$cluster\",aufbau=~\"$aufbau\",phase=~\"Pending|Failed|Unknown\"}) or vector(0)",
           "refId": "A",
@@ -452,7 +452,7 @@
       "description": "Container in Waiting (z. B. CrashLoopBackOff, ImagePullBackOff).",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 12,
@@ -464,7 +464,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "count(kube_pod_container_status_waiting_reason{cluster=\"$cluster\",aufbau=~\"$aufbau\"} == 1) or vector(0)",
           "refId": "A",
@@ -519,7 +519,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 15,
@@ -531,7 +531,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "sum(increase(kube_pod_container_status_restarts_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[1h])) or vector(0)",
           "refId": "A",
@@ -591,7 +591,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 18,
@@ -603,7 +603,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "1 - avg(rate(node_cpu_seconds_total{cluster=\"$cluster\",aufbau=~\"$aufbau\",node=~\"$node\",mode=\"idle\"}[$__rate_interval]))",
           "refId": "A",
@@ -664,7 +664,7 @@
       "description": "",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 21,
@@ -676,7 +676,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "1 - sum(node_memory_MemAvailable_bytes{cluster=\"$cluster\",aufbau=~\"$aufbau\",node=~\"$node\"}) / sum(node_memory_MemTotal_bytes{cluster=\"$cluster\",aufbau=~\"$aufbau\",node=~\"$node\"})",
           "refId": "A",
@@ -1733,7 +1733,7 @@
       "description": "Exporter jeder CloudNativePG-Instanz meldet die Datenbank als erreichbar.",
       "datasource": {
         "type": "prometheus",
-        "uid": "victoriametrics"
+        "uid": "victoriametrics-labor"
       },
       "gridPos": {
         "x": 8,
@@ -1745,7 +1745,7 @@
         {
           "datasource": {
             "type": "prometheus",
-            "uid": "victoriametrics"
+            "uid": "victoriametrics-labor"
           },
           "expr": "sum(cnpg_collector_up{aufbau=~\"$aufbau\"}) or vector(0)",
           "refId": "A",

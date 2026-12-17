@@ -154,7 +154,7 @@ class Dash:
     # --- häufige Panel-Typen ---
     def stat(self, title, expr, w=3, h=4, *, legend="", graph=True, colormode="value", calc="lastNotNull",
              text="auto", **kw):
-        return self.panel("stat", title, [q(expr, legend, instant=not graph)], w, h, options={
+        return self.panel("stat", title, [q(expr, legend, instant=not graph, ds=kw.get("ds", VM))], w, h, options={
             "reduceOptions": {"calcs": [calc], "fields": "", "values": False},
             "colorMode": colormode, "graphMode": "area" if graph else "none",
             "justifyMode": "auto", "textMode": text, "orientation": "auto",
@@ -676,21 +676,21 @@ def labor_cluster():
              tags=["labor", "kubernetes"], variables=variables, time="now-3h")
 
     d.stat("Nodes Ready", f'sum(kube_node_status_condition{{{LC},condition="Ready",status="true"}}) or vector(0)',
-           graph=False, th=steps("blue"), desc="Nodes mit Ready=true.")
+           graph=False, th=steps("blue"), desc="Nodes mit Ready=true.", ds=VML)
     d.stat("Nodes NotReady", f'sum(kube_node_status_condition{{{LC},condition="Ready",status!="true"}}) or vector(0)',
-           graph=False, th=steps("green", 1, "red"), color="thresholds")
-    d.stat("Pods Running", f'sum(kube_pod_status_phase{{{LC},phase="Running"}})', graph=False, th=steps("blue"))
+           graph=False, th=steps("green", 1, "red"), color="thresholds", ds=VML)
+    d.stat("Pods Running", f'sum(kube_pod_status_phase{{{LC},phase="Running"}})', graph=False, th=steps("blue"), ds=VML)
     d.stat("Pods Pending/Failed", f'sum(kube_pod_status_phase{{{LC},phase=~"Pending|Failed|Unknown"}}) or vector(0)',
-           graph=False, th=steps("green", 1, "orange", 3, "red"), color="thresholds")
+           graph=False, th=steps("green", 1, "orange", 3, "red"), color="thresholds", ds=VML)
     d.stat("Container wartend", f"count(kube_pod_container_status_waiting_reason{{{LC}}} == 1) or vector(0)",
            graph=False, th=steps("green", 1, "orange"), color="thresholds",
-           desc="Container in Waiting (z. B. CrashLoopBackOff, ImagePullBackOff).")
+           desc="Container in Waiting (z. B. CrashLoopBackOff, ImagePullBackOff).", ds=VML)
     d.stat("Restarts (1 h)", f"sum(increase(kube_pod_container_status_restarts_total{{{LC}}}[1h])) or vector(0)",
-           graph=False, decimals=0, th=steps("green", 1, "orange", 5, "red"), color="thresholds")
+           graph=False, decimals=0, th=steps("green", 1, "orange", 5, "red"), color="thresholds", ds=VML)
     d.stat("CPU Cluster", f'1 - avg(rate(node_cpu_seconds_total{{{LN},mode="idle"}}[$__rate_interval]))',
-           unit="percentunit", decimals=1, th=steps("green", 0.7, "orange", 0.9, "red"), color="thresholds")
+           unit="percentunit", decimals=1, th=steps("green", 0.7, "orange", 0.9, "red"), color="thresholds", ds=VML)
     d.stat("RAM Cluster", f"1 - sum(node_memory_MemAvailable_bytes{{{LN}}}) / sum(node_memory_MemTotal_bytes{{{LN}}})",
-           unit="percentunit", decimals=1, th=steps("green", 0.8, "orange", 0.9, "red"), color="thresholds")
+           unit="percentunit", decimals=1, th=steps("green", 0.8, "orange", 0.9, "red"), color="thresholds", ds=VML)
 
     d.row("Nodes")
     d.timeseries("CPU je Node", [q(f'1 - avg by (node) (rate(node_cpu_seconds_total{{{LN},mode="idle"}}[$__rate_interval]))',
@@ -755,7 +755,7 @@ def labor_cluster():
         ds=VML, unit="percentunit", minv=0, maxv=1, th=steps("green", 0.8, "orange", 0.9, "red"), w=8,
         desc="Nur gemountete Volumes (kubelet meldet sie).")
     d.stat("CNPG-Instanzen up", f"sum(cnpg_collector_up{{{LDB}}}) or vector(0)", w=4, h=8, graph=False,
-           th=steps("blue"), desc="Exporter jeder CloudNativePG-Instanz meldet die Datenbank als erreichbar.")
+           th=steps("blue"), desc="Exporter jeder CloudNativePG-Instanz meldet die Datenbank als erreichbar.", ds=VML)
     d.bargauge("Alter letztes Backup", [q(
         f"time() - max by (namespace) (cnpg_collector_last_available_backup_timestamp{{{LDB}}} > 0)", "{{namespace}}", ds=VML)],
         ds=VML, unit="s", th=steps("green", 36 * 3600, "orange", 72 * 3600, "red"), w=6, h=8)

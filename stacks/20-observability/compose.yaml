@@ -142,7 +142,18 @@ services:
       - traefik.http.routers.grafana.rule=Host(`grafana.${LAB_DOMAIN}`)
       - traefik.http.routers.grafana.entrypoints=websecure
       - traefik.http.routers.grafana.tls.certresolver=le
+      - traefik.http.routers.grafana.service=grafana
       - traefik.http.services.grafana.loadbalancer.server.port=3000
+      # Rückfall für obs-write: Ist vmauth gestoppt, entfernt Traefik dessen Router und antwortete bisher 404.
+      # Alloy in den Labor-Clustern hält 404 für endgültig und verwirft die Daten (Gate Monitoring-2, Befund 1).
+      # Dieser Router mit niedrigster Priorität zeigt auf einen geschlossenen Port, Traefik antwortet dann 502,
+      # und Alloy wiederholt (WAL bzw. Backoff). Hängt an Grafana, weil das im selben Netz edge-obs immer läuft.
+      - traefik.http.routers.obs-write-fallback.rule=Host(`obs-write.${LAB_DOMAIN}`)
+      - traefik.http.routers.obs-write-fallback.priority=1
+      - traefik.http.routers.obs-write-fallback.entrypoints=websecure
+      - traefik.http.routers.obs-write-fallback.tls.certresolver=le
+      - traefik.http.routers.obs-write-fallback.service=obs-write-fallback
+      - traefik.http.services.obs-write-fallback.loadbalancer.server.port=1
     networks: [edge-obs, obs]
     restart: unless-stopped
 

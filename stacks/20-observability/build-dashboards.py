@@ -692,6 +692,22 @@ def labor_cluster():
     d.stat("RAM Cluster", f"1 - sum(node_memory_MemAvailable_bytes{{{LN}}}) / sum(node_memory_MemTotal_bytes{{{LN}}})",
            unit="percentunit", decimals=1, th=steps("green", 0.8, "orange", 0.9, "red"), color="thresholds", ds=VML)
 
+    d.row("Alarme")
+    d.stat("Alarmbereit", 'max(labor_cluster_alarmbereit{cluster="$cluster"})', w=4, h=6, graph=False,
+           colormode="background", ds=VML, nodata="Konsole meldet nichts",
+           mappings=[{"type": "value", "options": {
+               "1": {"text": "ja", "color": "green", "index": 0},
+               "0": {"text": "ruhig", "color": "blue", "index": 1}}}],
+           desc="Von der Labor-Konsole (/metrics): 0 während Aufbau, Abbau, Abgleich, gesetzter Ruhe und "
+                "10 min danach. Dann hemmt LaborRuhig alle Labor-Alerts dieses Clusters.")
+    d.panel("table", "Aktive Labor-Alerts", [q(
+        'max by (alertname, severity, namespace, node, pod, persistentvolumeclaim) '
+        '(ALERTS{alertstate="firing",cluster="$cluster",alertname!~"Watchdog|LaborRuhig"})',
+        instant=True, fmt="table", ds=VML)], 20, 6, ds=VML, nodata="keine",
+        options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False}},
+        transformations=[{"id": "organize", "options": {"excludeByName": {"Time": True, "Value": True}}}],
+        desc="Aus vmalert-labor (Regeln alerts-labor.yml). Ohne LaborRuhig; der steht oben als „ruhig“.")
+
     d.row("Nodes")
     d.timeseries("CPU je Node", [q(f'1 - avg by (node) (rate(node_cpu_seconds_total{{{LN},mode="idle"}}[$__rate_interval]))',
                                    "{{node}}", ds=VML)], ds=VML, unit="percentunit", minv=0, maxv=1, w=8)

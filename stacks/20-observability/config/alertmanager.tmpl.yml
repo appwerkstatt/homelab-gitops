@@ -7,6 +7,18 @@ route:
   group_interval: 5m
   repeat_interval: 12h
   routes:
+    # Labor-Cluster (vmalert-labor setzt quelle=labor): eigener Ast, gruppiert je Cluster.
+    # LaborRuhig (Aufbau/Abbau/Abgleich/Ruhe in der Konsole) geht ins Leere und hemmt nur (siehe inhibit_rules).
+    - matchers: [quelle="labor"]
+      receiver: telegram
+      group_by: [alertname, cluster]
+      routes:
+        - matchers: [alertname="LaborRuhig"]
+          receiver: "null"
+        - matchers: [severity=~"warning|critical"]
+          receiver: n8n-alert-explainer
+          continue: true
+        - receiver: telegram
     # Watchdog (immer aktiv) nur an healthchecks.io, alle 5 min; kein continue -> nie Telegram/n8n.
     - matchers: [alertname="Watchdog"]
       receiver: healthchecks
@@ -30,8 +42,21 @@ inhibit_rules:
   - source_matchers: [alertname="TargetDown"]
     target_matchers: [alertname="ServiceDown"]
     equal: [instance]
+  # Labor: Während die Konsole einen Cluster ruhig stellt, keine Labor-Alerts dieses Clusters
+  - source_matchers: [alertname="LaborRuhig"]
+    target_matchers: [quelle="labor", alertname!="LaborRuhig"]
+    equal: [cluster]
+  # Labor: Node weg erklärt CrashLoop/unvollständige Workloads im selben Cluster
+  - source_matchers: [alertname="LaborNodeNotReady"]
+    target_matchers: [alertname=~"LaborPodCrashLoop|LaborWorkloadUnvollstaendig"]
+    equal: [cluster]
+  # Labor: Ist die Konsole selbst per Probe down, nicht zusätzlich LaborKonsoleStumm melden
+  - source_matchers: [alertname="ServiceDown", job="probe-konsole"]
+    target_matchers: [alertname="LaborKonsoleStumm"]
 
 receivers:
+  - name: "null"
+
   - name: telegram
     telegram_configs:
       - bot_token: "__TELEGRAM_BOT_TOKEN__"
@@ -39,7 +64,7 @@ receivers:
         parse_mode: HTML
         send_resolved: true
         message: |-
-          {{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} <b>{{ .CommonLabels.alertname }}</b>{{ if eq .Status "resolved" }} (resolved){{ end }}
+          {{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} {{ if .CommonLabels.cluster }}[{{ .CommonLabels.cluster }}] {{ end }}<b>{{ .CommonLabels.alertname }}</b>{{ if eq .Status "resolved" }} (resolved){{ end }}
           {{ range .Alerts }}• {{ .Annotations.summary }}
           {{ end }}
 

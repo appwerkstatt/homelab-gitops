@@ -732,7 +732,7 @@
     },
     {
       "type": "row",
-      "title": "Nodes",
+      "title": "Alarme",
       "id": 9,
       "collapsed": false,
       "gridPos": {
@@ -745,6 +745,143 @@
     },
     {
       "id": 10,
+      "type": "stat",
+      "title": "Alarmbereit",
+      "description": "Von der Labor-Konsole (/metrics): 0 während Aufbau, Abbau, Abgleich, gesetzter Ruhe und 10 min danach. Dann hemmt LaborRuhig alle Labor-Alerts dieses Clusters.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics-labor"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 4,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics-labor"
+          },
+          "expr": "max(labor_cluster_alarmbereit{cluster=\"$cluster\"})",
+          "refId": "A",
+          "editorMode": "code",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": {
+                  "text": "ja",
+                  "color": "green",
+                  "index": 0
+                },
+                "0": {
+                  "text": "ruhig",
+                  "color": "blue",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "Konsole meldet nichts"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Aktive Labor-Alerts",
+      "description": "Aus vmalert-labor (Regeln alerts-labor.yml). Ohne LaborRuhig; der steht oben als „ruhig“.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics-labor"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 5,
+        "w": 20,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics-labor"
+          },
+          "expr": "max by (alertname, severity, namespace, node, pod, persistentvolumeclaim) (ALERTS{alertstate=\"firing\",cluster=\"$cluster\",alertname!~\"Watchdog|LaborRuhig\"})",
+          "refId": "A",
+          "editorMode": "code",
+          "legendFormat": "__auto",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "keine"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Nodes",
+      "id": 12,
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 11,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 13,
       "type": "timeseries",
       "title": "CPU je Node",
       "description": "",
@@ -754,7 +891,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -812,7 +949,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 14,
       "type": "timeseries",
       "title": "RAM je Node",
       "description": "",
@@ -822,7 +959,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 5,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -880,7 +1017,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 15,
       "type": "timeseries",
       "title": "Temperatur (SoC)",
       "description": "Pi 5 drosselt ab etwa 80–85 °C.",
@@ -890,7 +1027,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 5,
+        "y": 12,
         "w": 8,
         "h": 8
       },
@@ -946,7 +1083,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 16,
       "type": "timeseries",
       "title": "Load (1 min)",
       "description": "",
@@ -956,7 +1093,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -1012,7 +1149,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 17,
       "type": "timeseries",
       "title": "Netz je Node",
       "description": "Raus nach unten. Ohne Pod-Interfaces.",
@@ -1022,7 +1159,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 13,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -1090,7 +1227,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 18,
       "type": "timeseries",
       "title": "Platte belegt (/)",
       "description": "",
@@ -1100,7 +1237,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 13,
+        "y": 20,
         "w": 8,
         "h": 8
       },
@@ -1158,7 +1295,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 19,
       "type": "timeseries",
       "title": "Platten-Auslastung (I/O-Zeit)",
       "description": "Anteil der Zeit, in der die Platte beschäftigt war. Longhorn-Replikation zeigt sich hier.",
@@ -1168,7 +1305,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -1226,7 +1363,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 20,
       "type": "timeseries",
       "title": "Pressure (Wartezeit)",
       "description": "PSI: Anteil der Zeit, in der Prozesse auf CPU, RAM oder I/O warten.",
@@ -1236,7 +1373,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 28,
         "w": 12,
         "h": 8
       },
@@ -1318,18 +1455,18 @@
     {
       "type": "row",
       "title": "Workloads",
-      "id": 18,
+      "id": 21,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 36,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 19,
+      "id": 22,
       "type": "timeseries",
       "title": "CPU je Namespace",
       "description": "In CPU-Kernen.",
@@ -1339,7 +1476,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -1395,7 +1532,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 23,
       "type": "timeseries",
       "title": "RAM je Namespace",
       "description": "",
@@ -1405,7 +1542,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -1461,7 +1598,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 24,
       "type": "table",
       "title": "Workloads mit fehlenden Replikas",
       "description": "",
@@ -1471,7 +1608,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 45,
         "w": 12,
         "h": 8
       },
@@ -1521,7 +1658,7 @@
       ]
     },
     {
-      "id": 22,
+      "id": 25,
       "type": "table",
       "title": "Wartende Container",
       "description": "",
@@ -1531,7 +1668,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 38,
+        "y": 45,
         "w": 12,
         "h": 8
       },
@@ -1576,7 +1713,7 @@
       ]
     },
     {
-      "id": 23,
+      "id": 26,
       "type": "timeseries",
       "title": "Restarts je Pod",
       "description": "",
@@ -1586,7 +1723,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 53,
         "w": 24,
         "h": 6
       },
@@ -1644,18 +1781,18 @@
     {
       "type": "row",
       "title": "Storage & Datenbanken",
-      "id": 24,
+      "id": 27,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 52,
+        "y": 59,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 25,
+      "id": 28,
       "type": "bargauge",
       "title": "PVC belegt",
       "description": "Nur gemountete Volumes (kubelet meldet sie).",
@@ -1665,7 +1802,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 60,
         "w": 8,
         "h": 8
       },
@@ -1727,7 +1864,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 29,
       "type": "stat",
       "title": "CNPG-Instanzen up",
       "description": "Exporter jeder CloudNativePG-Instanz meldet die Datenbank als erreichbar.",
@@ -1737,7 +1874,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 53,
+        "y": 60,
         "w": 4,
         "h": 8
       },
@@ -1787,7 +1924,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 30,
       "type": "bargauge",
       "title": "Alter letztes Backup",
       "description": "",
@@ -1797,7 +1934,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 53,
+        "y": 60,
         "w": 6,
         "h": 8
       },
@@ -1857,7 +1994,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 31,
       "type": "timeseries",
       "title": "Replikations-Lag",
       "description": "",
@@ -1867,7 +2004,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 53,
+        "y": 60,
         "w": 6,
         "h": 8
       },
@@ -1923,7 +2060,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 32,
       "type": "timeseries",
       "title": "Datenbankgröße",
       "description": "",
@@ -1933,7 +2070,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 68,
         "w": 12,
         "h": 7
       },
@@ -1989,7 +2126,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 33,
       "type": "timeseries",
       "title": "Verbindungen",
       "description": "",
@@ -1999,7 +2136,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 61,
+        "y": 68,
         "w": 12,
         "h": 7
       },
@@ -2057,18 +2194,18 @@
     {
       "type": "row",
       "title": "Logs",
-      "id": 31,
+      "id": 34,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 75,
         "w": 24,
         "h": 1
       },
       "panels": []
     },
     {
-      "id": 32,
+      "id": 35,
       "type": "timeseries",
       "title": "Logvolumen je Namespace",
       "description": "",
@@ -2078,7 +2215,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 69,
+        "y": 76,
         "w": 16,
         "h": 7
       },
@@ -2133,7 +2270,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 36,
       "type": "bargauge",
       "title": "Fehler je Pod (Zeitraum)",
       "description": "Zeilen mit error/fatal/panic/exception, grobe Heuristik.",
@@ -2143,7 +2280,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 69,
+        "y": 76,
         "w": 8,
         "h": 7
       },
@@ -2222,7 +2359,7 @@
       ]
     },
     {
-      "id": 34,
+      "id": 37,
       "type": "logs",
       "title": "Logs",
       "description": "Neueste oben. Aufklappen zeigt node, pod, container.",
@@ -2232,7 +2369,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 76,
+        "y": 83,
         "w": 24,
         "h": 16
       },

@@ -21,6 +21,7 @@
 | Alloy (+ socket-proxy-logs) | schickt alle Container-Logs des NAS nach Loki |
 | Grafana | Dashboards und Explore |
 | vmalert | wertet `config/alerts.yml` aus |
+| vm-labor, vmalert-labor | Metriken der Labor-Cluster (3 Monate) und deren Regeln `config/alerts-labor.yml`; vm-labor scrapt dazu `/metrics` der Labor-Konsole |
 | Loki-Ruler | wertet Log-Regeln aus (`config/loki-rules/fake/`) |
 | Alertmanager | gruppiert und schickt an Telegram und an den n8n-Alert-Erklärer |
 

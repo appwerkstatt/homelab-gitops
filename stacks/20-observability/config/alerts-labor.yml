@@ -1,0 +1,78 @@
+# vmalert-labor (Monitoring-3): Alerts der Labor-Cluster gegen vm-labor. Jeder Alert bekommt per
+# -external.label quelle=labor; der Alertmanager routet sie getrennt von den NAS-Alerts.
+# Stummschalten: Die Regeln sind ungegatet. LaborRuhig feuert, solange die Konsole einen Cluster nicht als
+# alarmbereit führt (Aufbau/Abbau/Abgleich läuft, Einschwingzeit 10 min, Ruhe gesetzt, kein Aufbau), und
+# unterdrückt im Alertmanager alle Labor-Alerts mit gleichem cluster. So gibt es bei Ruhe oder Abbau auch
+# kein falsches "resolved". Labels cluster und aufbau setzt Alloy im Baustein monitoring (externe Labels).
+groups:
+  - name: labor-steuerung
+    rules:
+      - alert: LaborRuhig
+        expr: min by (cluster, aufbau) (min_over_time(labor_cluster_alarmbereit[5m])) == 0
+        labels: { severity: none }
+        annotations:
+          summary: "[{{ $labels.cluster }}] nicht alarmbereit (Aufbau/Abbau/Abgleich, Einschwingzeit oder Ruhe)"
+
+      - alert: LaborKonsoleStumm
+        expr: absent(up{job="konsole"} == 1)
+        for: 10m
+        labels: { severity: warning, cluster: konsole }
+        annotations:
+          summary: "[konsole] vm-labor bekommt seit 10 min keine Steuer-Metrik von der Konsole (/metrics oder Token)"
+
+  - name: labor-cluster
+    rules:
+      - alert: LaborNodeNotReady
+        expr: max by (cluster, aufbau, node) (kube_node_status_condition{condition="Ready",status="true"}) == 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "[{{ $labels.cluster }}] Node {{ $labels.node }} seit 10 min nicht Ready"
+
+      # for länger als bei NodeNotReady, damit dessen Inhibit bei einem Node-Ausfall zuerst steht.
+      - alert: LaborPodCrashLoop
+        expr: >-
+          max by (cluster, aufbau, namespace, pod, container, reason) (max_over_time(kube_pod_container_status_waiting_reason{reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError"}[5m])) == 1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) hängt in {{ $labels.reason }}"
+
+      - alert: LaborWorkloadUnvollstaendig
+        expr: >-
+          (sum by (cluster, aufbau, namespace, deployment) (kube_deployment_spec_replicas) - sum by (cluster, aufbau, namespace, deployment) (kube_deployment_status_replicas_available) > 0)
+          or (sum by (cluster, aufbau, namespace, statefulset) (kube_statefulset_replicas) - sum by (cluster, aufbau, namespace, statefulset) (kube_statefulset_status_replicas_ready) > 0)
+          or (sum by (cluster, aufbau, namespace, daemonset) (kube_daemonset_status_desired_number_scheduled) - sum by (cluster, aufbau, namespace, daemonset) (kube_daemonset_status_number_ready) > 0)
+        for: 20m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] {{ $labels.namespace }}/{{ $labels.deployment }}{{ $labels.statefulset }}{{ $labels.daemonset }}: {{ $value }} Replika(s) fehlen seit 20 min"
+
+      - alert: LaborPVCFast
+        expr: >-
+          max by (cluster, aufbau, namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) > 0.85
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} zu {{ $value | humanizePercentage }} voll"
+
+      # CNPG-Metriken tragen ein eigenes Label cluster (Postgres-Cluster); das externe Label greift dort nicht.
+      # Deshalb über aufbau (Konsole zählt Aufbauten global) den Labor-Cluster aus der Steuer-Metrik holen.
+      # Erst nach dem ersten Backup (Zeitstempel > 0), sonst feuert jeder frische Aufbau.
+      - alert: LaborBackupAlt
+        expr: >-
+          (time() - max by (aufbau, namespace) (cnpg_collector_last_available_backup_timestamp > 0) > 36*3600)
+          * on (aufbau) group_left (cluster) max by (aufbau, cluster) (labor_cluster_alarmbereit)
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] letztes Postgres-Backup in {{ $labels.namespace }} ist {{ $value | humanizeDuration }} alt"
+
+      - alert: LaborTelemetrieStumm
+        expr: >-
+          max by (cluster, aufbau) (labor_cluster_alarmbereit{aufbau!=""})
+          unless on (cluster, aufbau) count by (cluster, aufbau) (up{job="node"} == 1)
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] Aufbau {{ $labels.aufbau }} steht, aber seit 15 min kommen keine Node-Metriken an (Alloy, vmauth?)"

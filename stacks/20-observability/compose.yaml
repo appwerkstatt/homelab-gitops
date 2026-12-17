@@ -31,9 +31,14 @@ services:
       - -retentionPeriod=3                 # Monate; jeder Aufbau bringt neue Serien (Label aufbau)
       - -httpListenAddr=:8428
       - -search.maxUniqueTimeseries=200000 # Schutz bei zu vielen Serien aus einem Aufbau
+      # Monitoring-3: scrapt nur die Steuer-Metrik der Konsole (labor_cluster_alarmbereit), über Traefik in edge-obs.
+      - -promscrape.config=/etc/vm/scrape-labor.yml
+      - -promscrape.configCheckInterval=1m   # Arcane erstellt bei reinen Dateiänderungen nicht neu
     volumes:
       - /mnt/fast/appdata/vm-labor:/storage
-    networks: [obs]
+      - ./config/scrape-labor.yml:/etc/vm/scrape-labor.yml:ro
+    secrets: [konsole-status-token]
+    networks: [obs, edge-obs]
     mem_limit: 512m
     restart: unless-stopped
 
@@ -215,6 +220,27 @@ services:
     mem_limit: 128m
     restart: unless-stopped
 
+  # Monitoring-3: Alerts der Labor-Cluster. Eigene Instanz, weil vmalert nur eine Datenquelle kennt.
+  # Jeder Alert trägt quelle=labor; der Alertmanager routet und stummschaltet sie getrennt (LaborRuhig).
+  vmalert-labor:
+    image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd      # wie vmalert
+    command:
+      - -datasource.url=http://vm-labor:8428
+      - -remoteWrite.url=http://vm-labor:8428   # ALERTS-Serie in vm-labor (Dashboard „Labor · Cluster“)
+      - -remoteRead.url=http://vm-labor:8428
+      - -notifier.url=http://alertmanager:9093
+      - -rule=/etc/vmalert/alerts-labor.yml
+      - -evaluationInterval=1m
+      - -configCheckInterval=1m
+      - -external.label=quelle=labor
+      - -external.url=https://grafana.${LAB_DOMAIN}
+    volumes:
+      - ./config/alerts-labor.yml:/etc/vmalert/alerts-labor.yml:ro
+    networks: [obs]
+    depends_on: [vm-labor, alertmanager]
+    mem_limit: 128m
+    restart: unless-stopped
+
   alertmanager:
     image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36             # busybox-Variante (sh nötig fürs Rendern unten)
     # Alertmanager kann keine Env-Variablen in der Config -> beim Start aus dem Template rendern.
@@ -267,6 +293,10 @@ services:
   #   networks: [obs, edge-obs]
   #   mem_limit: 256m
   #   restart: unless-stopped
+
+secrets:
+  # Monitoring-3: Lese-Token der Konsole (/metrics, /api/status), derselbe wie in 31-labor-konsole.
+  konsole-status-token: {environment: LABOR_KONSOLE_STATUS_TOKEN}
 
 networks:
   edge-obs:

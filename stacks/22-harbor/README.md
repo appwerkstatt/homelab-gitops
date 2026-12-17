@@ -14,6 +14,12 @@ Container `registryzot-zot-1`). Umbenennen hieße: Arcane-App neu anlegen, sonst
   `homelab-zot-htpasswd`): `ci` = Push aus CI, `pull` = nur Lesen (NAS über Arcane-Registry-Credentials,
   k3s über `registries.yaml` im Cluster-Repo).
 - **Monitoring:** blackbox-Probe `probe-registry` (`/v2/` → 401 = lebt).
+- **Speicher-Grenze (Retention, 2026-12):** CI pusht bei jedem Merge ein neues Git-SHA-Tag, ohne Aufräumen
+  wächst `data/harbor/zot` endlos (Ordner, kein Dataset, also keine Quota). `zot.json` → `storage.retention`
+  behält pro Repo die **10 zuletzt gepushten Tags** plus jedes Tag, das in den **letzten 30 Tagen gepullt**
+  wurde; der Rest und untagged Manifeste (nach 24 h) werden gelöscht, `gc` gibt die Blobs danach frei
+  (alle 24 h). Ältere Tags sind aus Forgejo neu baubar. Was gelöscht wird, steht im Zot-Log
+  (`module=retention`, `decision=delete`). Probelauf: `"dryRun": true`, dann nur loggen.
 
 ## Pflicht-Login für Lesen (seit 2026-11, #123)
 

@@ -9,6 +9,9 @@
 | **Backup** | **bewusst keins**: die Images sind aus Forgejo neu baubar |
 | **Quelle** | [`stacks/22-harbor/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/22-harbor) |
 
+**Aufräumen:** Retention in `zot.json` behält pro Repo die 10 neuesten Tags plus alles, was in den letzten
+30 Tagen gepullt wurde; der Rest wird gelöscht und per GC freigegeben (täglich). So füllt Zot die Platte nicht.
+
 Extras: Suche, Trivy-CVE-Scan, scrub. Arcane-Projekt `registryzot`, Container `registryzot-zot-1`.
 Docker-Hub-Images cached der getrennte [Registry-Cache](registry-cache.md).
 

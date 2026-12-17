@@ -21,6 +21,22 @@ services:
     mem_limit: 1g
     restart: unless-stopped
 
+  # Metriken der Labor-Cluster (Konsole/labor-katalog, Baustein monitoring). Eigene Instanz, damit die Cluster
+  # weder Alerts/Dashboards/n8n des NAS treffen (dort kein cluster-Filter nötig) noch dessen RAM und Retention teilen.
+  # Nimmt nur remote_write über vmauth (Benutzer labor) an; scrapt nichts selbst.
+  vm-labor:
+    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20   # gleiche Version wie victoriametrics
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=3                 # Monate; jeder Aufbau bringt neue Serien (Label aufbau)
+      - -httpListenAddr=:8428
+      - -search.maxUniqueTimeseries=200000 # Schutz bei zu vielen Serien aus einem Aufbau
+    volumes:
+      - /mnt/fast/appdata/vm-labor:/storage
+    networks: [obs]
+    mem_limit: 512m
+    restart: unless-stopped
+
   loki:
     image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     command: -config.file=/etc/loki/loki.yaml
@@ -43,10 +59,19 @@ services:
       - -httpListenAddr=:8427
     environment:
       N8N_OBS_READ_TOKEN: ${N8N_OBS_READ_TOKEN}   # %{N8N_OBS_READ_TOKEN} in auth.yml
+      LABOR_OBS_WRITE_TOKEN: ${LABOR_OBS_WRITE_TOKEN}   # %{LABOR_OBS_WRITE_TOKEN}: Schreibzugang der Labor-Cluster
     volumes:
       - ./config/vmauth.yml:/etc/vmauth/auth.yml:ro
-    networks: [obs, edge-n8n]
-    depends_on: [victoriametrics, loki]
+    # edge-obs + Traefik: Labor-Cluster schreiben unter obs-write.lab (nur LAN, nicht im Tunnel) nach vm-labor und Loki.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-obs
+      - traefik.http.routers.obs-write.rule=Host(`obs-write.${LAB_DOMAIN}`)
+      - traefik.http.routers.obs-write.entrypoints=websecure
+      - traefik.http.routers.obs-write.tls.certresolver=le
+      - traefik.http.services.obs-write.loadbalancer.server.port=8427
+    networks: [obs, edge-n8n, edge-obs]
+    depends_on: [victoriametrics, vm-labor, loki]
     mem_limit: 64m
     restart: unless-stopped
 

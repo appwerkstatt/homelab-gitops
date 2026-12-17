@@ -15,6 +15,17 @@ datasources:
       timeInterval: 30s        # entspricht scrape_interval
     editable: true
 
+  # Metriken der Labor-Cluster (Labels cluster, aufbau), getrennt vom NAS.
+  - name: VictoriaMetrics Labor
+    uid: victoriametrics-labor
+    type: prometheus
+    access: proxy
+    url: http://vm-labor:8428
+    jsonData:
+      httpMethod: POST
+      timeInterval: 60s        # Scrape-Intervall des Bausteins monitoring
+    editable: true
+
   - name: Loki
     uid: loki
     type: loki

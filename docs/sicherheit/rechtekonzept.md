@@ -60,6 +60,7 @@ n8n-Member dürfen Workflows bauen und HTTP-Anfragen ins Netz `edge-n8n` schicke
 führt, hängen VictoriaMetrics, Loki und Alertmanager **nicht** in `edge-n8n`:
 
 - n8n liest Metriken und Logs nur über **vmauth** (`http://vmauth:8427`): nur Lese-Pfade, nur mit Bearer-Token.
+- Die Labor-Cluster schreiben über **vmauth** unter `obs-write.lab` (Traefik, nur LAN): eigener Bearer-Token, nur `/api/v1/write` (nach `vm-labor`) und `/loki/api/v1/push`, höchstens 8 Anfragen gleichzeitig. Der Token liegt in jedem Cluster als Secret (wie der S3-Key) und erlaubt nur Schreiben.
   Das Token liegt im n8n-Credential *Observability lesen* des Owners und wird **nicht** geteilt.
 - Alertmanager schickt den Alert-Erklärer-Webhook über Traefik (`https://n8n.lab.appsfab.org/webhook/…`).
 

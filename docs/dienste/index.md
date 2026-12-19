@@ -17,7 +17,7 @@ Versionen stehen bewusst nur im jeweiligen `compose.yaml`.
 | [20-observability](observability.md) | Metriken, Logs, Dashboards, Alarme | `grafana.lab` | Keycloak (OIDC), nur `lab-admins` | `fast/appdata/{vm,loki,grafana,alertmanager}` |
 | [21-garage](garage.md) | S3-Objektspeicher | `s3.lab` | S3-Keys | `fast/appdata/garage/meta`, `data/garage` |
 | [22-harbor](zot.md) | Zot, private OCI-Registry | `registry.lab` | Keycloak (UI), API-Key (CLI), htpasswd (Robots) | `data/harbor/zot` |
-| [23-registry-cache](registry-cache.md) | Pull-Through-Cache für Docker Hub | `mirror.lab` | IP-Allowlist | `data/registry-cache` |
+| [23-registry-cache](registry-cache.md) | Pull-Through-Caches für Docker Hub, ghcr.io, quay.io, registry.k8s.io | `mirror.lab`, `ghcr-mirror.lab`, `quay-mirror.lab`, `k8s-mirror.lab` | IP-Allowlist | `data/registry-cache*` |
 | [30-labor-boot, 31-labor-konsole](labor-konsole.md) | Pi-Labor: Netboot, Register, PoE-Neustart, MCP | `konsole.lab` | Keycloak (OIDC) | `fast/appdata/labor-konsole`, `data/provisioning/labor-boot` |
 | [40-homepage](homepage.md) | Startseiten Familie + Admin | `home.lab`, `admin.lab` | SSO / SSO-Admin | Config im Repo |
 

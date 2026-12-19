@@ -14,13 +14,13 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:b63448dc486f   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:1e6bdf387316   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
       KONSOLE_PUBLIC_URL: https://konsole.${LAB_DOMAIN}
       KONSOLE_ADMIN_GROUP: lab-admins          # darf übernehmen, PoE aus, Abweichung quittieren
-      KONSOLE_MCP_CLIENTS: claude-code         # Keycloak-Clients (azp), die /mcp nutzen dürfen
+      KONSOLE_MCP_CLIENTS: claude-code,claude-code-mcp     # Keycloak-Clients (azp), die /mcp nutzen dürfen
       OIDC_ISSUER: https://auth.appsfab.org/realms/AppsFab
       OIDC_CLIENT_ID: labor-konsole
       OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc-client-secret

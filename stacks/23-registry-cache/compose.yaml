@@ -1,8 +1,9 @@
-# 23-registry-cache — Pull-Through-Cache fuer Docker Hub (docker.io). registry:2 im proxy-Modus.
-# SEPARAT von der privaten Registry (registryzot) — niemals mischen. Auth via Arcane-ENV
-# (DOCKERHUB_USERNAME/DOCKERHUB_TOKEN), NICHT in Git. Arcane-App ebenfalls "registry-cache" benennen
-# (Slug ueberschreibt name:, s. README Konventionen). Erweiterbar: ghcr/quay/k8s spaeter als eigene
-# registry:2-Services + Traefik-Hosts (Folge-Specs).
+# 23-registry-cache — Pull-Through-Caches im proxy-Modus von registry:3: Docker Hub (docker.io), ghcr.io, quay.io und
+# registry.k8s.io, je eine Instanz mit eigenem Traefik-Host (eine Instanz kann nur eine Quelle, Spike 2026-06).
+# SEPARAT von der privaten Registry (registryzot) — niemals mischen. Auth nur fuer Docker Hub via Arcane-ENV
+# (DOCKERHUB_USERNAME/DOCKERHUB_TOKEN), NICHT in Git; ghcr/quay/k8s ziehen anonym (nur oeffentliche Images).
+# Arcane-App ebenfalls "registry-cache" benennen (Slug ueberschreibt name:, s. README Konventionen).
+# Nutzer: Labor-Pis (containerd hosts.toml im Profil k0s von labor-katalog), Mac/NAS-Daemon nur docker.io.
 name: registry-cache
 
 services:
@@ -34,6 +35,62 @@ services:
     networks: [edge-mirror]
     mem_limit: 256m
     restart: unless-stopped
+
+  # ghcr.io: Flux, CNPG u. a. Langsame ghcr-Pulls liessen Aufbau 23 von k0s-pi5 am Flux-Timeout scheitern
+  # (labor-konsole docs/m3-3-befunde.md B1/B2).
+  ghcr:
+    <<: &proxy
+      image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+      networks: [edge-mirror]
+      mem_limit: 256m
+      restart: unless-stopped
+    environment:
+      REGISTRY_PROXY_REMOTEURL: https://ghcr.io
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - /mnt/data/registry-cache-ghcr:/var/lib/registry
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-mirror
+      - traefik.http.routers.regcache-ghcr.rule=Host(`ghcr-mirror.${LAB_DOMAIN}`)
+      - traefik.http.routers.regcache-ghcr.entrypoints=websecure
+      - traefik.http.routers.regcache-ghcr.tls.certresolver=le
+      - traefik.http.routers.regcache-ghcr.middlewares=regcache-allow
+      - traefik.http.services.regcache-ghcr.loadbalancer.server.port=5000
+
+  # quay.io: Cilium, k0s-Systemimages (CoreDNS, pause, konnectivity …).
+  quay:
+    <<: *proxy
+    environment:
+      REGISTRY_PROXY_REMOTEURL: https://quay.io
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - /mnt/data/registry-cache-quay:/var/lib/registry
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-mirror
+      - traefik.http.routers.regcache-quay.rule=Host(`quay-mirror.${LAB_DOMAIN}`)
+      - traefik.http.routers.regcache-quay.entrypoints=websecure
+      - traefik.http.routers.regcache-quay.tls.certresolver=le
+      - traefik.http.routers.regcache-quay.middlewares=regcache-allow
+      - traefik.http.services.regcache-quay.loadbalancer.server.port=5000
+
+  # registry.k8s.io: metrics-server, kube-state-metrics, CSI-Sidecars.
+  registryk8s:
+    <<: *proxy
+    environment:
+      REGISTRY_PROXY_REMOTEURL: https://registry.k8s.io
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+    volumes:
+      - /mnt/data/registry-cache-k8s:/var/lib/registry
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-mirror
+      - traefik.http.routers.regcache-k8s.rule=Host(`k8s-mirror.${LAB_DOMAIN}`)
+      - traefik.http.routers.regcache-k8s.entrypoints=websecure
+      - traefik.http.routers.regcache-k8s.tls.certresolver=le
+      - traefik.http.routers.regcache-k8s.middlewares=regcache-allow
+      - traefik.http.services.regcache-k8s.loadbalancer.server.port=5000
 
 networks:
   edge-mirror:

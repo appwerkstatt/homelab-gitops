@@ -1,7 +1,17 @@
 {
+  "uid": "labor-hubble",
+  "title": "Labor · Hubble",
+  "description": "Hubble-Metriken der Labor-Cluster (cilium mit Parameter hubble_metrics, gescrapt vom Baustein monitoring). Metriken aus vm-labor. Flows im Detail: Hubble UI unter http://<Gateway>/hubble/.",
+  "tags": [
+    "homelab",
+    "labor",
+    "kubernetes",
+    "hubble"
+  ],
   "editable": false,
   "graphTooltip": 1,
   "schemaVersion": 41,
+  "version": 1,
   "timezone": "browser",
   "weekStart": "monday",
   "refresh": "1m",
@@ -26,16 +36,6 @@
       "targetBlank": false
     }
   ],
-  "uid": "labor-hubble",
-  "title": "Labor · Hubble",
-  "version": 1,
-  "description": "Hubble-Metriken der Labor-Cluster (cilium mit Parameter hubble_metrics, gescrapt vom Baustein monitoring). Metriken aus vm-labor. Flows im Detail: Hubble UI unter http://<Gateway>/hubble/.",
-  "tags": [
-    "homelab",
-    "labor",
-    "kubernetes",
-    "hubble"
-  ],
   "annotations": {
     "list": [
       {
@@ -49,6 +49,21 @@
         "iconColor": "rgba(0, 211, 255, 1)",
         "name": "Annotations & Alerts",
         "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
+        "enable": false,
+        "iconColor": "red",
+        "name": "Alerts (firing)",
+        "expr": "ALERTS{alertname!=\"Watchdog\",alertstate=\"firing\"}",
+        "step": "60s",
+        "titleFormat": "{{alertname}}",
+        "textFormat": "{{severity}} {{instance}}{{name}}{{mountpoint}}{{zpool}}",
+        "useValueForTime": false,
+        "hide": false
       }
     ]
   },
@@ -114,7 +129,7 @@
       "id": 1,
       "type": "stat",
       "title": "Flows/s",
-      "description": "Alle von Hubble gesehenen Flows im Cluster (Summe über alle Nodes).",
+      "description": "Alle von Hubble gesehenen Flows im Cluster, über alle Nodes summiert.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -131,17 +146,26 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum(rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m])) or vector(0)",
+          "expr": "sum(rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval])) or vector(0)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops"
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -183,12 +207,12 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum(rate(hubble_drop_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m])) or vector(0)",
+          "expr": "sum(rate(hubble_drop_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval])) or vector(0)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
@@ -234,7 +258,7 @@
       "id": 3,
       "type": "stat",
       "title": "Anteil DROPPED",
-      "description": "Anteil der Flows mit verdict DROPPED.",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -251,17 +275,18 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "(sum(rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\",verdict=\"DROPPED\"}[5m])) or vector(0)) / clamp_min(sum(rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m])),1e-9)",
+          "expr": "(sum(rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\",verdict=\"DROPPED\"}[$__rate_interval])) or vector(0)) / clamp_min(sum(rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval])), 1e-9)",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "__auto",
-          "range": false,
-          "instant": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "percentunit",
+          "decimals": 2,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -329,7 +354,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -358,7 +383,7 @@
           "values": false
         },
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "textMode": "auto",
         "orientation": "auto",
@@ -367,9 +392,9 @@
       }
     },
     {
-      "id": 5,
       "type": "row",
       "title": "Flows",
+      "id": 5,
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -383,7 +408,7 @@
       "id": 6,
       "type": "timeseries",
       "title": "Flows/s je Quell-Namespace und Verdict",
-      "description": "Label source = Namespace der Quelle (sourceContext=namespace). Leere Quelle = Host, world oder reservierte Identität.",
+      "description": "source = Namespace der Quelle. Leer = Host, world oder reservierte Identität.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -400,38 +425,44 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum by (source, verdict) (rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m]))",
+          "expr": "sum by (source, verdict) (rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval]))",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{source}} · {{verdict}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -443,7 +474,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Flows/s je Typ und Protokoll",
-      "description": "type/subtype (L3_L4, Trace, Drop …) und Protokoll.",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -460,38 +491,44 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum by (type, subtype, protocol) (rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m]))",
+          "expr": "sum by (type, subtype, protocol) (rate(hubble_flows_processed_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval]))",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{type}} {{subtype}} {{protocol}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -500,9 +537,9 @@
       }
     },
     {
-      "id": 8,
       "type": "row",
       "title": "Drops",
+      "id": 8,
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -516,7 +553,7 @@
       "id": 9,
       "type": "timeseries",
       "title": "Drops/s je Grund",
-      "description": "reason aus Cilium, z. B. POLICY_DENIED, STALE_OR_UNROUTABLE_IP.",
+      "description": "z. B. POLICY_DENIED, STALE_OR_UNROUTABLE_IP.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -533,38 +570,44 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum by (reason) (rate(hubble_drop_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m]))",
+          "expr": "sum by (reason) (rate(hubble_drop_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval]))",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{reason}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "pps",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -576,7 +619,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Drops/s je Quell-Namespace",
-      "description": "Wer verliert Pakete.",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -593,38 +636,44 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum by (source, reason) (rate(hubble_drop_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m]))",
+          "expr": "sum by (source, reason) (rate(hubble_drop_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval]))",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{source}} · {{reason}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "pps",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -633,9 +682,9 @@
       }
     },
     {
-      "id": 11,
       "type": "row",
       "title": "TCP und ICMP",
+      "id": 11,
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -649,7 +698,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "TCP-Flags/s",
-      "description": "SYN ohne SYN-ACK oder viele RST deuten auf abgewiesene Verbindungen.",
+      "description": "Viele SYN ohne SYN-ACK oder viele RST deuten auf abgewiesene Verbindungen.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -666,38 +715,44 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum by (flag) (rate(hubble_tcp_flags_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m]))",
+          "expr": "sum by (flag) (rate(hubble_tcp_flags_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval]))",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{flag}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -709,7 +764,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "ICMP/s",
-      "description": "ICMP je Familie und Typ.",
+      "description": "",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics-labor"
@@ -726,38 +781,44 @@
             "type": "prometheus",
             "uid": "victoriametrics-labor"
           },
-          "expr": "sum by (family, type) (rate(hubble_icmp_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[5m]))",
+          "expr": "sum by (family, type) (rate(hubble_icmp_total{cluster=\"$cluster\",aufbau=~\"$aufbau\"}[$__rate_interval]))",
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{family}} {{type}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",
@@ -766,9 +827,9 @@
       }
     },
     {
-      "id": 14,
       "type": "row",
       "title": "Messung",
+      "id": 14,
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -803,34 +864,40 @@
           "refId": "A",
           "editorMode": "code",
           "legendFormat": "{{__name__}}",
-          "range": true
+          "range": true,
+          "instant": false
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
           "custom": {
             "drawStyle": "line",
             "lineWidth": 1,
             "fillOpacity": 10,
             "showPoints": "never",
+            "spanNulls": false,
+            "lineInterpolation": "smooth",
+            "gradientMode": "opacity",
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "axisSoftMin": 0,
+            "insertNulls": false
           }
         },
         "overrides": []
       },
       "options": {
         "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "mean",
-            "max"
-          ],
-          "showLegend": true
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
         },
         "tooltip": {
           "mode": "multi",

@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:1e6bdf387316   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:37999c5e73e6   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -55,10 +55,14 @@ services:
       # Monitoring-2: Schreib-Token für obs-write.lab (vmauth in 20-observability). Die Konsole gibt ihn nur an
       # Bausteine mit requires: observability (monitoring) als Secret obs-zugang. Adressen stehen im Katalog.
       KONSOLE_OBS_TOKEN_FILE: /run/secrets/obs-token
+      # M3-5 B1 Baukasten-Editor: Schreib-Token des Forgejo-Kontos labor-konsole (Collaborator "Schreiben" nur auf
+      # labor-katalog, main geschützt: Push/Merge nur christian). Die Konsole legt Branches konsole/... an und öffnet
+      # PRs, mergt nie. Ohne Datei bleibt "PR öffnen" aus. Nie das Lese-Token oben zum Schreiben nutzen.
+      KONSOLE_KATALOG_WRITE_TOKEN_FILE: /run/secrets/katalog-write-token
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
-    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key, katalog-token, cluster-s3-access-key-id, cluster-s3-secret-access-key, obs-token]
+    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key, katalog-token, cluster-s3-access-key-id, cluster-s3-secret-access-key, obs-token, katalog-write-token]
     volumes:
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
       - ./profiles.yaml:/config/profiles.yaml:ro
@@ -114,6 +118,7 @@ secrets:
   cluster-s3-access-key-id:     {environment: LABOR_CLUSTER_S3_ACCESS_KEY_ID}
   cluster-s3-secret-access-key: {environment: LABOR_CLUSTER_S3_SECRET_ACCESS_KEY}
   obs-token:                    {environment: LABOR_OBS_WRITE_TOKEN}   # derselbe Token wie vmauth (20-observability)
+  katalog-write-token:          {environment: LABOR_KATALOG_WRITE_TOKEN}
 
 networks:
   vlan80:

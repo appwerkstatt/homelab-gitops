@@ -45,6 +45,20 @@ des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als
 5. Prüfen: Login klappt, Rack zeigt alle Pis, Lampe „UniFi“ grün; `curl http://192.168.80.47:8080/internal/boot/x`
    ohne Token → 401; über `konsole.lab` → 404; `garage bucket info labor-konsole` zeigt Objekte unter `konsole/`.
 
+## Baukasten-Editor (M3-5 B1) einrichten
+
+Die Konsole öffnet PRs in `labor-katalog` über ein eigenes Forgejo-Konto. Sie mergt nie. Einmalig:
+
+1. Forgejo: lokales Konto `labor-konsole`. Als Mitarbeiter mit **Schreiben** nur in `labor-katalog` eintragen.
+   Branch-Schutz auf `main`: Push- und Merge-Whitelist nur `christian`.
+2. Token: Die Web-Anmeldung läuft über Keycloak, Basic-Auth ist aus. Deshalb per CLI im Container erzeugen und
+   direkt nach 1Password legen (Feld `katalog-write-token` im Item `homelab-labor-konsole`):
+   `ssh truenas.server "sudo docker exec -u git forgejo-forgejo-1 forgejo admin user generate-access-token --username labor-konsole --token-name <name> --scopes write:repository --raw"`.
+   Das Token ist nicht auf ein Repo begrenzt. Die Grenze ist allein das Mitarbeiter-Recht, deshalb `labor-konsole`
+   nirgends sonst eintragen.
+3. `scripts/render-env.sh labor-konsole` und die Env in Arcane aktualisieren, **bevor** der Stack mit
+   `KONSOLE_KATALOG_WRITE_TOKEN_FILE` deployt wird. Ohne die Variable startet der Stack nicht.
+
 ## Cluster bauen (M2a) einrichten
 
 Die Konsole baut Cluster aus dem Katalog-Repo `labor-katalog` (Entwürfe, Profile, Bausteine). Einmalig:

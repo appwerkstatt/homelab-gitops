@@ -78,6 +78,21 @@ Bis M2a ist kein Pi einem Cluster zugeordnet, deshalb meldet die API dort immer 
 
 ## Claude Code als MCP-Client
 
+Standard ist die Anmeldung per OAuth über den öffentlichen Client `claude-code-mcp` (Realm AppsFab, PKCE,
+Callback `http://localhost:33418/callback`). Einmal eintragen:
+
+```sh
+claude mcp add --scope user --transport http --client-id claude-code-mcp --callback-port 33418 labor-konsole https://konsole.lab.appsfab.org/mcp
+```
+
+Dann in Claude Code `/mcp` → `labor-konsole` → „Anmelden“; der Browser öffnet den Login von Keycloak, Claude Code
+erneuert das Token danach selbst. Die Konsole findet den Realm über `/.well-known/oauth-protected-resource/mcp` und
+lässt nur Mitglieder von `lab-admins` (`KONSOLE_ADMIN_GROUP`) zu. Aktionen stehen im Ereignis-Log als
+`agent:claude-code-mcp/<benutzername>`. Voraussetzung: ein Konsolen-Tag mit OAuth für `/mcp` und `claude-code-mcp` in
+`KONSOLE_MCP_CLIENTS`.
+
+Für Skripte bleibt der Weg über Client Credentials (Client `claude-code`, Service-Account):
+
 ```sh
 TOKEN=$(curl -s -d grant_type=client_credentials -d client_id=claude-code \
   -d client_secret="$(op read 'op://AppsFab/homelab-labor-konsole/mcp-claude-code-secret')" \

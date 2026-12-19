@@ -85,7 +85,7 @@ wenn `ReplicaBackupStale` feuert.
 
 Die k0s-Cluster der Labor-Konsole schreiben über Alloy nach `vm-labor`. `vmalert-labor` wertet dort
 `config/alerts-labor.yml` aus und setzt an jeden Alert `quelle=labor`. Alertmanager gruppiert diese Alerts je
-Cluster; warning/critical gehen wie gewohnt an den n8n-Alert-Erklärer (mit Logs des Clusters) und an Telegram,
+Cluster; warning/critical gehen wie gewohnt an den n8n-Alert-Erklärer (mit Logs des Clusters: mit Namespace oder Pod alle Zeilen, clusterweit nur Fehlerzeilen) und an Telegram,
 die Meldung beginnt mit `[cluster]`.
 
 | Alert | Wann |

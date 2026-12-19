@@ -802,7 +802,62 @@ def labor_cluster():
     return d
 
 
-DASHBOARDS = [overview, nas, containers, services, alerts, logs, labor_cluster]
+# ===========================================================================================
+# 8) Labor · Hubble (cilium mit Parameter hubble_metrics; Baustein monitoring scrapt den Service hubble-metrics)
+# ===========================================================================================
+# Labels laut Cilium: source (sourceContext=namespace), verdict, type, subtype, protocol, reason, flag, family.
+# Noch nicht an echten Daten geprüft (Gate M3-3).
+def labor_hubble():
+    variables = [
+        var_query("cluster", "Cluster", "label_values(kube_node_info, cluster)", ds=VML, multi=False, all_=False),
+        var_query("aufbau", "Aufbau", 'label_values(kube_node_info{cluster="$cluster"}, aufbau)', ds=VML),
+    ]
+    d = Dash("labor-hubble", "Labor · Hubble",
+             "Hubble-Metriken der Labor-Cluster (cilium mit Parameter hubble_metrics, gescrapt vom Baustein monitoring). "
+             "Metriken aus vm-labor. Flows im Detail: Hubble UI unter http://<Gateway>/hubble/.",
+             tags=["labor", "kubernetes", "hubble"], variables=variables, time="now-3h")
+    flows = f"rate(hubble_flows_processed_total{{{LC}}}[$__rate_interval])"
+    drops = f"rate(hubble_drop_total{{{LC}}}[$__rate_interval])"
+
+    d.stat("Flows/s", f"sum({flows}) or vector(0)", w=6, unit="ops", th=steps("blue"), ds=VML,
+           desc="Alle von Hubble gesehenen Flows im Cluster, über alle Nodes summiert.")
+    d.stat("Drops/s", f"sum({drops}) or vector(0)", w=6, unit="pps", th=steps("green", 0.01, "red"), color="thresholds",
+           ds=VML, desc="Von Cilium verworfene Pakete (Policy, unbekanntes Ziel …).")
+    d.stat("Anteil DROPPED",
+           f'(sum(rate(hubble_flows_processed_total{{{LC},verdict="DROPPED"}}[$__rate_interval])) or vector(0))'
+           f" / clamp_min(sum({flows}), 1e-9)",
+           w=6, unit="percentunit", decimals=2, th=steps("green", 0.01, "red"), color="thresholds", ds=VML)
+    d.stat("Serien Hubble", f'count({{__name__=~"hubble_.+",{LC}}}) or vector(0)', w=6, graph=False, decimals=0,
+           th=steps("green", 3000, "red"), color="thresholds", ds=VML,
+           desc="Aktive Serien aller hubble_*-Metriken. Budget M3-3: höchstens 3 000.")
+
+    d.row("Flows")
+    d.timeseries("Flows/s je Quell-Namespace und Verdict", [q(f"sum by (source, verdict) ({flows})",
+                 "{{source}} · {{verdict}}", ds=VML)], ds=VML, unit="ops", w=12, h=9,
+                 desc="source = Namespace der Quelle. Leer = Host, world oder reservierte Identität.")
+    d.timeseries("Flows/s je Typ und Protokoll", [q(f"sum by (type, subtype, protocol) ({flows})",
+                 "{{type}} {{subtype}} {{protocol}}", ds=VML)], ds=VML, unit="ops", w=12, h=9)
+
+    d.row("Drops")
+    d.timeseries("Drops/s je Grund", [q(f"sum by (reason) ({drops})", "{{reason}}", ds=VML)], ds=VML, unit="pps",
+                 w=12, h=9, desc="z. B. POLICY_DENIED, STALE_OR_UNROUTABLE_IP.")
+    d.timeseries("Drops/s je Quell-Namespace", [q(f"sum by (source, reason) ({drops})", "{{source}} · {{reason}}",
+                 ds=VML)], ds=VML, unit="pps", w=12, h=9)
+
+    d.row("TCP und ICMP")
+    d.timeseries("TCP-Flags/s", [q(f"sum by (flag) (rate(hubble_tcp_flags_total{{{LC}}}[$__rate_interval]))",
+                 "{{flag}}", ds=VML)], ds=VML, unit="ops", w=12,
+                 desc="Viele SYN ohne SYN-ACK oder viele RST deuten auf abgewiesene Verbindungen.")
+    d.timeseries("ICMP/s", [q(f"sum by (family, type) (rate(hubble_icmp_total{{{LC}}}[$__rate_interval]))",
+                 "{{family}} {{type}}", ds=VML)], ds=VML, unit="ops", w=12)
+
+    d.row("Messung")
+    d.timeseries("Serien je Metrik", [q(f'count by (__name__) ({{__name__=~"hubble_.+",{LC}}})', "{{__name__}}",
+                 ds=VML)], ds=VML, unit="short", w=24, h=7, desc="Für das Budget im Gate M3-3.")
+    return d
+
+
+DASHBOARDS = [overview, nas, containers, services, alerts, logs, labor_cluster, labor_hubble]
 
 
 def main():

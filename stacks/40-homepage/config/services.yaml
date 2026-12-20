@@ -217,8 +217,8 @@
                   to: läuft
                 - value: gestoert
                   to: gestört
-            - label: Profil
-              field: cluster.profil
+            - label: Distribution
+              field: cluster.distribution
             - label: Pis an
               field: pis.online
               format: number

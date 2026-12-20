@@ -110,9 +110,9 @@
         href: https://registry.lab.appsfab.org
         description: OCI-Registry · UI per Keycloak, CLI per API-Key
         siteMonitor: https://registry.lab.appsfab.org/v2/
-    - Docker-Hub-Mirror:
+    - Registry-Mirrors:
         icon: docker.png
-        description: mirror.lab.appsfab.org · Pull-Through-Cache, nur VLAN 80 + 10
+        description: mirror / ghcr-mirror / quay-mirror / k8s-mirror .lab.appsfab.org · Pull-Through-Caches, nur VLAN 80 + 10
     - n8n:
         icon: n8n.png
         href: https://n8n.lab.appsfab.org

@@ -41,6 +41,9 @@ scrape_configs:
           - http://oauth2-proxy:4180/ping
           - http://garage:3903/health
           - http://dockerhub:5000/v2/
+          - http://ghcr:5000/v2/                   # Registry-Caches für die Labor-Pis (23-registry-cache)
+          - http://quay:5000/v2/
+          - http://registryk8s:5000/v2/
           - http://n8n:5678/healthz
           - http://plane-api:8000/api/instances/   # Plane-API (öffentliche Instanz-Infos, braucht DB)
           - http://plane-web:3000/                 # Plane-Web-App

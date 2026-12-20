@@ -4,7 +4,7 @@ name: observability
 
 services:
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20   # neuestes Community-Regular-Release (Stand 2026-05).
+    image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af   # neuestes Community-Regular-Release (Stand 2026-05).
     # ACHTUNG: LTS-Patch-Releases (v1.136.x .1+) sind NUR Enterprise-Images -> Community zieht die Regular-Linie; Renovate hält sie aktuell.
     command:
       - -storageDataPath=/storage
@@ -25,7 +25,7 @@ services:
   # weder Alerts/Dashboards/n8n des NAS treffen (dort kein cluster-Filter nötig) noch dessen RAM und Retention teilen.
   # Nimmt nur remote_write über vmauth (Benutzer labor) an; scrapt nichts selbst.
   vm-labor:
-    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20   # gleiche Version wie victoriametrics
+    image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af   # gleiche Version wie victoriametrics
     command:
       - -storageDataPath=/storage
       - -retentionPeriod=3                 # Monate; jeder Aufbau bringt neue Serien (Label aufbau)
@@ -96,7 +96,7 @@ services:
     restart: unless-stopped
 
   alloy:
-    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -272,7 +272,7 @@ services:
   # Blackbox: prüft die Dienste direkt über deren edge-<stack>-Netze (intern, ohne Hairpin) und das Wildcard-Cert
   # über den Traefik-Alias auth.${LAB_DOMAIN}. Targets in config/scrape.yml.
   blackbox:
-    image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     command: [--config.file=/etc/blackbox/blackbox.yml]
     volumes:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro

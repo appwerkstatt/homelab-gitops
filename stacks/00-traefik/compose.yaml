@@ -34,6 +34,19 @@ services:
       # websecure und sind über den Tunnel damit unerreichbar, auch bei einem Fehler in config.yml
       # (Security-Check 2026-11-22, M1). Auf .48:8443 im LAN sieht man nur dieselben öffentlichen Router.
       - --entrypoints.tunnel.address=:8443
+      # Access-Log NUR für den Tunnel (2026-12-20): Keycloak/Forgejo sehen Internet-Clients nur als cloudflared
+      # (172.31.253.3). Die echte IP steht in Cf-Connecting-Ip, das Cloudflares Edge immer neu setzt (vom Client
+      # nicht fälschbar, anders als das linke Ende von X-Forwarded-For). Bewusst NICHT forwardedHeaders.trustedIPs:
+      # dann würden Keycloak/Forgejo eine fälschbare IP übernehmen. Loki: {compose_service="traefik"} | json
+      - --accesslog=true
+      - --accesslog.format=json
+      - --accesslog.fields.headers.defaultmode=drop
+      - --accesslog.fields.headers.names.Cf-Connecting-Ip=keep
+      - --accesslog.fields.headers.names.Cf-Ipcountry=keep
+      - --accesslog.fields.headers.names.User-Agent=keep
+      - --entrypoints.web.observability.accesslogs=false
+      - --entrypoints.websecure.observability.accesslogs=false
+      - --entrypoints.ssh.observability.accesslogs=false
       - --entrypoints.ssh.address=:22            # Git-over-SSH (.48:22 via TCP-Passthrough; kein Konflikt mit NAS-sshd auf .50)
       - --certificatesresolvers.le.acme.dnschallenge=true
       - --certificatesresolvers.le.acme.dnschallenge.provider=cloudflare

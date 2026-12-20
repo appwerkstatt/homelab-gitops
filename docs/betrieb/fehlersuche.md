@@ -79,3 +79,18 @@ Vorfall 2026-11-23 bis 11-27: Branch `renovate/pin-dependencies` hing so fest. Z
 
 **Ursache**: FileVault wartet auf das Passwort; LaunchDaemon und LM Studio starten erst danach.
 **Lösung**: am Mac anmelden. Details im [Mac-Studio-Runbook](../mac-studio-llm.md).
+
+## Wer steckt hinter einem Login-Fehler von außen?
+
+Keycloak und Forgejo sehen jeden Zugriff über den Cloudflare-Tunnel nur als `172.31.253.3` (cloudflared). Die echte
+Client-IP steht im Traefik-Access-Log, das nur für den Tunnel-Entrypoint läuft. In Grafana → Explore → Loki:
+
+```logql
+{compose_service="traefik"} | json | RequestHost=~"(auth|git|hooks).appsfab.org"
+  | line_format "{{.StartUTC}} {{.request_Cf_Connecting_Ip}} {{.request_Cf_Ipcountry}} {{.RequestMethod}} {{.RequestHost}}{{.RequestPath}} {{.DownstreamStatus}}"
+```
+
+Zeitstempel mit dem `LOGIN_ERROR` in `{compose_service="keycloak"}` abgleichen. Achtung: Keycloak und Forgejo loggen in
+CET, `StartUTC` ist UTC. Typischer harmloser Fall: Web-Scanner (`/.env`, `/.git/config`, `/swagger`) laufen über
+git.appsfab.org in den Keycloak-Login und erzeugen eine Serie `expired_code` (Vorfall 2026-12-20).
+

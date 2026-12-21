@@ -95,19 +95,27 @@ fi
 # Der Snapshot ist ohne den Unseal-Schlüssel (1Password homelab-openbao/unseal-key) wertlos. Läuft per docker exec im
 # Container (127.0.0.1:8200): vom NAS-Host aus ist bao.lab (macvlan .48) nicht erreichbar.
 BAO_SECRET_ID_FILE=/mnt/fast/appdata/_secrets/openbao-backup-secret-id
-if docker inspect -f '{{.State.Running}}' openbao-openbao-1 2>/dev/null | grep -q true; then
-  [ -r "$BAO_SECRET_ID_FILE" ] || { echo "ERROR: $BAO_SECRET_ID_FILE not found/readable" >&2; exit 1; }
-  # Secret-ID per stdin (nie als Argument); der Token (5 min) geht nur als Env an das zweite exec.
-  bao_token="$(docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 openbao-openbao-1 \
-    bao write -field=token auth/approle/login role_id=backup secret_id=- < "$BAO_SECRET_ID_FILE")"
+openbao_failed=""
+openbao_snapshot() {   # Fehler hier dürfen restic/Forgejo-Dump nicht verhindern (siehe openbao_failed am Ende)
+  local bao_token otmp rc=0
+  [ -r "$BAO_SECRET_ID_FILE" ] || { echo "ERROR: $BAO_SECRET_ID_FILE not found/readable" >&2; return 1; }
+  # Secret-ID per stdin (nie als Argument), Zeilenende abgeschnitten (op read hängt eins an).
+  bao_token="$(tr -d '\r\n' < "$BAO_SECRET_ID_FILE" | docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 openbao-openbao-1 \
+    bao write -field=token auth/approle/login role_id=backup secret_id=-)" || return 1
+  [ -n "$bao_token" ] || return 1
   otmp="$DUMPS/openbao/.${ts}.snap.tmp"
-  docker exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN="$bao_token" openbao-openbao-1 \
-    bao operator raft snapshot save /tmp/openbao.snap
-  docker cp openbao-openbao-1:/tmp/openbao.snap "$otmp"
-  docker exec openbao-openbao-1 rm -f /tmp/openbao.snap
-  unset bao_token
-  [ -s "$otmp" ] || { echo "ERROR: leerer OpenBao-Snapshot" >&2; exit 1; }
-  mv "$otmp" "$DUMPS/openbao/openbao-${ts}.snap"
+  # Token nur per exportierter Env (nicht in der Prozessliste des Hosts).
+  export BAO_TOKEN="$bao_token"
+  docker exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN openbao-openbao-1 \
+    bao operator raft snapshot save /tmp/openbao.snap \
+    && docker cp openbao-openbao-1:/tmp/openbao.snap "$otmp" || rc=1
+  unset BAO_TOKEN
+  docker exec openbao-openbao-1 rm -f /tmp/openbao.snap >/dev/null 2>&1 || true
+  [ "$rc" = 0 ] && [ -s "$otmp" ] && mv "$otmp" "$DUMPS/openbao/openbao-${ts}.snap" && return 0
+  rm -f "$otmp"; return 1
+}
+if docker inspect -f '{{.State.Running}}' openbao-openbao-1 2>/dev/null | grep -q true; then
+  openbao_snapshot || { openbao_failed=1; echo "ERROR: OpenBao-Snapshot fehlgeschlagen (Offsite-Backup läuft weiter)" >&2; }
 fi
 
 # forgejo (sqlite + repos + config) — its own consistent dump, als unkomprimiertes tar auf
@@ -141,7 +149,8 @@ if [ "$(date +%u)" = 7 ]; then
   stats="$(restic_run stats --mode raw-data --json 2>/dev/null || true)"
 fi
 
-hc           # success ping
+# OpenBao-Snapshot fehlgeschlagen: Offsite-Backup selbst lief durch (Erfolgs-Zeitstempel unten bleibt), aber Fehler melden.
+if [ -n "$openbao_failed" ]; then hc /fail; else hc; fi   # success ping
 
 # Erfolg für das Alerting festhalten (node-exporter Textfile-Collector -> vmalert
 # OffsiteBackupStale). Atomar via tmp+mv, damit node-exporter nie eine halbe Datei liest.
@@ -179,3 +188,4 @@ with open(out + ".tmp", "w") as f:
 os.replace(out + ".tmp", out)
 PY
 echo "offsite backup complete: $ts"
+[ -z "$openbao_failed" ] || { echo "WARNING: OpenBao-Snapshot fehlte in diesem Lauf" >&2; exit 1; }

@@ -23,14 +23,17 @@ seal "static" {
   current_key    = "file:///run/secrets/unseal-key"
 }
 
-initialize "labor" {
-  # Audit-Device: file nach stdout, Loki sammelt es mit den anderen Container-Logs.
-  request "audit" {
-    operation = "update"
-    path      = "sys/audit/stdout"
-    data      = { type = "file", options = { file_path = "stdout" } }
+# Audit-Device: file nach stdout, Loki sammelt es mit den anderen Container-Logs.
+# Als Konfigurations-Stanza: OpenBao >= 2.3.2 lehnt das Anlegen per API (auch per Self-Init) ab
+# (unsafe_allow_api_audit_creation = false, bleibt so).
+audit "file" "stdout" {
+  description = "Audit-Log nach stdout (Loki)"
+  options {
+    file_path = "stdout"
   }
+}
 
+initialize "labor" {
   # KV v2 für die Labor-Secrets.
   request "kv" {
     operation = "update"

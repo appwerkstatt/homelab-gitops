@@ -33,7 +33,8 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
    laufenden Aufbaus neu ausgerollt.
 5. Backup-Skript aufs NAS kopieren (`docs/nas-backup/backup-offsite.sh`).
 
-Beim ersten Start legt der Self-Init (`initialize "labor"` in `config.hcl`) an: Audit-Device `file` nach stdout (Loki),
+Das Audit-Device `file` nach stdout (Loki) steht als Stanza `audit` in `config.hcl` (per API oder Self-Init
+lässt es OpenBao seit 2.3.2 nicht anlegen). Beim ersten Start legt der Self-Init (`initialize "labor"`) an:
 KV v2 unter `labor/`, Policies `labor-lesen`, `labor-admin`, `raft-snapshot`, AppRole `labor-cluster` und `backup`
 (Role-ID fest `labor-cluster` bzw. `backup`, Secret-ID aus Datei per `custom-secret-id`), OIDC gegen Keycloak mit Role
 `admin`. Er läuft nur einmal; der Eintrag `labor/labor-probe` entsteht nicht dabei, den legt Christian im Gate an.
@@ -55,7 +56,7 @@ Startet das NAS neu, ist OpenBao sofort entsiegelt (Seal `static`, Schlüssel au
 Unseal. Health: `GET /v1/sys/health` (200 = initialisiert, entsiegelt, active); die Probe steht in
 *Homelab · Dienste & Erreichbarkeit*.
 
-Secrets für die Cluster pflegt Christian in der UI (Mount `labor`, KV v2) oder per CLI mit dem OIDC-Login.
+Secrets für die Cluster pflegt Christian in der UI (Mount `labor`, KV v2) nach dem OIDC-Login.
 ExternalSecrets lesen mit `dataFrom.extract` den Eintrag unter seinem Namen.
 
 ## Unseal

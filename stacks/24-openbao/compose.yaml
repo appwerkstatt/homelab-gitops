@@ -36,7 +36,7 @@ services:
 secrets:
   unseal-key:         {environment: OPENBAO_UNSEAL_KEY}           # openssl rand -hex 32 (64 Hex-Zeichen), nie neu erzeugen
   oidc-client-secret: {environment: OPENBAO_OIDC_CLIENT_SECRET}   # auch in der Env von keycloak (Realm-Client openbao)
-  labor-secret-id:    {environment: OPENBAO_LABOR_SECRET_ID}      # AppRole labor-cluster; dieselbe Datei liest die Konsole
+  labor-secret-id:    {environment: OPENBAO_LABOR_SECRET_ID}      # AppRole labor-cluster; derselbe 1Password-Wert wie LABOR_OPENBAO_SECRET_ID (Konsole)
   backup-secret-id:   {environment: OPENBAO_BACKUP_SECRET_ID}     # AppRole backup (nur Raft-Snapshot)
 
 networks:

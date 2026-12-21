@@ -114,6 +114,7 @@ openbao_snapshot() {   # Fehler hier dürfen restic/Forgejo-Dump nicht verhinder
   [ "$rc" = 0 ] && [ -s "$otmp" ] && mv "$otmp" "$DUMPS/openbao/openbao-${ts}.snap" && return 0
   rm -f "$otmp"; return 1
 }
+# Läuft der Container nicht, fehlt der Snapshot still (wie bei plane/n8n); dass OpenBao down ist, meldet die Blackbox-Probe.
 if docker inspect -f '{{.State.Running}}' openbao-openbao-1 2>/dev/null | grep -q true; then
   openbao_snapshot || { openbao_failed=1; echo "ERROR: OpenBao-Snapshot fehlgeschlagen (Offsite-Backup läuft weiter)" >&2; }
 fi

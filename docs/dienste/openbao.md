@@ -37,7 +37,9 @@ Das Audit-Device `file` nach stdout (Loki) steht als Stanza `audit` in `config.h
 lässt es OpenBao seit 2.3.2 nicht anlegen). Beim ersten Start legt der Self-Init (`initialize "labor"`) an:
 KV v2 unter `labor/`, Policies `labor-lesen`, `labor-admin`, `raft-snapshot`, AppRole `labor-cluster` und `backup`
 (Role-ID fest `labor-cluster` bzw. `backup`, Secret-ID aus Datei per `custom-secret-id`), OIDC gegen Keycloak mit Role
-`admin`. Er läuft nur einmal; der Eintrag `labor/labor-probe` entsteht nicht dabei, den legt Christian im Gate an.
+`admin`. **Keycloak (Client `openbao`) muss vor dem ersten Start von OpenBao deployt und `auth.appsfab.org` aus
+`edge-openbao` erreichbar sein:** Der Self-Init schreibt `auth/oidc/config` und holt dabei die Discovery-URL; sonst
+scheitert er, und die Daten (`fast/appdata/openbao`) müssen geleert werden. Er läuft nur einmal; der Eintrag `labor/labor-probe` entsteht nicht dabei, den legt Christian im Gate an.
 Die Log-Warnungen „no recovery key found“, „cannot find peer“ und „ignoring duplicate configuration“ beim ersten Start
 sind harmlos.
 

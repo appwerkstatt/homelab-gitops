@@ -1,0 +1,44 @@
+# 24-openbao — OpenBao (Vault-Fork) als Secret-Quelle für die Labor-Cluster (External Secrets Operator, ClusterSecretStore "labor").
+# Single-Node, Storage raft, Seal "static" (Schlüssel aus Compose-Secret), Konfiguration und Self-Init in config/config.hcl.
+# Secrets nur aus der Arcane-Env (OPENBAO_*), nie in Git. Spec: Secrets-E1 (6, S2); Betrieb: docs/dienste/openbao.md.
+#
+# Einmalig auf dem NAS (UID/GID vorher prüfen:
+#   docker run --rm --entrypoint id quay.io/openbao/openbao:2.7.4 openbao):
+#   mkdir -p /mnt/fast/appdata/openbao && chown 100:1000 /mnt/fast/appdata/openbao
+name: openbao
+
+services:
+  openbao:
+    image: quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    # Der Entrypoint des Images hängt -config=/openbao/config selbst an: Befehl nur "server".
+    command: ["server"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200   # für die bao-CLI per docker exec
+    secrets: [unseal-key, oidc-client-secret, labor-secret-id, backup-secret-id]
+    volumes:
+      - ./config/config.hcl:/openbao/config/config.hcl:ro
+      # MUSS /openbao/file sein: nur das gibt das Image dem Benutzer openbao (unter /openbao/data: "permission denied" auf vault.db).
+      - /mnt/fast/appdata/openbao:/openbao/file
+    cap_add: [IPC_LOCK]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-openbao
+      - traefik.http.routers.openbao.rule=Host(`bao.${LAB_DOMAIN}`)
+      - traefik.http.routers.openbao.entrypoints=websecure
+      - traefik.http.routers.openbao.tls.certresolver=le
+      - traefik.http.services.openbao.loadbalancer.server.port=8200
+    networks: [edge-openbao]
+    mem_limit: 256m
+    restart: unless-stopped
+
+# Werte aus der Arcane-Env (scripts/render-env.sh openbao); Compose legt sie als Dateien unter /run/secrets ab.
+# config.hcl liest sie per file:// bzw. eval_source = "file". Nie in Git, Logs oder UI.
+secrets:
+  unseal-key:         {environment: OPENBAO_UNSEAL_KEY}           # openssl rand -hex 32 (64 Hex-Zeichen), nie neu erzeugen
+  oidc-client-secret: {environment: OPENBAO_OIDC_CLIENT_SECRET}   # auch in der Env von keycloak (Realm-Client openbao)
+  labor-secret-id:    {environment: OPENBAO_LABOR_SECRET_ID}      # AppRole labor-cluster; dieselbe Datei liest die Konsole
+  backup-secret-id:   {environment: OPENBAO_BACKUP_SECRET_ID}     # AppRole backup (nur Raft-Snapshot)
+
+networks:
+  edge-openbao:
+    external: true   # von 00-traefik angelegt; nur Traefik (und blackbox) teilen es mit diesem Stack

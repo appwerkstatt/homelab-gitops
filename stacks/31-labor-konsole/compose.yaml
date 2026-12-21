@@ -59,10 +59,14 @@ services:
       # labor-katalog, main geschützt: Push/Merge nur christian). Die Konsole legt Branches konsole/... an und öffnet
       # PRs, mergt nie. Ohne Datei bleibt "PR öffnen" aus. Nie das Lese-Token oben zum Schreiben nutzen.
       KONSOLE_KATALOG_WRITE_TOKEN_FILE: /run/secrets/katalog-write-token
+      # Secrets E1: Bootstrap-Zugänge für die Secret-Quelle der Labor-Cluster (nur wenn die Umgebung die Quelle anbietet).
+      # Die Konsole gibt sie nur an Bausteine mit passender Capability; Adressen und Role stehen im Katalog (umgebung.yaml).
+      KONSOLE_ONEPASSWORD_TOKEN_FILE: /run/secrets/onepassword-token
+      KONSOLE_OPENBAO_SECRET_ID_FILE: /run/secrets/openbao-secret-id
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
-    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key, katalog-token, cluster-s3-access-key-id, cluster-s3-secret-access-key, obs-token, katalog-write-token]
+    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key, katalog-token, cluster-s3-access-key-id, cluster-s3-secret-access-key, obs-token, katalog-write-token, onepassword-token, openbao-secret-id]
     volumes:
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
       - ./profiles.yaml:/config/profiles.yaml:ro
@@ -119,6 +123,8 @@ secrets:
   cluster-s3-secret-access-key: {environment: LABOR_CLUSTER_S3_SECRET_ACCESS_KEY}
   obs-token:                    {environment: LABOR_OBS_WRITE_TOKEN}   # derselbe Token wie vmauth (20-observability)
   katalog-write-token:          {environment: LABOR_KATALOG_WRITE_TOKEN}
+  onepassword-token:            {environment: LABOR_ONEPASSWORD_TOKEN}      # 1Password Service-Account-Token (Quelle 1Password)
+  openbao-secret-id:            {environment: LABOR_OPENBAO_SECRET_ID}      # AppRole labor-cluster; derselbe Wert wie OPENBAO_LABOR_SECRET_ID (24-openbao)
 
 networks:
   vlan80:

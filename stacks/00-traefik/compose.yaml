@@ -110,6 +110,8 @@ services:
           - n8n.${LAB_DOMAIN}
           - konsole.${LAB_DOMAIN}
       edge-garage: { aliases: *traefik_aliases }
+      # edge-openbao: OpenBao holt beim Self-Init und beim OIDC-Login Discovery/Token/JWKS serverseitig über auth.appsfab.org.
+      edge-openbao: { aliases: *traefik_aliases }
       edge-zot: { aliases: *traefik_aliases }
       edge-mirror: { aliases: *traefik_aliases }
       # edge-home bekommt zusätzlich die FQDNs, die Homepage für siteMonitor/Widgets aufruft (40-homepage/config/services.yaml).
@@ -126,6 +128,7 @@ services:
           - konsole.${LAB_DOMAIN}
           - s3.${LAB_DOMAIN}
           - n8n.${LAB_DOMAIN}
+          - bao.${LAB_DOMAIN}
       socket: {}
     mem_limit: 256m
     restart: unless-stopped
@@ -158,6 +161,8 @@ networks:
     name: edge-obs          # 20-observability (grafana, blackbox)
   edge-garage:
     name: edge-garage          # 21-garage
+  edge-openbao:
+    name: edge-openbao          # 24-openbao
   edge-zot:
     name: edge-zot          # 22-harbor (Zot)
   edge-mirror:

@@ -285,6 +285,19 @@
       ]
     },
     {
+      "clientId": "openbao",
+      "name": "OpenBao",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "secret": "$(env:OPENBAO_OIDC_CLIENT_SECRET)",
+      "redirectUris": ["https://bao.lab.appsfab.org/ui/vault/auth/oidc/oidc/callback"],
+      "webOrigins": ["https://bao.lab.appsfab.org"],
+      "defaultClientScopes": ["profile", "email", "roles", "web-origins"]
+    },
+    {
       "clientId": "zot",
       "name": "Zot Registry",
       "enabled": true,

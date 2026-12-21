@@ -109,6 +109,7 @@ nav:
       - 21 Garage (S3): dienste/garage.md
       - 22 Zot (Registry): dienste/zot.md
       - 23 Registry-Cache: dienste/registry-cache.md
+      - 24 OpenBao: dienste/openbao.md
       - 30/31 Labor-Konsole: dienste/labor-konsole.md
       - 40 Homepage: dienste/homepage.md
   - Sicherheit:

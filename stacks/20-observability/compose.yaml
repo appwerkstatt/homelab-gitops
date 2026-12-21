@@ -201,7 +201,7 @@ services:
   # Alertmanager; der stellt per Telegram zu. Secrets (Bot-Token, Chat-ID) aus 1Password via
   # Arcane-Env (scripts/render-env.sh observability). ---
   vmalert:
-    image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd      # gleiche Linie wie victoriametrics
+    image: victoriametrics/vmalert:v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1      # gleiche Linie wie victoriametrics
     command:
       - -datasource.url=http://victoriametrics:8428
       - -remoteWrite.url=http://victoriametrics:8428   # Alert-State als ALERTS-Serie (Grafana, Restarts)
@@ -223,7 +223,7 @@ services:
   # Monitoring-3: Alerts der Labor-Cluster. Eigene Instanz, weil vmalert nur eine Datenquelle kennt.
   # Jeder Alert trägt quelle=labor; der Alertmanager routet und stummschaltet sie getrennt (LaborRuhig).
   vmalert-labor:
-    image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd      # wie vmalert
+    image: victoriametrics/vmalert:v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1      # wie vmalert
     command:
       - -datasource.url=http://vm-labor:8428
       - -remoteWrite.url=http://vm-labor:8428   # ALERTS-Serie in vm-labor (Dashboard „Labor · Cluster“)

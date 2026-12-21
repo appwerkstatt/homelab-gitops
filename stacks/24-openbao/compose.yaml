@@ -2,8 +2,7 @@
 # Single-Node, Storage raft, Seal "static" (Schlüssel aus Compose-Secret), Konfiguration und Self-Init in config/config.hcl.
 # Secrets nur aus der Arcane-Env (OPENBAO_*), nie in Git. Spec: Secrets-E1 (6, S2); Betrieb: docs/dienste/openbao.md.
 #
-# Einmalig auf dem NAS (UID/GID vorher prüfen:
-#   docker run --rm --entrypoint id quay.io/openbao/openbao:2.7.4 openbao):
+# Einmalig auf dem NAS (Benutzer openbao im Image 2.7.4: uid 100, gid 1000):
 #   mkdir -p /mnt/fast/appdata/openbao && chown 100:1000 /mnt/fast/appdata/openbao
 name: openbao
 

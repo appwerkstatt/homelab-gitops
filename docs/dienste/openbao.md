@@ -19,12 +19,13 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
 1. 1Password-Item `homelab-openbao` mit den Feldern `unseal-key` (`openssl rand -hex 32`, genau 64 Hex-Zeichen),
    `oidc-client-secret` (`openssl rand -hex 32`) und `backup-secret-id` (`uuidgen | tr 'A-Z' 'a-z'`) anlegen. Im Item
    `homelab-labor-konsole` die Felder `openbao-secret-id` (`uuidgen | tr 'A-Z' 'a-z'`) und `onepassword-token` anlegen.
-2. Ordner anlegen, Besitzer passend zum Container-Benutzer. Plan: `chown 100:1000`. **Vor dem Deploy prüfen**, ob das
-   stimmt:
+2. Ordner anlegen, Besitzer ist der Container-Benutzer `openbao` (uid 100, gid 1000; im Image 2.7.4 auf dem NAS
+   geprüft):
    ```sh
-   docker run --rm --entrypoint id quay.io/openbao/openbao:2.7.4 openbao
-   mkdir -p /mnt/fast/appdata/openbao && chown <uid>:<gid> /mnt/fast/appdata/openbao
+   mkdir -p /mnt/fast/appdata/openbao && chown 100:1000 /mnt/fast/appdata/openbao
    ```
+   Nach einem Image-Update bei Rechtefehlern neu prüfen:
+   `docker run --rm --entrypoint id quay.io/openbao/openbao:<version> openbao`.
 3. Datei für das Backup: `homelab-openbao/backup-secret-id` (nur der Wert, eine Zeile) nach
    `/mnt/fast/appdata/_secrets/openbao-backup-secret-id`, `chmod 600`, Besitzer root.
 4. Arcane: **traefik** (Netz `edge-openbao`), **keycloak** (Client `openbao`, Env mit `OPENBAO_OIDC_CLIENT_SECRET`),
@@ -102,7 +103,7 @@ Restore:
 
 | Symptom | Ursache |
 |---|---|
-| `permission denied` auf `vault.db` | Volume nicht unter `/openbao/file` oder Besitzer des Ordners falsch (UID/GID prüfen) |
+| `permission denied` auf `vault.db` | Volume nicht unter `/openbao/file` oder Besitzer des Ordners nicht `100:1000` |
 | Login per OIDC scheitert | Keycloak neu deployt? Alias `auth.appsfab.org` an `edge-openbao`? Benutzer ist nicht `christian` (`bound_claims`) |
 | Instanz bleibt `sealed` | Unseal-Schlüssel in der Env fehlt oder ist nicht der ursprüngliche |
 | Probe rot, Status 503 | sealed oder nicht initialisiert; 429 = Standby (gibt es bei einem Node nicht) |

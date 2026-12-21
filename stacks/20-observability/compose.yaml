@@ -4,7 +4,7 @@ name: observability
 
 services:
   victoriametrics:
-    image: victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20   # neuestes Community-Regular-Release (Stand 2026-05).
+    image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af   # neuestes Community-Regular-Release (Stand 2026-05).
     # ACHTUNG: LTS-Patch-Releases (v1.136.x .1+) sind NUR Enterprise-Images -> Community zieht die Regular-Linie; Renovate hält sie aktuell.
     command:
       - -storageDataPath=/storage
@@ -19,6 +19,27 @@ services:
     # Nur obs: n8n liest PromQL über vmauth (Token), nicht direkt (sonst könnte jeder n8n-Member alles abfragen/löschen).
     networks: [obs]
     mem_limit: 1g
+    restart: unless-stopped
+
+  # Metriken der Labor-Cluster (Konsole/labor-katalog, Baustein monitoring). Eigene Instanz, damit die Cluster
+  # weder Alerts/Dashboards/n8n des NAS treffen (dort kein cluster-Filter nötig) noch dessen RAM und Retention teilen.
+  # Nimmt nur remote_write über vmauth (Benutzer labor) an; scrapt nichts selbst.
+  vm-labor:
+    image: victoriametrics/victoria-metrics:v1.158.0@sha256:ba4d76cc1259e3cd11333778b303a9ba3e0929c7d6331888596abb056b31e4af   # gleiche Version wie victoriametrics
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=3                 # Monate; jeder Aufbau bringt neue Serien (Label aufbau)
+      - -httpListenAddr=:8428
+      - -search.maxUniqueTimeseries=200000 # Schutz bei zu vielen Serien aus einem Aufbau
+      # Monitoring-3: scrapt nur die Steuer-Metrik der Konsole (labor_cluster_alarmbereit), über Traefik in edge-obs.
+      - -promscrape.config=/etc/vm/scrape-labor.yml
+      - -promscrape.configCheckInterval=1m   # Arcane erstellt bei reinen Dateiänderungen nicht neu
+    volumes:
+      - /mnt/fast/appdata/vm-labor:/storage
+      - ./config/scrape-labor.yml:/etc/vm/scrape-labor.yml:ro
+    secrets: [konsole-status-token]
+    networks: [obs, edge-obs]
+    mem_limit: 512m
     restart: unless-stopped
 
   loki:
@@ -43,10 +64,19 @@ services:
       - -httpListenAddr=:8427
     environment:
       N8N_OBS_READ_TOKEN: ${N8N_OBS_READ_TOKEN}   # %{N8N_OBS_READ_TOKEN} in auth.yml
+      LABOR_OBS_WRITE_TOKEN: ${LABOR_OBS_WRITE_TOKEN}   # %{LABOR_OBS_WRITE_TOKEN}: Schreibzugang der Labor-Cluster
     volumes:
       - ./config/vmauth.yml:/etc/vmauth/auth.yml:ro
-    networks: [obs, edge-n8n]
-    depends_on: [victoriametrics, loki]
+    # edge-obs + Traefik: Labor-Cluster schreiben unter obs-write.lab (nur LAN, nicht im Tunnel) nach vm-labor und Loki.
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-obs
+      - traefik.http.routers.obs-write.rule=Host(`obs-write.${LAB_DOMAIN}`)
+      - traefik.http.routers.obs-write.entrypoints=websecure
+      - traefik.http.routers.obs-write.tls.certresolver=le
+      - traefik.http.services.obs-write.loadbalancer.server.port=8427
+    networks: [obs, edge-n8n, edge-obs]
+    depends_on: [victoriametrics, vm-labor, loki]
     mem_limit: 64m
     restart: unless-stopped
 
@@ -66,7 +96,7 @@ services:
     restart: unless-stopped
 
   alloy:
-    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
+    image: grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -117,7 +147,18 @@ services:
       - traefik.http.routers.grafana.rule=Host(`grafana.${LAB_DOMAIN}`)
       - traefik.http.routers.grafana.entrypoints=websecure
       - traefik.http.routers.grafana.tls.certresolver=le
+      - traefik.http.routers.grafana.service=grafana
       - traefik.http.services.grafana.loadbalancer.server.port=3000
+      # Rückfall für obs-write: Ist vmauth gestoppt, entfernt Traefik dessen Router und antwortete bisher 404.
+      # Alloy in den Labor-Clustern hält 404 für endgültig und verwirft die Daten (Gate Monitoring-2, Befund 1).
+      # Dieser Router mit niedrigster Priorität zeigt auf einen geschlossenen Port, Traefik antwortet dann 502,
+      # und Alloy wiederholt (WAL bzw. Backoff). Hängt an Grafana, weil das im selben Netz edge-obs immer läuft.
+      - traefik.http.routers.obs-write-fallback.rule=Host(`obs-write.${LAB_DOMAIN}`)
+      - traefik.http.routers.obs-write-fallback.priority=1
+      - traefik.http.routers.obs-write-fallback.entrypoints=websecure
+      - traefik.http.routers.obs-write-fallback.tls.certresolver=le
+      - traefik.http.routers.obs-write-fallback.service=obs-write-fallback
+      - traefik.http.services.obs-write-fallback.loadbalancer.server.port=1
     networks: [edge-obs, obs]
     restart: unless-stopped
 
@@ -179,6 +220,27 @@ services:
     mem_limit: 128m
     restart: unless-stopped
 
+  # Monitoring-3: Alerts der Labor-Cluster. Eigene Instanz, weil vmalert nur eine Datenquelle kennt.
+  # Jeder Alert trägt quelle=labor; der Alertmanager routet und stummschaltet sie getrennt (LaborRuhig).
+  vmalert-labor:
+    image: victoriametrics/vmalert:v1.157.0@sha256:c550cfc345a1f3e130a3c78b3f5a910122448c66b3008d9a29eaa0559e9a23dd      # wie vmalert
+    command:
+      - -datasource.url=http://vm-labor:8428
+      - -remoteWrite.url=http://vm-labor:8428   # ALERTS-Serie in vm-labor (Dashboard „Labor · Cluster“)
+      - -remoteRead.url=http://vm-labor:8428
+      - -notifier.url=http://alertmanager:9093
+      - -rule=/etc/vmalert/alerts-labor.yml
+      - -evaluationInterval=1m
+      - -configCheckInterval=1m
+      - -external.label=quelle=labor
+      - -external.url=https://grafana.${LAB_DOMAIN}
+    volumes:
+      - ./config/alerts-labor.yml:/etc/vmalert/alerts-labor.yml:ro
+    networks: [obs]
+    depends_on: [vm-labor, alertmanager]
+    mem_limit: 128m
+    restart: unless-stopped
+
   alertmanager:
     image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36             # busybox-Variante (sh nötig fürs Rendern unten)
     # Alertmanager kann keine Env-Variablen in der Config -> beim Start aus dem Template rendern.
@@ -210,7 +272,7 @@ services:
   # Blackbox: prüft die Dienste direkt über deren edge-<stack>-Netze (intern, ohne Hairpin) und das Wildcard-Cert
   # über den Traefik-Alias auth.${LAB_DOMAIN}. Targets in config/scrape.yml.
   blackbox:
-    image: prom/blackbox-exporter:v0.29.1@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     command: [--config.file=/etc/blackbox/blackbox.yml]
     volumes:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro
@@ -231,6 +293,10 @@ services:
   #   networks: [obs, edge-obs]
   #   mem_limit: 256m
   #   restart: unless-stopped
+
+secrets:
+  # Monitoring-3: Lese-Token der Konsole (/metrics, /api/status), derselbe wie in 31-labor-konsole.
+  konsole-status-token: {environment: LABOR_KONSOLE_STATUS_TOKEN}
 
 networks:
   edge-obs:

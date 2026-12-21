@@ -1,0 +1,12 @@
+# vm-labor promscrape (Monitoring-3). Metriken der Labor-Cluster kommen per remote_write (Alloy → vmauth),
+# hier wird nur die Steuer-Metrik der Konsole geholt: labor_cluster_alarmbereit{cluster, aufbau} und
+# labor_cluster_ruhe_bis. Über Traefik (Alias konsole.lab im Netz edge-obs), weil die Konsole nur im macvlan hängt.
+global:
+  scrape_interval: 30s
+scrape_configs:
+  - job_name: konsole
+    scheme: https
+    metrics_path: /metrics
+    bearer_token_file: /run/secrets/konsole-status-token
+    static_configs:
+      - targets: ["konsole.lab.appsfab.org"]

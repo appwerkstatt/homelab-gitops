@@ -1,5 +1,5 @@
 # VictoriaMetrics promscrape-Config (Prometheus-Format). Scrapt lokale Exporter.
-# Cluster-Metriken kommen zusätzlich per remote_write an :8428/api/v1/write.
+# Metriken der Labor-Cluster landen NICHT hier, sondern per remote_write (vmauth, obs-write.lab) in vm-labor.
 global:
   scrape_interval: 30s
 scrape_configs:
@@ -12,9 +12,15 @@ scrape_configs:
   - job_name: cadvisor
     static_configs:
       - targets: ["cadvisor:8080"]
+  - job_name: vm-labor          # nur ihr eigener Zustand (up, RAM, Serien); TargetDown greift
+    static_configs:
+      - targets: ["vm-labor:8428"]
   - job_name: vmalert
     static_configs:
       - targets: ["vmalert:8880"]
+  - job_name: vmalert-labor     # Monitoring-3; TargetDown meldet einen toten vmalert-labor
+    static_configs:
+      - targets: ["vmalert-labor:8880"]
   - job_name: alertmanager
     static_configs:
       - targets: ["alertmanager:9093"]
@@ -35,6 +41,9 @@ scrape_configs:
           - http://oauth2-proxy:4180/ping
           - http://garage:3903/health
           - http://dockerhub:5000/v2/
+          - http://ghcr:5000/v2/                   # Registry-Caches für die Labor-Pis (23-registry-cache)
+          - http://quay:5000/v2/
+          - http://registryk8s:5000/v2/
           - http://n8n:5678/healthz
           - http://plane-api:8000/api/instances/   # Plane-API (öffentliche Instanz-Infos, braucht DB)
           - http://plane-web:3000/                 # Plane-Web-App

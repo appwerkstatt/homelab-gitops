@@ -106,6 +106,12 @@ Der Workflow läuft dann so:
 1. Er holt die passenden Container-Logs aus Loki, ab 15 min vor Alert-Beginn. Bei cadvisor-Alerts ist das
    der Container aus dem Label `name`. Bei Probes ist es der Dienstname aus `instance`. Sonst sind es die
    Fehlerzeilen aller Container. Die Logs schickt Alloy (`20-observability`) nach Loki.
+   Labor-Alerts (Label `cluster`) holen die Logs aus dem Cluster: mit `pod` oder `namespace` alle Zeilen
+   (Fehler stehen oft ohne Fehlerwort im Log), sonst nur Fehlerzeilen. Bekanntes Rauschen
+   (csi-snapshotter, konnectivity-agent) nennt der Prompt ausdrücklich als „nie Ursache“.
+   Mit `namespace` holt der Node **Loki-Events** zusätzlich die Kubernetes-Events vom Typ Warning
+   (`job="events"`, mit `pod` nur die zu diesem Pod) und der Prompt zeigt sie als eigenen Block vor den Logs
+   (höchstens `maxEventLines`, 15); die Logs-Abfrage schließt `job="events"` aus.
 2. LM Studio auf dem Mac Studio (`prism-ml/bonsai-27b`) erklärt in drei Abschnitten, was los ist, was die
    wahrscheinliche Ursache ist und was die nächsten Schritte sind.
 3. Die Antwort kommt als zweite Telegram-Nachricht mit 🧠.
@@ -120,6 +126,9 @@ Einrichtung, **vor** dem Merge des zugehörigen PRs, damit Alertmanager nicht in
    Name `Authorization`, Value `Bearer <Token aus Schritt 1>`.
 3. Im Node **Telegram** das Telegram-Credential wählen, im Node **Config** die `chatId` eintragen.
 4. Workflow auf **Active** stellen.
+   Bei einem Update (alten Workflow löschen, neu importieren) das *Header Auth*-Credential im Node
+   **Alert-Webhook** erneut prüfen: Passt es nicht zum Token in 1Password, lehnt n8n den Alertmanager mit 403 ab
+   und es kommen keine Erklärungen mehr (so geschehen im Dezember 2026, sichtbar im Alertmanager-Log).
 5. Nach dem Merge: `scripts/render-env.sh observability` → Arcane → observability → Environment → **Recreate**.
 
 Testen ohne echten Alert (vom NAS aus, Token einsetzen):
@@ -260,7 +269,7 @@ n8n-Member (z. B. aus der Gruppe `devs`) nicht an alle Logs und kann keine Alert
    dann `scripts/render-env.sh observability` in die Arcane-Env von `observability`.
 2. In n8n als **Owner** ein Credential *Header Auth* anlegen: Name **Observability lesen**, Header
    `Authorization`, Value `Bearer <Token>`. **Nicht** mit anderen Benutzern teilen.
-3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht), **Metriken** (Backup-Wochenbericht) und **Loki-Logs** (Alert-Erklärer) dieses
+3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht), **Metriken** (Backup-Wochenbericht), **Loki-Logs** und **Loki-Events** (Alert-Erklärer) dieses
    Credential wählen. `vmUrl`/`lokiUrl` im Node **Config** sind `http://vmauth:8427`.
 
 ## fahrtenbuch.json: Fahrtenbuch der Kinder (Polo und Mini)

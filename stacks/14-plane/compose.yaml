@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   plane-minio:
-    image: pgsty/silo:RELEASE.2026-12-07T07-00-00Z@sha256:03a0c8c46c8d171499b7a7765aaea4e868b1efa6c2706b792f863ceffcf3a293   # MinIO-Fork, den das offizielle Plane-Compose nutzt
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f   # MinIO-Fork, den das offizielle Plane-Compose nutzt
     command: server /export
     environment:
       MINIO_ROOT_USER: ${PLANE_S3_ACCESS_KEY}
@@ -111,7 +111,7 @@ services:
 
   # Einmaliger Job pro Deploy: Django-Migrationen. api/worker warten selbst darauf (wait_for_migrations).
   plane-migrator:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     command: ./bin/docker-entrypoint-migrator.sh
     environment: *plane-env
     depends_on:
@@ -122,7 +122,7 @@ services:
     restart: on-failure:3
 
   plane-api:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     command: ./bin/docker-entrypoint-api.sh
     environment: *plane-env
     depends_on:
@@ -152,7 +152,7 @@ services:
     restart: unless-stopped
 
   plane-worker:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     # = bin/docker-entrypoint-worker.sh, aber mit 2 statt "Anzahl CPU-Threads" Prozessen (RAM)
     command: ["sh", "-c", "python manage.py wait_for_db && python manage.py wait_for_migrations && exec celery -A plane worker -l info --concurrency=2"]
     environment: *plane-env
@@ -168,7 +168,7 @@ services:
     restart: unless-stopped
 
   plane-beat:
-    image: makeplane/plane-backend:v1.5.1@sha256:d7b76302e6e3f9b79cde7fc55deb2731cab7f9d1bb699df85ac5710ab2c75ae0
+    image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     command: ./bin/docker-entrypoint-beat.sh
     environment: *plane-env
     depends_on:
@@ -182,7 +182,7 @@ services:
 
   # Echtzeit-Zusammenarbeit im Editor (Seiten, Beschreibungen) per WebSocket unter /live/
   plane-live:
-    image: makeplane/plane-live:v1.5.1@sha256:a48ff2cf146d5f3e247ee9260b81fe22c7afee18e286f7b0f0d5e584966a06aa
+    image: makeplane/plane-live:v1.5.2@sha256:a16309812284233a4cd200d0a68ae693427369ec8207fda9fe58be5dc064cd54
     environment:
       API_BASE_URL: http://plane-api:8000
       CORS_ALLOWED_ORIGINS: https://plane.${LAB_DOMAIN}
@@ -205,7 +205,7 @@ services:
 
   # Instanz-Verwaltung ("God Mode": Admin anlegen, Login-Methoden, SMTP, Telemetrie) unter /god-mode
   plane-admin:
-    image: makeplane/plane-admin:v1.5.1@sha256:ffa3e414cdc1465f20fd445479d583015ce309e1f9fa2a293c86bb9144a6e004
+    image: makeplane/plane-admin:v1.5.2@sha256:738ad7966104582cfc1852ec94980de8bd3a8b92a9ec223556f844e47ac2379d
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge-plane
@@ -220,7 +220,7 @@ services:
 
   # Web-App (statisch, Caddy im Image); spricht die API relativ über denselben Host an
   plane-web:
-    image: makeplane/plane-frontend:v1.5.1@sha256:dc47b71df2f6099b71e0493cac94e2e5bf3a9ceef9abbe808fc55cb40d078eae
+    image: makeplane/plane-frontend:v1.5.2@sha256:8ac1953b7a4d8d3d0ab0081677a4a12aaac8aa8297ca29faaba443ef0cea8b1e
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge-plane

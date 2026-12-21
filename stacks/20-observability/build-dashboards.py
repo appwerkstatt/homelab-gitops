@@ -18,6 +18,7 @@ OUT = pathlib.Path(__file__).resolve().parent / "config" / "dashboards" / "homel
 
 VM = {"type": "prometheus", "uid": "victoriametrics"}
 LOKI = {"type": "loki", "uid": "loki"}
+VML = {"type": "prometheus", "uid": "victoriametrics-labor"}   # Labor-Cluster (vm-labor, 3 Monate)
 
 # --- wiederkehrende Selektoren -------------------------------------------------------------
 PROBE_SERVICES = 'job=~"probe-http|probe-registry|probe-paperless|probe-konsole|probe-llm"'
@@ -58,7 +59,7 @@ def steps(*pairs):
 
 def q(expr, legend="", ref=None, instant=False, fmt=None, ds=VM, interval=None):
     t = {"datasource": ds, "expr": expr, "refId": ref, "editorMode": "code"}
-    if ds is VM:
+    if ds["type"] == "prometheus":
         t["legendFormat"] = legend or "__auto"
         t["range"] = not instant
         t["instant"] = instant
@@ -153,7 +154,7 @@ class Dash:
     # --- häufige Panel-Typen ---
     def stat(self, title, expr, w=3, h=4, *, legend="", graph=True, colormode="value", calc="lastNotNull",
              text="auto", **kw):
-        return self.panel("stat", title, [q(expr, legend, instant=not graph)], w, h, options={
+        return self.panel("stat", title, [q(expr, legend, instant=not graph, ds=kw.get("ds", VM))], w, h, options={
             "reduceOptions": {"calcs": [calc], "fields": "", "values": False},
             "colorMode": colormode, "graphMode": "area" if graph else "none",
             "justifyMode": "auto", "textMode": text, "orientation": "auto",
@@ -215,7 +216,7 @@ def var_query(name, label, query, ds=VM, multi=True, all_=True, regex="", hide=0
     v = {"name": name, "label": label, "type": "query", "datasource": ds, "refresh": 2, "sort": 1,
          "multi": multi, "includeAll": all_, "hide": hide, "regex": regex,
          "current": {"selected": True, "text": ["All"], "value": ["$__all"]} if all_ else {}}
-    if ds is VM:
+    if ds["type"] == "prometheus":
         v["definition"] = query
         v["query"] = {"query": query, "refId": "PrometheusVariableQueryEditor-VariableQuery", "qryType": 1}
     else:
@@ -651,7 +652,212 @@ def logs():
     return d
 
 
-DASHBOARDS = [overview, nas, containers, services, alerts, logs]
+# ===========================================================================================
+# 7) Labor-Cluster (k0s auf den Pis; Alloy im Baustein `monitoring` → vm-labor + Loki)
+# ===========================================================================================
+LC = 'cluster="$cluster",aufbau=~"$aufbau"'               # externe Labels aus dem Baustein monitoring
+LN = f'{LC},node=~"$node"'
+# CNPG-Metriken tragen selbst ein Label `cluster` (Name des Postgres-Clusters); das externe Label greift dort
+# nicht. Deshalb nur über den Aufbau filtern.
+LDB = 'aufbau=~"$aufbau"'
+LC_LOG = '{cluster="$cluster", aufbau=~"$aufbau", namespace=~"$namespace"}'
+
+
+def labor_cluster():
+    variables = [
+        var_query("cluster", "Cluster", "label_values(kube_node_info, cluster)", ds=VML, multi=False, all_=False),
+        var_query("aufbau", "Aufbau", 'label_values(kube_node_info{cluster="$cluster"}, aufbau)', ds=VML),
+        var_query("node", "Node", f"label_values(kube_node_info{{{LC}}}, node)", ds=VML),
+        var_loki_label("namespace", "Namespace (Logs)", "namespace", '{cluster="$cluster", aufbau=~"$aufbau"}'),
+    ]
+    d = Dash("labor-cluster", "Labor · Cluster",
+             "Kubernetes-Cluster aus der Labor-Konsole (Baustein monitoring: Alloy + kube-state-metrics). "
+             "Metriken aus vm-labor, Logs aus Loki. Die Konsole verlinkt hierher mit Cluster und Aufbau.",
+             tags=["labor", "kubernetes"], variables=variables, time="now-3h")
+
+    d.stat("Nodes Ready", f'sum(kube_node_status_condition{{{LC},condition="Ready",status="true"}}) or vector(0)',
+           graph=False, th=steps("blue"), desc="Nodes mit Ready=true.", ds=VML)
+    d.stat("Nodes NotReady", f'sum(kube_node_status_condition{{{LC},condition="Ready",status!="true"}}) or vector(0)',
+           graph=False, th=steps("green", 1, "red"), color="thresholds", ds=VML)
+    d.stat("Pods Running", f'sum(kube_pod_status_phase{{{LC},phase="Running"}})', graph=False, th=steps("blue"), ds=VML)
+    d.stat("Pods Pending/Failed", f'sum(kube_pod_status_phase{{{LC},phase=~"Pending|Failed|Unknown"}}) or vector(0)',
+           graph=False, th=steps("green", 1, "orange", 3, "red"), color="thresholds", ds=VML)
+    d.stat("Container wartend", f"count(kube_pod_container_status_waiting_reason{{{LC}}} == 1) or vector(0)",
+           graph=False, th=steps("green", 1, "orange"), color="thresholds",
+           desc="Container in Waiting (z. B. CrashLoopBackOff, ImagePullBackOff).", ds=VML)
+    d.stat("Restarts (1 h)", f"sum(increase(kube_pod_container_status_restarts_total{{{LC}}}[1h])) or vector(0)",
+           graph=False, decimals=0, th=steps("green", 1, "orange", 5, "red"), color="thresholds", ds=VML)
+    d.stat("CPU Cluster", f'1 - avg(rate(node_cpu_seconds_total{{{LN},mode="idle"}}[$__rate_interval]))',
+           unit="percentunit", decimals=1, th=steps("green", 0.7, "orange", 0.9, "red"), color="thresholds", ds=VML)
+    d.stat("RAM Cluster", f"1 - sum(node_memory_MemAvailable_bytes{{{LN}}}) / sum(node_memory_MemTotal_bytes{{{LN}}})",
+           unit="percentunit", decimals=1, th=steps("green", 0.8, "orange", 0.9, "red"), color="thresholds", ds=VML)
+
+    d.row("Alarme")
+    d.stat("Alarmbereit", 'max(labor_cluster_alarmbereit{cluster="$cluster"})', w=4, h=6, graph=False,
+           colormode="background", ds=VML, nodata="Konsole meldet nichts",
+           mappings=[{"type": "value", "options": {
+               "1": {"text": "ja", "color": "green", "index": 0},
+               "0": {"text": "ruhig", "color": "blue", "index": 1}}}],
+           desc="Von der Labor-Konsole (/metrics): 0 während Aufbau, Abbau, Abgleich, gesetzter Ruhe und "
+                "10 min danach. Dann hemmt LaborRuhig alle Labor-Alerts dieses Clusters.")
+    d.panel("table", "Aktive Labor-Alerts", [q(
+        'max by (alertname, severity, namespace, node, pod, persistentvolumeclaim) '
+        '(ALERTS{alertstate="firing",cluster="$cluster",alertname!~"Watchdog|LaborRuhig"})',
+        instant=True, fmt="table", ds=VML)], 20, 6, ds=VML, nodata="keine",
+        options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False}},
+        transformations=[{"id": "organize", "options": {"excludeByName": {"Time": True, "Value": True}}}],
+        desc="Aus vmalert-labor (Regeln alerts-labor.yml). Ohne LaborRuhig; der steht oben als „ruhig“.")
+
+    d.row("Nodes")
+    d.timeseries("CPU je Node", [q(f'1 - avg by (node) (rate(node_cpu_seconds_total{{{LN},mode="idle"}}[$__rate_interval]))',
+                                   "{{node}}", ds=VML)], ds=VML, unit="percentunit", minv=0, maxv=1, w=8)
+    d.timeseries("RAM je Node", [q(f"1 - node_memory_MemAvailable_bytes{{{LN}}} / node_memory_MemTotal_bytes{{{LN}}}",
+                                   "{{node}}", ds=VML)], ds=VML, unit="percentunit", minv=0, maxv=1, w=8)
+    d.timeseries("Temperatur (SoC)", [q(f'max by (node) (node_thermal_zone_temp{{{LN},type="cpu-thermal"}})',
+                                        "{{node}}", ds=VML)], ds=VML, unit="celsius", w=8,
+                 desc="Pi 5 drosselt ab etwa 80–85 °C.")
+    d.timeseries("Load (1 min)", [q(f"node_load1{{{LN}}}", "{{node}}", ds=VML)], ds=VML, unit="short", w=8)
+    d.timeseries("Netz je Node", [
+        q(f'sum by (node) (rate(node_network_receive_bytes_total{{{LN},device!~"lo|lxc.*|cilium.*|veth.*"}}[$__rate_interval]))',
+          "{{node}} rein", ds=VML),
+        q(f'-sum by (node) (rate(node_network_transmit_bytes_total{{{LN},device!~"lo|lxc.*|cilium.*|veth.*"}}[$__rate_interval]))',
+          "{{node}} raus", ds=VML)], ds=VML, unit="Bps", w=8, desc="Raus nach unten. Ohne Pod-Interfaces.",
+        custom={"axisSoftMin": None})
+    d.timeseries("Platte belegt (/)", [q(
+        f'1 - node_filesystem_avail_bytes{{{LN},mountpoint="/"}} / node_filesystem_size_bytes{{{LN},mountpoint="/"}}',
+        "{{node}}", ds=VML)], ds=VML, unit="percentunit", minv=0, maxv=1, w=8)
+    d.timeseries("Platten-Auslastung (I/O-Zeit)", [q(
+        f'max by (node) (rate(node_disk_io_time_seconds_total{{{LN},device=~"nvme[0-9]+n[0-9]+|sd[a-z]+|mmcblk[0-9]+"}}[$__rate_interval]))',
+        "{{node}}", ds=VML)], ds=VML, unit="percentunit", minv=0, maxv=1, w=12,
+        desc="Anteil der Zeit, in der die Platte beschäftigt war. Longhorn-Replikation zeigt sich hier.")
+    d.timeseries("Pressure (Wartezeit)", [
+        q(f"rate(node_pressure_cpu_waiting_seconds_total{{{LN}}}[$__rate_interval])", "{{node}} cpu", ds=VML),
+        q(f"rate(node_pressure_memory_waiting_seconds_total{{{LN}}}[$__rate_interval])", "{{node}} memory", ds=VML),
+        q(f"rate(node_pressure_io_waiting_seconds_total{{{LN}}}[$__rate_interval])", "{{node}} io", ds=VML)],
+        ds=VML, unit="percentunit", w=12, desc="PSI: Anteil der Zeit, in der Prozesse auf CPU, RAM oder I/O warten.")
+
+    d.row("Workloads")
+    d.timeseries("CPU je Namespace", [q(
+        f"sum by (namespace) (rate(container_cpu_usage_seconds_total{{{LC}}}[$__rate_interval]))", "{{namespace}}", ds=VML)],
+        ds=VML, stack=True, fill=30, unit="short", w=12, desc="In CPU-Kernen.")
+    d.timeseries("RAM je Namespace", [q(
+        f"sum by (namespace) (container_memory_working_set_bytes{{{LC}}})", "{{namespace}}", ds=VML)],
+        ds=VML, stack=True, fill=30, unit="bytes", w=12)
+    missing = " or ".join(
+        f'label_replace(label_replace(sum by (namespace, {k}) ({spec}{{{LC}}}) - sum by (namespace, {k}) ({ready}{{{LC}}}) > 0, '
+        f'"workload", "$1", "{k}", "(.*)"), "art", "{k}", "", "")'
+        for k, spec, ready in [
+            ("deployment", "kube_deployment_spec_replicas", "kube_deployment_status_replicas_available"),
+            ("statefulset", "kube_statefulset_replicas", "kube_statefulset_status_replicas_ready"),
+            ("daemonset", "kube_daemonset_status_desired_number_scheduled", "kube_daemonset_status_number_ready")])
+    d.panel("table", "Workloads mit fehlenden Replikas", [q(missing, instant=True, fmt="table", ds=VML)], 12, 8, ds=VML,
+            nodata="alle bereit", options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False}},
+            transformations=[{"id": "organize", "options": {
+                "excludeByName": {"Time": True, "deployment": True, "statefulset": True, "daemonset": True},
+                "renameByName": {"Value": "fehlen"}}}])
+    d.panel("table", "Wartende Container", [q(
+        f"sum by (namespace, pod, container, reason) (kube_pod_container_status_waiting_reason{{{LC}}}) == 1",
+        instant=True, fmt="table", ds=VML)], 12, 8, ds=VML, nodata="keine",
+        options={"showHeader": True, "cellHeight": "sm", "footer": {"show": False}},
+        transformations=[{"id": "organize", "options": {"excludeByName": {"Time": True, "Value": True}}}])
+    d.timeseries("Restarts je Pod", [q(
+        f"sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{{{LC}}}[$__rate_interval])) > 0",
+        "{{namespace}}/{{pod}}", ds=VML)], ds=VML, bars=True, stack=True, unit="short", w=24, h=6)
+
+    d.row("Storage & Datenbanken")
+    d.bargauge("PVC belegt", [q(
+        f"max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes{{{LC}}}"
+        f" / kubelet_volume_stats_capacity_bytes{{{LC}}})", "{{namespace}}/{{persistentvolumeclaim}}", ds=VML)],
+        ds=VML, unit="percentunit", minv=0, maxv=1, th=steps("green", 0.8, "orange", 0.9, "red"), w=8,
+        desc="Nur gemountete Volumes (kubelet meldet sie).")
+    d.stat("CNPG-Instanzen up", f"sum(cnpg_collector_up{{{LDB}}}) or vector(0)", w=4, h=8, graph=False,
+           th=steps("blue"), desc="Exporter jeder CloudNativePG-Instanz meldet die Datenbank als erreichbar.", ds=VML)
+    d.bargauge("Alter letztes Backup", [q(
+        f"time() - max by (namespace) (cnpg_collector_last_available_backup_timestamp{{{LDB}}} > 0)", "{{namespace}}", ds=VML)],
+        ds=VML, unit="s", th=steps("green", 36 * 3600, "orange", 72 * 3600, "red"), w=6, h=8)
+    d.timeseries("Replikations-Lag", [q(f"max by (namespace, pod) (cnpg_pg_replication_lag{{{LDB}}})",
+                                        "{{pod}}", ds=VML)], ds=VML, unit="s", w=6, h=8)
+    d.timeseries("Datenbankgröße", [q(f'sum by (namespace, datname) (cnpg_pg_database_size_bytes{{{LDB},datname!~"template.*|postgres"}})',
+                                      "{{namespace}}/{{datname}}", ds=VML)], ds=VML, unit="bytes", w=12, h=7)
+    d.timeseries("Verbindungen", [q(f"sum by (namespace, pod) (cnpg_backends_total{{{LDB}}})", "{{pod}}", ds=VML)],
+                 ds=VML, unit="short", w=12, h=7)
+
+    d.row("Logs")
+    d.timeseries("Logvolumen je Namespace", [q(
+        f"sum by (namespace) (count_over_time({LC_LOG} [$__auto]))", "{{namespace}}", ds=LOKI)],
+        ds=LOKI, bars=True, stack=True, unit="short", w=16, h=7, legend="hidden")
+    d.bargauge("Fehler je Pod (Zeitraum)", [q(
+        f'sum by (pod) (count_over_time({LC_LOG} |~ "{LOG_ERR}" [$__auto]))', "{{pod}}", ds=LOKI)],
+        w=8, h=7, ds=LOKI, unit="short", decimals=0, minv=0, th=steps("orange"), display="basic",
+        options_extra={"reduceOptions": {"values": True, "calcs": [], "fields": "/^Total$/"}},
+        transformations=[{"id": "reduce", "options": {"reducers": ["sum"], "mode": "seriesToRows"}},
+                         {"id": "sortBy", "options": {"sort": [{"field": "Total", "desc": True}]}},
+                         {"id": "limit", "options": {"limitField": 10}}],
+        desc="Zeilen mit error/fatal/panic/exception, grobe Heuristik.")
+    d.panel("logs", "Logs", [q(LC_LOG, ds=LOKI)], 24, 16, ds=LOKI,
+            options={"showTime": True, "showLabels": False, "showCommonLabels": False, "wrapLogMessage": True,
+                     "prettifyLogMessage": False, "enableLogDetails": True, "enableInfiniteScrolling": True,
+                     "dedupStrategy": "none", "sortOrder": "Descending"},
+            desc="Neueste oben. Aufklappen zeigt node, pod, container.")
+    return d
+
+
+# ===========================================================================================
+# 8) Labor · Hubble (cilium mit Parameter hubble_metrics; Baustein monitoring scrapt den Service hubble-metrics)
+# ===========================================================================================
+# Labels laut Cilium: source (sourceContext=namespace), verdict, type, subtype, protocol, reason, flag, family.
+# Noch nicht an echten Daten geprüft (Gate M3-3).
+def labor_hubble():
+    variables = [
+        var_query("cluster", "Cluster", "label_values(kube_node_info, cluster)", ds=VML, multi=False, all_=False),
+        var_query("aufbau", "Aufbau", 'label_values(kube_node_info{cluster="$cluster"}, aufbau)', ds=VML),
+    ]
+    d = Dash("labor-hubble", "Labor · Hubble",
+             "Hubble-Metriken der Labor-Cluster (cilium mit Parameter hubble_metrics, gescrapt vom Baustein monitoring). "
+             "Metriken aus vm-labor. Flows im Detail: Hubble UI unter http://<Gateway>/hubble/.",
+             tags=["labor", "kubernetes", "hubble"], variables=variables, time="now-3h")
+    flows = f"rate(hubble_flows_processed_total{{{LC}}}[$__rate_interval])"
+    drops = f"rate(hubble_drop_total{{{LC}}}[$__rate_interval])"
+
+    d.stat("Flows/s", f"sum({flows}) or vector(0)", w=6, unit="ops", th=steps("blue"), ds=VML,
+           desc="Alle von Hubble gesehenen Flows im Cluster, über alle Nodes summiert.")
+    d.stat("Drops/s", f"sum({drops}) or vector(0)", w=6, unit="pps", th=steps("green", 0.01, "red"), color="thresholds",
+           ds=VML, desc="Von Cilium verworfene Pakete (Policy, unbekanntes Ziel …).")
+    d.stat("Anteil DROPPED",
+           f'(sum(rate(hubble_flows_processed_total{{{LC},verdict="DROPPED"}}[$__rate_interval])) or vector(0))'
+           f" / clamp_min(sum({flows}), 1e-9)",
+           w=6, unit="percentunit", decimals=2, th=steps("green", 0.01, "red"), color="thresholds", ds=VML)
+    d.stat("Serien Hubble", f'count({{__name__=~"hubble_.+",{LC}}}) or vector(0)', w=6, graph=False, decimals=0,
+           th=steps("green", 3000, "red"), color="thresholds", ds=VML,
+           desc="Aktive Serien aller hubble_*-Metriken. Budget M3-3: höchstens 3 000.")
+
+    d.row("Flows")
+    d.timeseries("Flows/s je Quell-Namespace und Verdict", [q(f"sum by (source, verdict) ({flows})",
+                 "{{source}} · {{verdict}}", ds=VML)], ds=VML, unit="ops", w=12, h=9,
+                 desc="source = Namespace der Quelle. Leer = Host, world oder reservierte Identität.")
+    d.timeseries("Flows/s je Typ und Protokoll", [q(f"sum by (type, subtype, protocol) ({flows})",
+                 "{{type}} {{subtype}} {{protocol}}", ds=VML)], ds=VML, unit="ops", w=12, h=9)
+
+    d.row("Drops")
+    d.timeseries("Drops/s je Grund", [q(f"sum by (reason) ({drops})", "{{reason}}", ds=VML)], ds=VML, unit="pps",
+                 w=12, h=9, desc="z. B. POLICY_DENIED, STALE_OR_UNROUTABLE_IP.")
+    d.timeseries("Drops/s je Quell-Namespace", [q(f"sum by (source, reason) ({drops})", "{{source}} · {{reason}}",
+                 ds=VML)], ds=VML, unit="pps", w=12, h=9)
+
+    d.row("TCP und ICMP")
+    d.timeseries("TCP-Flags/s", [q(f"sum by (flag) (rate(hubble_tcp_flags_total{{{LC}}}[$__rate_interval]))",
+                 "{{flag}}", ds=VML)], ds=VML, unit="ops", w=12,
+                 desc="Viele SYN ohne SYN-ACK oder viele RST deuten auf abgewiesene Verbindungen.")
+    d.timeseries("ICMP/s", [q(f"sum by (family, type) (rate(hubble_icmp_total{{{LC}}}[$__rate_interval]))",
+                 "{{family}} {{type}}", ds=VML)], ds=VML, unit="ops", w=12)
+
+    d.row("Messung")
+    d.timeseries("Serien je Metrik", [q(f'count by (__name__) ({{__name__=~"hubble_.+",{LC}}})', "{{__name__}}",
+                 ds=VML)], ds=VML, unit="short", w=24, h=7, desc="Für das Budget im Gate M3-3.")
+    return d
+
+
+DASHBOARDS = [overview, nas, containers, services, alerts, logs, labor_cluster, labor_hubble]
 
 
 def main():

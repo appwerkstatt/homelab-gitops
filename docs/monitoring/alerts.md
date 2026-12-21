@@ -81,6 +81,28 @@ Updates. Die gehen über TrueNAS' eigenen Alarmdienst an denselben Telegram-Chat
 Besonders wichtig für den Pool `backup`: er hat nur eine Platte, ohne Frühwarnung fällt ein Ausfall erst auf,
 wenn `ReplicaBackupStale` feuert.
 
+## Labor-Cluster
+
+Die k0s-Cluster der Labor-Konsole schreiben über Alloy nach `vm-labor`. `vmalert-labor` wertet dort
+`config/alerts-labor.yml` aus und setzt an jeden Alert `quelle=labor`. Alertmanager gruppiert diese Alerts je
+Cluster; warning/critical gehen wie gewohnt an den n8n-Alert-Erklärer (mit Logs des Clusters: mit Namespace oder Pod alle Zeilen, clusterweit nur Fehlerzeilen; mit Namespace dazu die Kubernetes-Events vom Typ Warning) und an Telegram,
+die Meldung beginnt mit `[cluster]`.
+
+| Alert | Wann |
+|---|---|
+| `LaborNodeNotReady` | Node seit 10 min nicht Ready (critical) |
+| `LaborPodCrashLoop` | Container seit 15 min in CrashLoopBackOff |
+| `LaborWorkloadUnvollstaendig` | Deployment/StatefulSet/DaemonSet seit 20 min mit fehlenden Replikas |
+| `LaborPVCFast` | PVC über 85 % belegt, 15 min |
+| `LaborBackupAlt` | letztes CNPG-Backup älter als 36 h (erst nach dem ersten Backup) |
+| `LaborTelemetrieStumm` | Konsole sagt „alarmbereit“, aber seit 15 min keine Node-Metriken aus dem Cluster |
+| `LaborKonsoleStumm` | vm-labor erreicht `/metrics` der Konsole nicht (Label `cluster: konsole`) |
+
+**Ruhe:** Die Konsole meldet je Cluster `labor_cluster_alarmbereit`. Während Aufbau, Abbau, Abgleich, einer
+gesetzten Ruhe und 10 min danach ist der Wert 0. Dann feuert `LaborRuhig` (geht an keinen Empfänger) und hemmt
+alle anderen Labor-Alerts desselben Clusters. Ein Cluster ohne Aufbau ist immer ruhig. Für eine Wartung am
+Cluster daher in der Konsole Ruhe setzen, nicht in Alertmanager stummschalten.
+
 ## Stummschalten
 
 Alertmanager-UI ist nicht veröffentlicht. Für eine Wartung vom NAS aus:
@@ -92,7 +114,7 @@ docker exec "$(docker ps -qf name=alertmanager)" amtool --alertmanager.url=http:
 
 ## Neue Regel
 
-1. Regel in `config/alerts.yml` (Metrik) oder `config/loki-rules/fake/` (Log) ergänzen, mit `severity` und
+1. Regel in `config/alerts.yml` (Metrik, NAS), `config/alerts-labor.yml` (Labor-Cluster, mit Label `cluster`) oder `config/loki-rules/fake/` (Log) ergänzen, mit `severity` und
    deutscher `summary`.
 2. PR: die CI prüft die Regeln mit `vmalert -dryRun`.
 3. Diese Tabelle ergänzen.

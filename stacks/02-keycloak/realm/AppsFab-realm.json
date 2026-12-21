@@ -254,6 +254,37 @@
       "defaultClientScopes": ["profile", "roles"]
     },
     {
+      "clientId": "claude-code-mcp",
+      "name": "Claude Code (MCP der Labor-Konsole, Anmeldung)",
+      "description": "Anmeldung von Personen am MCP-Endpunkt der Labor-Konsole per OAuth (Authorization Code mit PKCE, Loopback-Callback von Claude Code); die Konsole verlangt dafür die Gruppe lab-admins im Claim groups.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:33418/callback"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "defaultClientScopes": ["profile", "roles"],
+      "optionalClientScopes": ["offline_access"],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "zot",
       "name": "Zot Registry",
       "enabled": true,

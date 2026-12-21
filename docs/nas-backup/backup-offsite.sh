@@ -71,7 +71,7 @@ trap 'hc /fail' ERR        # ping the dead-man's-switch on any failure (if confi
 find "$DUMPS" -type f -name '.*.tmp' -mtime +1 -delete 2>/dev/null || true
 
 # --- 1) app-consistent DB dumps -> $DUMPS/<app>/<ts> (also snapshotted+replicated locally) ---
-mkdir -p "$DUMPS/keycloak" "$DUMPS/paperless" "$DUMPS/forgejo" "$DUMPS/plane" "$DUMPS/n8n"
+mkdir -p "$DUMPS/keycloak" "$DUMPS/paperless" "$DUMPS/forgejo" "$DUMPS/plane" "$DUMPS/n8n" "$DUMPS/openbao"
 
 dump_pg() {   # $1=container  $2=app  — uses the container's own POSTGRES_USER/DB (local trust)
   local tmp="$DUMPS/$2/.${ts}.sql.zst.tmp"
@@ -90,6 +90,35 @@ if docker inspect -f '{{.State.Running}}' n8n-n8n-db-1 2>/dev/null | grep -q tru
   dump_pg n8n-n8n-db-1 n8n
 fi
 
+# Arcane-App "openbao" (stacks/24-openbao): Raft-Snapshot per AppRole "backup" (Policy nur sys/storage/raft/snapshot).
+# Secret-ID aus _secrets/openbao-backup-secret-id (wie restic-b2.env: NAS-lokal, root-600, auch in 1Password).
+# Der Snapshot ist ohne den Unseal-Schlüssel (1Password homelab-openbao/unseal-key) wertlos. Läuft per docker exec im
+# Container (127.0.0.1:8200): vom NAS-Host aus ist bao.lab (macvlan .48) nicht erreichbar.
+BAO_SECRET_ID_FILE=/mnt/fast/appdata/_secrets/openbao-backup-secret-id
+openbao_failed=""
+openbao_snapshot() {   # Fehler hier dürfen restic/Forgejo-Dump nicht verhindern (siehe openbao_failed am Ende)
+  local bao_token otmp rc=0
+  [ -r "$BAO_SECRET_ID_FILE" ] || { echo "ERROR: $BAO_SECRET_ID_FILE not found/readable" >&2; return 1; }
+  # Secret-ID per stdin (nie als Argument), Zeilenende abgeschnitten (op read hängt eins an).
+  bao_token="$(tr -d '\r\n' < "$BAO_SECRET_ID_FILE" | docker exec -i -e BAO_ADDR=http://127.0.0.1:8200 openbao-openbao-1 \
+    bao write -field=token auth/approle/login role_id=backup secret_id=-)" || return 1
+  [ -n "$bao_token" ] || return 1
+  otmp="$DUMPS/openbao/.${ts}.snap.tmp"
+  # Token nur per exportierter Env (nicht in der Prozessliste des Hosts).
+  export BAO_TOKEN="$bao_token"
+  docker exec -e BAO_ADDR=http://127.0.0.1:8200 -e BAO_TOKEN openbao-openbao-1 \
+    bao operator raft snapshot save /tmp/openbao.snap \
+    && docker cp openbao-openbao-1:/tmp/openbao.snap "$otmp" || rc=1
+  unset BAO_TOKEN
+  docker exec openbao-openbao-1 rm -f /tmp/openbao.snap >/dev/null 2>&1 || true
+  [ "$rc" = 0 ] && [ -s "$otmp" ] && mv "$otmp" "$DUMPS/openbao/openbao-${ts}.snap" && return 0
+  rm -f "$otmp"; return 1
+}
+# Läuft der Container nicht, fehlt der Snapshot still (wie bei plane/n8n); dass OpenBao down ist, meldet die Blackbox-Probe.
+if docker inspect -f '{{.State.Running}}' openbao-openbao-1 2>/dev/null | grep -q true; then
+  openbao_snapshot || { openbao_failed=1; echo "ERROR: OpenBao-Snapshot fehlgeschlagen (Offsite-Backup läuft weiter)" >&2; }
+fi
+
 # forgejo (sqlite + repos + config) — its own consistent dump, als unkomprimiertes tar auf
 # stdout und erst hier mit zstd --rsyncable gepackt: so bleiben unveränderte Teile auch im
 # komprimierten Stream byte-gleich und restic dedupliziert sie. (Mit `--type tar.zst` war
@@ -99,7 +128,7 @@ docker exec -u git forgejo-forgejo-1 forgejo dump --type tar --quiet --file - | 
 mv "$ftmp" "$DUMPS/forgejo/${ts}.tar.zst"
 
 # local dump retention: keep 14 days (offsite retention is restic's, below)
-find "$DUMPS" -type f \( -name '*.sql.zst' -o -name '*.tar.zst' \) -mtime +14 -delete
+find "$DUMPS" -type f \( -name '*.sql.zst' -o -name '*.tar.zst' -o -name '*.snap' \) -mtime +14 -delete
 
 # --- 2) restic -> B2 (init the repo on first run) ---
 restic_run snapshots >/dev/null 2>&1 || restic_run init
@@ -121,7 +150,8 @@ if [ "$(date +%u)" = 7 ]; then
   stats="$(restic_run stats --mode raw-data --json 2>/dev/null || true)"
 fi
 
-hc           # success ping
+# OpenBao-Snapshot fehlgeschlagen: Offsite-Backup selbst lief durch (Erfolgs-Zeitstempel unten bleibt), aber Fehler melden.
+if [ -n "$openbao_failed" ]; then hc /fail; else hc; fi   # success ping
 
 # Erfolg für das Alerting festhalten (node-exporter Textfile-Collector -> vmalert
 # OffsiteBackupStale). Atomar via tmp+mv, damit node-exporter nie eine halbe Datei liest.
@@ -159,3 +189,4 @@ with open(out + ".tmp", "w") as f:
 os.replace(out + ".tmp", out)
 PY
 echo "offsite backup complete: $ts"
+[ -z "$openbao_failed" ] || { echo "WARNING: OpenBao-Snapshot fehlte in diesem Lauf" >&2; exit 1; }

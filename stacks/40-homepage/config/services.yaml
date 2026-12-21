@@ -179,6 +179,11 @@
         icon: mdi-bucket-outline
         description: s3.lab.appsfab.org · S3 für Cluster-Backups, nur CLI
         siteMonitor: https://s3.lab.appsfab.org/
+    - OpenBao:
+        icon: mdi-safe-square-outline
+        href: https://bao.lab.appsfab.org
+        description: Secret-Quelle der Labor-Cluster · Keycloak-Login
+        siteMonitor: https://bao.lab.appsfab.org/v1/sys/health
     - TrueNAS:
         icon: truenas-scale.png
         href: https://192.168.80.50

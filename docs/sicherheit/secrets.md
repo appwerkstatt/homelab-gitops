@@ -4,8 +4,8 @@
 gibt und *wo* sie in 1Password liegen. Die Arcane-Env ist nur die Laufzeit-Kopie.
 
 !!! info "Umstellung auf OpenBao läuft"
-    `30-labor-boot` und `31-labor-konsole` lesen ihre Secrets schon als Dateien aus OpenBao. Welcher Wert woher kommt, steht in
-    `stacks/24-openbao/config/secrets.yaml`, der Ablauf unter [OpenBao](../dienste/openbao.md#dateien-fur-die-nas-dienste). Die übrigen
+    `30-labor-boot`, `31-labor-konsole` und vmauth (`20-observability`) lesen ihre Secrets schon als Dateien
+    aus OpenBao. Welcher Wert woher kommt, steht in `stacks/24-openbao/config/secrets.yaml`, der Ablauf unter [OpenBao](../dienste/openbao.md#dateien-fur-die-nas-dienste). Die übrigen
     Stacks folgen einzeln. Bis dahin gilt für sie diese Seite.
 
 ```mermaid
@@ -38,7 +38,7 @@ Dann in Arcane → Stack → *Environment* einfügen → *Redeploy*. Nie in eine
 ändern, sonst driftet die Quelle.
 
 **Secret eines umgestellten Stacks rotieren**: nur in 1Password ändern, auf die neue Datei warten (höchstens 17 min), Dienst neu
-starten. Liest ein anderer Stack denselben Wert noch aus der Env (Kommentar in `secrets.yaml`), auch dort setzen.
+starten (vmauth liest seine Datei selbst neu). Liest ein anderer Stack denselben Wert noch aus der Env (Kommentar in `secrets.yaml`), auch dort setzen.
 
 **Neue Variable**: im `compose.yaml` nutzen, in `.env.example` mit `op://`-Referenz eintragen, Feld in
 1Password anlegen. Alles im selben PR.

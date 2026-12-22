@@ -12,6 +12,9 @@ GROUPS = {
     ("31-labor-konsole", "konsole"): ("labor-konsole", {"s3-access-key-id", "s3-secret-access-key"}),
     ("31-labor-konsole", "katalog-sync"): ("katalog-sync", set()),
 }
+# vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
+# Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
+VMAUTH = "/mnt/fast/secrets/vmauth:/etc/vmauth:ro"
 errors = []
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))
@@ -51,7 +54,6 @@ for mount, groups in plan.items():
 SHARED = {
     "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
     "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 40-homepage, 20-observability
-    "obs-token": "LABOR_OBS_WRITE_TOKEN",                       # 20-observability
     "openbao-secret-id": "OPENBAO_LABOR_SECRET_ID",             # 24-openbao
 }
 env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
@@ -71,6 +73,14 @@ for (stack, service), (group, extra) in GROUPS.items():
         errors.append(f"{stack}/{service}: fehlt in secrets.yaml, Gruppe {group}: {sorted(want - have)}")
     if have - want:
         errors.append(f"{stack}/{service}: liest niemand, Gruppe {group}: {sorted(have - want)}")
+vmauth = yaml.safe_load(open("stacks/20-observability/compose.yaml"))["services"]["vmauth"]
+if VMAUTH not in vmauth["volumes"] or "-auth.config=/etc/vmauth/auth" not in vmauth["command"]:
+    errors.append(f"20-observability/vmauth: liest nicht /etc/vmauth/auth aus {VMAUTH}")
+if not any(c.startswith("-configCheckInterval=") for c in vmauth["command"]):
+    errors.append("20-observability/vmauth: ohne -configCheckInterval wirkt ein neues Token erst nach einem Neustart")
+want = set(re.findall(r'index \.Data\.data "([a-z0-9-]+)"', open("stacks/24-openbao/config/agent.hcl").read()))
+if want != set(plan["nas"].get("vmauth", {})):
+    errors.append(f"nas/vmauth: agent.hcl liest {sorted(want)}, secrets.yaml hat {sorted(plan['nas'].get('vmauth', {}))}")
 # Jeder Container, der Dateien vom Agent einbindet, muss oben stehen und genau seinen Ordner nutzen.
 import glob
 for f in glob.glob("stacks/*/compose.yaml"):
@@ -85,6 +95,8 @@ for f in glob.glob("stacks/*/compose.yaml"):
             if not src.startswith("/mnt/fast/secrets"):
                 continue
             group = GROUPS.get((stack, service), (None,))[0]
+            if (stack, service, v) == ("20-observability", "vmauth", VMAUTH):
+                continue
             if v != f"/mnt/fast/secrets/{group}:/run/secrets:ro":
                 errors.append(f"{stack}/{service}: erwartet /mnt/fast/secrets/{group}:/run/secrets:ro, gefunden {v}")
 # localhost:5000 prüft check-images.sh nicht: hier wenigstens Platzhalter abfangen.

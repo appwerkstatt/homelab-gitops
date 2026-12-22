@@ -18,13 +18,15 @@
 | konsole (labor-konsole) | Go-Web-App unter Litestream. Register per Event Sourcing in SQLite, Datastar-UI, MCP-Endpunkt |
 
 Beide Stacks hängen nur im macvlan `vlan80`. Traefik (`.48`) erreicht die Konsole dort, `/internal` ist im
-Router ausgeschlossen. Secrets kommen aus der Arcane-Env und landen als Compose-Secrets unter `/run/secrets`.
+Router ausgeschlossen. Secrets kommen als Dateien aus OpenBao: `bao-agent` schreibt sie nach `/mnt/fast/secrets/<gruppe>`, jeder
+Container bindet nur seinen Ordner als `/run/secrets` ein ([OpenBao](openbao.md#dateien-fur-die-nas-dienste)). Die alten Werte bleiben bis zum
+Gate E2a in der Arcane-Env. Rückweg bis dahin: den Umstellungs-PR zurücknehmen.
 Images aus Zot (`localhost:5000/library/labor-*`, Git-SHA-Tag). Forgejo Actions baut sie bei jedem Merge auf `main`
 des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als Robot `ci`).
 
 ## Einrichten
 
-1. 1Password-Item `homelab-labor-konsole` mit den Feldern aus `.env.example` anlegen
+1. 1Password-Item `homelab-labor-konsole` mit den Feldern aus `stacks/24-openbao/config/secrets.yaml` anlegen
    (`internal-token` und `session-key` je `openssl rand -hex 32`; Garage-Key nur für den Bucket):
    ```sh
    garage bucket create labor-konsole
@@ -40,7 +42,8 @@ des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als
      localhost:5000/library/labor-konsole:<tag> import-inventory -db /data/konsole.db -actor user:christian /data/inventory.yaml
    ```
 4. Arcane: **traefik** und **keycloak** deployen (Env von keycloak neu rendern), dann Gitsync-Apps
-   **labor-konsole** und **labor-boot** anlegen, Env je mit `scripts/render-env.sh labor-konsole` bzw. `labor-boot`.
+   **labor-konsole** und **labor-boot** anlegen, Env nur `LAB_DOMAIN`. Vorher müssen die Dateien unter `/mnt/fast/secrets/{labor-konsole,katalog-sync,labor-boot}`
+   liegen, sonst legt Docker leere Ordner an und die Konsole startet nicht.
    Vorher den M0-Stack `m0-netboot` stoppen, er belegt `.49`.
 5. Prüfen: Login klappt, Rack zeigt alle Pis, Lampe „UniFi“ grün; `curl http://192.168.80.47:8080/internal/boot/x`
    ohne Token → 401; über `konsole.lab` → 404; `garage bucket info labor-konsole` zeigt Objekte unter `konsole/`.
@@ -56,16 +59,14 @@ Die Konsole öffnet PRs in `labor-katalog` über ein eigenes Forgejo-Konto. Sie 
    `ssh truenas.server "sudo docker exec -u git forgejo-forgejo-1 forgejo admin user generate-access-token --username labor-konsole --token-name <name> --scopes write:repository --raw"`.
    Das Token ist nicht auf ein Repo begrenzt. Die Grenze ist allein das Mitarbeiter-Recht, deshalb `labor-konsole`
    nirgends sonst eintragen.
-3. `scripts/render-env.sh labor-konsole` und die Env in Arcane aktualisieren, **bevor** der Stack mit
-   `KONSOLE_KATALOG_WRITE_TOKEN_FILE` deployt wird. Ohne die Variable startet der Stack nicht.
+3. Warten, bis `/mnt/fast/secrets/labor-konsole/katalog-write-token` da ist (höchstens 17 min), dann die Konsole neu starten.
 
 ## Cluster bauen (M2a) einrichten
 
 Die Konsole baut Cluster aus dem Katalog-Repo `labor-katalog` (Entwürfe, Profile, Bausteine). Einmalig:
 
 1. Forgejo: Token für `christian` mit **nur** `read:repository` anlegen, als Feld `katalog-token` in das
-   1Password-Item `homelab-labor-konsole` legen, dann `scripts/render-env.sh labor-konsole` und die Env in Arcane
-   aktualisieren. Ohne das Feld startet der Stack nicht.
+   1Password-Item `homelab-labor-konsole` legen. `bao-sync` und `bao-agent` bringen es auf das NAS (höchstens 17 min).
 2. **Erst `labor-konsole`, dann `labor-boot` deployen.** Die Konsole legt `/mnt/fast/appdata/labor-konsole/install-cache`
    an; `labor-boot` mountet den Ordner nur lesend. In der anderen Reihenfolge legt Docker ihn als root an und
    „Image holen“ scheitert (Abhilfe: `chown 10001:10001` auf den Ordner).
@@ -85,7 +86,7 @@ Wo was liegt (alles unter `/mnt/fast/appdata/labor-konsole`): `katalog/` (Checko
 
 `GET /api/status` liefert nur Zahlen und Zustände (Cluster-Profil, Version, Zustand `aus`/`baut`/`laeuft`/`gestoert`,
 Pis gesamt/online/übernommen, Abweichungen, UniFi). Auth per eigenem Bearer-Token aus `KONSOLE_STATUS_TOKEN_FILE`
-(Compose-Secret aus `LABOR_KONSOLE_STATUS_TOKEN`, 1Password `homelab-labor-konsole/status-token`); ohne Token-Datei
+(1Password `homelab-labor-konsole/status-token`); ohne Token-Datei
 antwortet der Endpunkt 404, mit falschem Token 401. `homepage-admin` nutzt denselben Wert als
 `HOMEPAGE_VAR_KONSOLE_TOKEN` für das Widget an der Kachel Labor-Konsole. „Online“ heißt: UniFi misst Strom am PoE-Port.
 Bis M2a ist kein Pi einem Cluster zugeordnet, deshalb meldet die API dort immer `aus`.
@@ -121,7 +122,8 @@ Das Token gilt 8 Stunden. Aktionen über MCP stehen im Ereignis-Log als `agent:c
 - Die Arcane-Registry muss exakt `localhost:5000` heißen, sonst findet Arcane keine Credentials für den Pull.
 - Neues Image: Den Tag aus dem Forgejo-Lauf in `stacks/31-labor-konsole/compose.yaml` per PR hochziehen (bootd nur,
   wenn sich `cmd/bootd` geändert hat); `check-images.sh` überspringt `localhost:*`.
-- Fehlt eine Secret-Variable in der Arcane-Env, bricht `docker compose up` laut ab (gewollt).
+- Ein geänderter Wert liegt nach höchstens 17 min als Datei auf dem NAS. Beim Start gelesene Werte wirken erst nach einem Neustart
+  des Containers, **nie während eines laufenden Aufbaus**.
 - blackbox sitzt im Bridge-Netz und erreicht `.47` im macvlan nicht (Hairpin). Die Probe `probe-konsole` läuft deshalb
   über Traefik (Alias `konsole.lab` in `edge-obs`), Alarm `ServiceDown`. bootd/dnsmasq auf `.49` haben keine Probe.
 - Die DB nie von Hand löschen, solange Litestream nicht repliziert hat: beim Start ohne DB holt `start.sh` sie aus Garage.

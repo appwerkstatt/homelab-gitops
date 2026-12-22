@@ -66,8 +66,11 @@ services:
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
-    secrets: [oidc-client-secret, session-key, internal-token, status-token, unifi-api-key, s3-access-key-id, s3-secret-access-key, katalog-token, cluster-s3-access-key-id, cluster-s3-secret-access-key, obs-token, katalog-write-token, onepassword-token, openbao-secret-id]
     volumes:
+      # Secrets als Dateien von bao-agent (24-openbao, config/secrets.yaml, Gruppe labor-konsole), auch der Litestream-Schlüssel
+      # für start.sh. Beim Start gelesen (neuer Wert erst nach Neustart, nie während eines Aufbaus): oidc-client-secret,
+      # session-key, internal-token, status-token, unifi-api-key, katalog-write-token, s3-*. Die übrigen bei jeder Verwendung.
+      - /mnt/fast/secrets/labor-konsole:/run/secrets:ro
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
       - ./profiles.yaml:/config/profiles.yaml:ro
       - /mnt/data/provisioning:/provisioning:ro   # nur lesen: "Boot-Image bereit" prüft die netboot-Ordner
@@ -102,29 +105,11 @@ services:
       - --depth=1
       - --username=christian
       - --password-file=/run/secrets/katalog-token
-    secrets: [katalog-token]
     volumes:
+      - /mnt/fast/secrets/katalog-sync:/run/secrets:ro   # nur katalog-token
       - /mnt/fast/appdata/labor-konsole:/data
     mem_limit: 128m
     restart: unless-stopped
-
-# Werte aus der Arcane-Env (scripts/render-env.sh labor-konsole); Compose legt sie als Dateien
-# unter /run/secrets ab (0444), die Konsole liest nur *_FILE. Nie in Git, Logs oder UI.
-secrets:
-  oidc-client-secret:   {environment: LABOR_KONSOLE_OIDC_CLIENT_SECRET}
-  session-key:          {environment: LABOR_KONSOLE_SESSION_KEY}
-  internal-token:       {environment: LABOR_INTERNAL_TOKEN}
-  status-token:         {environment: LABOR_KONSOLE_STATUS_TOKEN}
-  unifi-api-key:        {environment: LABOR_KONSOLE_UNIFI_API_KEY}
-  s3-access-key-id:     {environment: LABOR_KONSOLE_S3_ACCESS_KEY_ID}
-  s3-secret-access-key: {environment: LABOR_KONSOLE_S3_SECRET_ACCESS_KEY}
-  katalog-token:        {environment: LABOR_KATALOG_TOKEN}
-  cluster-s3-access-key-id:     {environment: LABOR_CLUSTER_S3_ACCESS_KEY_ID}
-  cluster-s3-secret-access-key: {environment: LABOR_CLUSTER_S3_SECRET_ACCESS_KEY}
-  obs-token:                    {environment: LABOR_OBS_WRITE_TOKEN}   # derselbe Token wie vmauth (20-observability)
-  katalog-write-token:          {environment: LABOR_KATALOG_WRITE_TOKEN}
-  onepassword-token:            {environment: LABOR_ONEPASSWORD_TOKEN}      # 1Password Service-Account-Token (Quelle 1Password)
-  openbao-secret-id:            {environment: LABOR_OPENBAO_SECRET_ID}      # AppRole labor-cluster; derselbe Wert wie OPENBAO_LABOR_SECRET_ID (24-openbao)
 
 networks:
   vlan80:

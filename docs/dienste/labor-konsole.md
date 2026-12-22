@@ -27,7 +27,7 @@ des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als
 ## Einrichten
 
 1. 1Password-Item `homelab-labor-konsole` mit den Feldern aus `stacks/24-openbao/config/secrets.yaml` anlegen
-   (`internal-token` und `session-key` je `openssl rand -hex 32`; Garage-Key nur für den Bucket):
+   (Garage-Key nur für den Bucket). `internal-token` und `session-key` erzeugt `bao-sync` selbst:
    ```sh
    garage bucket create labor-konsole
    garage key create labor-konsole

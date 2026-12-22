@@ -119,6 +119,11 @@ z. B. `k0s-pi5-39`.
 
 Ein unvollständiger Eintrag wird übersprungen, ein doppeltes Token steht nur einmal da: vmauth lehnt sonst die ganze Datei ab.
 Fehlt `bao-agent` das Recht auf `obs/` (403), bleibt nur diese Datei stehen, die anderen Werte kommen weiter an.
+`delete_version_after` darf an `obs/` nicht gesetzt sein: solche Einträge überspringt das Template.
+
+**Nach einer Änderung an `config/agent.hcl` `openbao-bao-agent-1` neu starten**, Arcane tut das nicht. Vor dem ersten Deploy von
+20-observability mit dieser Datei: Skript starten, `bao-agent` neu starten, dann prüfen, dass `vmauth/auth` da ist und beide
+festen Zugänge enthält (`grep -c bearer_token` gibt mindestens 2). Ohne die Datei startet vmauth nicht.
 
 Mounts, Policies, Rolle und Dateien legt `scripts/secrets-einrichten.sh` an. **Nach einer Änderung in `policies/` neu starten**,
 sonst gilt der alte Stand.
@@ -175,4 +180,5 @@ Restore:
 | Self-Init hat nichts angelegt | Daten waren schon vorhanden; ohne Daten (`fast/appdata/openbao` leeren) neu initialisieren, vor dem Gate unkritisch |
 | `BaoSyncStale` | 1Password oder OpenBao nicht erreichbar, Token von `nas-sync` ungültig oder Tageslimit erreicht (`op service-account ratelimit`) |
 | `BaoAgentFilesStale` | `bao-agent` steht oder darf nicht lesen: `docker logs openbao-bao-agent-1` |
+| `vmauth/auth` fehlt nach einer Änderung an `agent.hcl` | `openbao-bao-agent-1` neu starten |
 | `vmauth/auth` fehlt oder ist alt, im Log von `bao-agent` steht 403 auf `obs/metadata` | Policy `nas-agent` ist noch alt: `scripts/secrets-einrichten.sh`. Danach dauert es bis zu einer Minute |

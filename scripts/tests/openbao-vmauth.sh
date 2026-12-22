@@ -128,10 +128,15 @@ warte "ohne feste Tokens" tokens "b-neu e"
 put nas/data/vmauth '{"n8n-read-token":"n8n-lesen","labor-write-token":"labor-schreiben"}'
 warte "feste Zugänge wieder da" tokens "b-neu e labor-schreiben n8n-lesen"
 
+# --- Letzter Aufbau weg: nur die festen Zugänge bleiben ---
+for e in $(api LIST obs/metadata | jq -r '.data.keys[] | select(endswith("/") | not)'); do api DELETE "obs/metadata/$e"; done
+warte "letzter Aufbau weg" tokens "labor-schreiben n8n-lesen"
+gueltig "letzter Aufbau weg"
+
 # --- Rechte auf obs weg: alte Datei bleibt, die anderen Gruppen laufen weiter ---
 api PUT sys/policies/acl/nas-agent "$(grep -v '^path "obs/' stacks/24-openbao/policies/nas-agent.hcl | jq -Rs '{policy: .}')"
 put nas/data/andere '{"wert":"drei"}'
 warte "ohne Rechte auf obs kommen andere Werte nicht an" datei andere/wert drei
-tokens "b-neu e labor-schreiben n8n-lesen" || fail "ohne Rechte auf obs ist die Benutzerdatei geändert"
+tokens "labor-schreiben n8n-lesen" || fail "ohne Rechte auf obs ist die Benutzerdatei geändert"
 ! grep -qE 'a-neu|b-neu|n8n-lesen|labor-schreiben' <<<"$(log)" || fail "Token im Log"
 echo ok

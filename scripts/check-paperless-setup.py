@@ -170,12 +170,17 @@ def main():
     check(users["n8n"] in d["permissions"]["view"]["users"], "n8n darf lesen")
 
     print("Consume-Ordner mit Unterordnern")
-    for sub, name, text in [("gisa", "rechnung", "Rechnung Nr. 4711\nZahlungsziel 14 Tage\n"),
-                            ("haushalt", "strom", "Stadtwerke Musterstadt\nAbschlag Strom Dezember\n"),
-                            ("", "brief", "Hallo, nur ein Brief.\n")]:
+    files = [("gisa", "rechnung", "Rechnung Nr. 4711\nZahlungsziel 14 Tage\n"),
+             ("haushalt", "strom", "Stadtwerke Musterstadt\nAbschlag Strom Dezember\n"),
+             ("", "brief", "Hallo, nur ein Brief.\n")]
+    # Erst alle Unterordner anlegen und dem Watcher Zeit geben, sie zu beobachten: eine Datei, die
+    # sofort nach mkdir im neuen Ordner landet, verpasst er manchmal (CI: haushalt/strom.txt blieb
+    # liegen, "nach 240s nur 3 von 4 Dokumenten" – kein Zeitproblem, das Dokument kam nie).
+    for sub in {sub for sub, _, _ in files if sub}:
         (CONSUME / sub).mkdir(exist_ok=True)
-        if sub:
-            (CONSUME / sub).chmod(0o777)   # Container-Benutzer muss die Datei nach dem Import löschen dürfen
+        (CONSUME / sub).chmod(0o777)   # Container-Benutzer muss die Datei nach dem Import löschen dürfen
+    time.sleep(10)
+    for sub, name, text in files:
         (CONSUME / sub / f"{name}.txt").write_text(text)
     docs = wait_docs(tok, 4)
     full = {k: get(f"/documents/{v['id']}/", tok, full_perms="true") for k, v in docs.items()}

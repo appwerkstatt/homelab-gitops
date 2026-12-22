@@ -47,15 +47,18 @@ for mount, groups in plan.items():
             if not ok:
                 errors.append(f"{where}: ungültige Quelle")
 
-# Solange ein Stack denselben Wert noch aus der Arcane-Env liest, müssen beide auf dasselbe 1Password-Feld zeigen.
+# Werte, die andere Stacks noch aus der Arcane-Env lesen, müssen auf dasselbe 1Password-Feld zeigen.
+SHARED = {
+    "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
+    "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 40-homepage, 20-observability
+    "obs-token": "LABOR_OBS_WRITE_TOKEN",                       # 20-observability
+    "openbao-secret-id": "OPENBAO_LABOR_SECRET_ID",             # 24-openbao
+}
 env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
-for (stack, _), (group, _) in GROUPS.items():
-    for name, s in (yaml.safe_load(open(f"stacks/{stack}/compose.yaml")).get("secrets") or {}).items():
-        src = refs(group, name)
-        if src and src[0] == "same":
-            src = refs(*src[1].split("/"))
-        if src and src[0] == "onepassword" and src[1] != env.get(s.get("environment")):
-            errors.append(f"nas/{group}/{name}: zeigt auf {src[1]}, {s.get('environment')} aber auf {env.get(s.get('environment'))}")
+for name, var in SHARED.items():
+    src = refs("labor-konsole", name)
+    if src != ("onepassword", env.get(var)):
+        errors.append(f"nas/labor-konsole/{name}: zeigt auf {src}, {var} aber auf {env.get(var)}")
 for (stack, service), (group, extra) in GROUPS.items():
     svc = yaml.safe_load(open(f"stacks/{stack}/compose.yaml"))["services"][service]
     mounted = f"/mnt/fast/secrets/{group}:/run/secrets:ro" in (svc.get("volumes") or [])

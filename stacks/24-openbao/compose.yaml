@@ -43,6 +43,7 @@ services:
     volumes:
       - ./config:/config:ro
       - /mnt/fast/secrets:/secrets
+    tmpfs: ["/render:mode=0700"]        # Zwischendatei mit allen Werten nur im RAM
     networks: [edge-openbao]
     mem_limit: 128m
     restart: unless-stopped

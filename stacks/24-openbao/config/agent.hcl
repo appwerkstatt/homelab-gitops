@@ -19,12 +19,14 @@ template_config {
 }
 
 template {
-  # Alle Werte in eine Zwischendatei: je Zeile "<gruppe> <name> <base64>". verteilen.sh schreibt daraus die einzelnen
-  # Dateien und löscht sie wieder. Nicht writeToFile nehmen: das leert jede Datei bei jedem Lauf und schreibt sie neu,
+  # Alle Werte in eine Zwischendatei im RAM (/render ist tmpfs): je Zeile "<gruppe> <name> <base64>". verteilen.sh schreibt
+  # daraus die einzelnen Dateien und löscht sie wieder. Die Zeit in der ersten Zeile sorgt dafür, dass exec bei jedem
+  # Rendern läuft, auch wenn eine Zwischendatei liegen blieb. So werden auch gelöschte Dateien wiederhergestellt. Nicht writeToFile nehmen: das leert jede Datei bei jedem Lauf und schreibt sie neu,
   # ein Dienst könnte sie leer lesen, und bei vollem Dataset bliebe sie leer.
-  destination = "/secrets/_agent/werte"
+  destination = "/render/werte"
   perms       = "0600"
   contents    = <<-EOT
+    # {{ timestamp "unix" }}
     {{- range $g := secrets "nas/metadata/" }}
     {{- with secret (printf "nas/data/%s" $g) }}
     {{- range $k, $v := .Data.data }}
@@ -34,7 +36,7 @@ template {
     {{- end }}
   EOT
   exec {
-    command = ["sh", "/config/verteilen.sh", "/secrets"]
+    command = ["sh", "/config/verteilen.sh", "/render/werte", "/secrets"]
     timeout = "30s"
   }
 }

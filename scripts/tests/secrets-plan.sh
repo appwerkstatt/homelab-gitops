@@ -15,6 +15,10 @@ GROUPS = {
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
 VMAUTH = "/mnt/fast/secrets/vmauth:/etc/vmauth:ro"
+# Zugänge, mit denen die Konsole Zugänge je Aufbau verwaltet: legt scripts/secrets-einrichten.sh an, sie stehen nicht in secrets.yaml.
+KONSOLE = "/mnt/fast/secrets/_konsole:/run/konsole:ro"
+KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
+EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
 errors = []
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))
@@ -81,6 +85,10 @@ if not any(c.startswith("-configCheckInterval=") for c in vmauth["command"]):
 want = set(re.findall(r'index \.Data\.data "([a-z0-9-]+)"', open("stacks/24-openbao/config/agent.hcl").read()))
 if want != set(plan["nas"].get("vmauth", {})):
     errors.append(f"nas/vmauth: agent.hcl liest {sorted(want)}, secrets.yaml hat {sorted(plan['nas'].get('vmauth', {}))}")
+konsole = yaml.safe_load(open("stacks/31-labor-konsole/compose.yaml"))["services"]["konsole"]
+have = {m for v in konsole["environment"].values() for m in re.findall(r"^/run/konsole/(.+)$", str(v))}
+if have != KONSOLE_FILES or KONSOLE not in konsole["volumes"]:
+    errors.append(f"31-labor-konsole/konsole: liest {sorted(have)} aus /run/konsole, erwartet {sorted(KONSOLE_FILES)} aus {KONSOLE}")
 # Jeder Container, der Dateien vom Agent einbindet, muss oben stehen und genau seinen Ordner nutzen.
 import glob
 for f in glob.glob("stacks/*/compose.yaml"):
@@ -95,7 +103,7 @@ for f in glob.glob("stacks/*/compose.yaml"):
             if not src.startswith("/mnt/fast/secrets"):
                 continue
             group = GROUPS.get((stack, service), (None,))[0]
-            if (stack, service, v) == ("20-observability", "vmauth", VMAUTH):
+            if (stack, service, v) in EXTRA_MOUNTS:
                 continue
             if v != f"/mnt/fast/secrets/{group}:/run/secrets:ro":
                 errors.append(f"{stack}/{service}: erwartet /mnt/fast/secrets/{group}:/run/secrets:ro, gefunden {v}")

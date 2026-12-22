@@ -40,7 +40,7 @@ KV v2 unter `labor/`, Policies `labor-lesen`, `labor-admin`, `raft-snapshot`, Ap
 (Role-ID fest `labor-cluster` bzw. `backup`, Secret-ID aus Datei per `custom-secret-id`), OIDC gegen Keycloak mit Role
 `admin`. **Keycloak (Client `openbao`) muss vor dem ersten Start von OpenBao deployt und `auth.appsfab.org` aus
 `edge-openbao` erreichbar sein:** Der Self-Init schreibt `auth/oidc/config` und holt dabei die Discovery-URL; sonst
-scheitert er, und die Daten (`fast/appdata/openbao`) müssen geleert werden. Er läuft nur einmal; der Eintrag `labor/labor-probe` entsteht nicht dabei, den legt Christian im Gate an.
+scheitert er, und die Daten (`fast/appdata/openbao`) müssen geleert werden. Er läuft nur einmal; der Eintrag `labor/labor-probe` entsteht nicht dabei, `wert` kommt per `bao-sync` aus 1Password (Vault `Labor`).
 Die Log-Warnungen „no recovery key found“, „cannot find peer“ und „ignoring duplicate configuration“ beim ersten Start
 sind harmlos.
 

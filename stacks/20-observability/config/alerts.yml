@@ -129,6 +129,30 @@ groups:
         annotations:
           summary: "Lokale Replika {{ $labels.backup }}: neuester Snapshot ist {{ $value | humanizeDuration }} alt"
 
+  # Secrets der NAS-Dienste (24-openbao): Metriken schreibt bao-sync als Textfile bao-sync.prom.
+  - name: secrets
+    rules:
+      - alert: BaoSyncStale
+        expr: (time() - bao_sync_last_success_timestamp_seconds > 2 * 3600) or absent(bao_sync_last_success_timestamp_seconds)
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "bao-sync hat seit über 2 h nichts abgeglichen (1Password oder OpenBao nicht erreichbar, Tageslimit?). Die Dienste laufen mit den alten Werten weiter"
+
+      - alert: BaoSyncValueMissing
+        expr: bao_sync_missing_values > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} Werte aus secrets.yaml fehlen in 1Password. Der alte Wert gilt weiter, Namen stehen im Log von bao-sync"
+
+      - alert: BaoAgentFilesStale
+        expr: bao_sync_stale_files > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} Dateien unter /mnt/fast/secrets passen nicht zu OpenBao. Läuft bao-agent?"
+
   - name: alerting-pipeline
     rules:
       - alert: AlertmanagerNotificationsFailing

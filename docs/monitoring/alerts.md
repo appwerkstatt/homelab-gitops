@@ -26,6 +26,9 @@ Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h; `info`-Alarme
 | `OffsiteBackupStale` | critical | seit 36 h kein erfolgreiches Offsite-Backup | Cron-Log in TrueNAS, `backup-offsite.sh` von Hand starten |
 | `OffsiteBackupStatusMissing` | warning | Backup-Skript liefert keinen Status | Skript auf dem NAS aktuell? ([Backup](../backup/index.md#anderungen-ausrollen)) |
 | `ReplicaBackupStale` | warning | lokale Replika zu alt | TrueNAS → Data Protection → Replication, Pool `backup` entsperrt? |
+| `BaoSyncStale` | warning | seit 2 h kein Abgleich 1Password → OpenBao | Log von `bao-sync` ([Fehlersuche](../dienste/openbao.md#fehlersuche)); laufende Dienste sind nicht betroffen |
+| `BaoSyncValueMissing` | warning | ein Feld aus `secrets.yaml` fehlt in 1Password | Namen im Log von `bao-sync`, Feld anlegen oder Verweis korrigieren |
+| `BaoAgentFilesStale` | warning | Dateien unter `/mnt/fast/secrets` sind nicht aktuell | Log von `bao-agent` |
 | `AlertmanagerNotificationsFailing` | warning | Telegram nicht erreichbar | Bot-Token und Chat-ID in 1Password `homelab-alerting` |
 | `KeycloakLoginFailures` | warning | gehäufte Fehl-Logins in 15 min | in Loki bei `compose_service="keycloak"` nach `LOGIN_ERROR` suchen |
 | `KeycloakUserLockedOut` | warning | Konto per Brute-Force-Schutz gesperrt (15 min) | Warst du es nicht, läuft ein Angriff. Quelle in Loki prüfen |

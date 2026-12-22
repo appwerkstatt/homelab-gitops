@@ -51,7 +51,7 @@ services:
   # Gleicht alle 15 min ab: 1Password -> OpenBao, nur diese Richtung (config/secrets.yaml). Löscht nie.
   # Quelle: git.appsfab.org/christian/labor-konsole (cmd/bao-sync, Dockerfile.bao-sync).
   bao-sync:
-    image: localhost:5000/library/labor-bao-sync:TAG-FOLGT   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-bao-sync:6d45084e2bda   # Git-SHA-Tag, immutable
     user: "0:0"
     environment:
       BAO_ADDR: http://openbao:8200

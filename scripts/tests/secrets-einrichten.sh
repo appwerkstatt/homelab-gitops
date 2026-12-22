@@ -19,16 +19,17 @@ api() { curl -fsS -H "X-Vault-Token: $root" -X "$1" "$BAO_ADDR/v1/$2" ${3:+--dat
 api POST sys/auth/approle '{"type":"approle"}' || fail "approle"
 api POST sys/mounts/labor '{"type":"kv","options":{"version":"2"}}' || fail "labor"
 
-# shellcheck disable=SC2016
 # Stubs: protokollieren jede Kommandozeile; ssh führt den Befehl hier aus.
 mkdir "$tmp/bin" "$tmp/nas"; real_curl=$(command -v curl)
-printf '#!/bin/bash\necho "curl $*" >>"%s/argv"\nexec "%s" "$@"\n' "$tmp" "$real_curl" >"$tmp/bin/curl"
+printf '#!/bin/bash\necho "curl $*" >>"%s/argv"\n[[ ! -e "%s/list-kaputt" || "$*" != *"-X LIST"* ]] || exit 28\nexec "%s" "$@"\n' "$tmp" "$tmp" "$real_curl" >"$tmp/bin/curl"
 printf '#!/bin/bash\necho "op $*" >>"%s/argv"\n[ ! -e "%s/op-kaputt" ] || exit 1\nprintf %%s "%s"\n' "$tmp" "$tmp" "$sa_token" >"$tmp/bin/op"
-printf '#!/bin/bash\necho "ssh $*" >>"%s/argv"\n[ "$1" = -n ] && { shift; exec </dev/null; }\nshift\nexec bash -c "$*"\n' "$tmp" >"$tmp/bin/ssh"
+# shellcheck disable=SC2016
+printf '#!/bin/bash\necho "ssh $*" >>"%s/argv"\n[[ ! -e "%s/ssh-kaputt" || "$*" != *"test -s"*onepassword-token* ]] || exit 255\n[ "$1" = -n ] && { shift; exec </dev/null; }\nshift\nexec bash -c "$*"\n' "$tmp" "$tmp" >"$tmp/bin/ssh"
 printf '#!/bin/bash\n[ ! -e "%s/kein-dataset" ]\n' "$tmp" >"$tmp/bin/mountpoint"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/chown"
 chmod +x "$tmp"/bin/*
-export SECRETS_DIR=$tmp/nas NAS_SSH=test
+mkdir "$tmp/tmpdir"
+export SECRETS_DIR=$tmp/nas NAS_SSH=test TMPDIR=$tmp/tmpdir
 run() { printf '%s\n' "${tok:-$root}" | PATH="$tmp/bin:$PATH" bash scripts/secrets-einrichten.sh "$@" >"$tmp/out" 2>&1; local rc=$?; cat "$tmp/out" >>"$tmp/out-alle"; return $rc; }
 b=$tmp/nas/_bootstrap
 login() { "$real_curl" -fsS "$BAO_ADDR/v1/auth/approle/login" --data "{\"role_id\":\"$1\",\"secret_id\":\"$(cat "$2")\"}" 2>/dev/null | jq -r .auth.client_token; }
@@ -52,6 +53,10 @@ for f in nas-agent-secret-id bao-sync-secret-id onepassword-token; do
   [ "$(stat -c %a "$b/$f")" = 400 ] || fail "Rechte $f"
 done
 [ "$(stat -c %a "$tmp/nas")" = 700 ] || fail "Rechte Dataset"
+[ "$(stat -c %a "$b")" = 700 ] || fail "Rechte _bootstrap"
+for r in nas-agent bao-sync; do
+  api GET "auth/approle/role/$r" | jq -e '.data | .secret_id_ttl == 0 and .token_ttl == 3600' >/dev/null || fail "Laufzeiten der Rolle $r"
+done
 
 before=$(cat "$b"/* | sha256sum); run || fail "zweiter Lauf"
 [ "$before" = "$(cat "$b"/* | sha256sum)" ] || fail "zweiter Lauf ändert Dateien"
@@ -60,6 +65,9 @@ before=$(cat "$b"/* | sha256sum); run || fail "zweiter Lauf"
 # Rechte: Sync schreibt, löscht aber nicht; Agent liest nur.
 sync=$(login bao-sync "$b/bao-sync-secret-id"); agent=$(login nas-agent "$b/nas-agent-secret-id")
 [ "$(code "$sync" POST nas/data/g '{"data":{"a":"b"}}')" = 200 ] || fail "Sync schreibt nas"
+[ "$(code "$sync" POST nas/data/g '{"data":{"a":"neu"}}')" = 200 ] || fail "Sync ändert nas"
+[ "$(code "$sync" GET nas/data/g)" = 200 ] || fail "Sync liest nas"
+[ "$(code "$sync" DELETE nas/metadata/g)" = 403 ] || fail "Sync darf Versionen nicht löschen"
 [ "$(code "$sync" POST labor/data/g '{"data":{"a":"b"}}')" = 200 ] || fail "Sync schreibt labor"
 [ "$(code "$sync" DELETE nas/data/g)" = 403 ] || fail "Sync darf nicht löschen"
 [ "$(code "$agent" GET nas/data/g)" = 200 ] || fail "Agent liest nas"
@@ -71,6 +79,13 @@ cp "$b/bao-sync-secret-id" "$tmp/alt"; run --rotate bao-sync || fail "--rotate"
 [ -z "$(login bao-sync "$tmp/alt")" ] || fail "alte Secret-ID gilt noch"
 [ -n "$(login bao-sync "$b/bao-sync-secret-id")" ] || fail "neue Secret-ID gilt nicht"
 [ -n "$(login nas-agent "$b/nas-agent-secret-id")" ] || fail "--rotate bao-sync hat nas-agent getroffen"
+run --rotate "nas-agent bao-sync" && fail "--rotate mit zwei Rollen"
+run --rotate bao-sync nas-agent && fail "--rotate mit zu vielen Argumenten"
+touch "$tmp/list-kaputt"; run --rotate bao-sync && fail "alte Secret-ID gilt noch, Skript meldet Erfolg"
+rm "$tmp/list-kaputt"; run --rotate bao-sync || fail "--rotate nach Abbruch"
+[ "$(api LIST auth/approle/role/bao-sync/secret-id | jq '.data.keys | length')" = 1 ] || fail "mehr als eine Secret-ID"
+touch "$tmp/ssh-kaputt"; run && fail "ssh-Abbruch gilt als 'Datei fehlt'"; rm "$tmp/ssh-kaputt"
+[ "$(grep -c '^op ' "$tmp/argv")" = 2 ] || fail "op zu oft aufgerufen"
 run --rotate quatsch && fail "--rotate mit unbekannter Rolle"
 run --rotate && fail "--rotate ohne Rolle"
 
@@ -78,4 +93,5 @@ run --rotate && fail "--rotate ohne Rolle"
 for v in "$root" "$sa_token" "$(cat "$tmp/alt")" "$(cat "$b/bao-sync-secret-id")" "$(cat "$b/nas-agent-secret-id")"; do
   ! grep -qF -- "$v" "$tmp/argv" "$tmp/out-alle" || fail "Geheimer Wert in Ausgabe oder Kommandozeile"
 done
+[ -z "$(ls -A "$tmp/tmpdir")" ] || fail "Datei in TMPDIR zurückgelassen"
 echo ok

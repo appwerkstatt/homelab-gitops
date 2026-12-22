@@ -54,7 +54,7 @@ als_rolle() { ok $root POST "auth/approle/role/$1/secret-id" '{}'; login "$1" "$
 k=$(als_rolle konsole); agent=$(als_rolle nas-agent)
 
 # --- Konsole: das muss gehen (Ablauf je Aufbau) ---
-rolle='{"token_policies":["build"],"token_ttl":"15m","secret_id_ttl":"0"}'
+rolle='{"token_policies":["build"],"token_ttl":"15m","token_max_ttl":"15m","secret_id_ttl":"0"}'
 for a in a-1 a-2; do
   ok "$k" POST sys/mounts/clusters/$a "$kv"
   ok "$k" POST auth/approle/role/build-$a "$rolle"
@@ -62,7 +62,7 @@ for a in a-1 a-2; do
   sleep 1   # kv-v2 richtet sich nach dem Anlegen kurz ein
   ok "$k" POST clusters/$a/data/s3 '{"data":{"wert":"'$a'"}}'
 done
-ok "$k" POST auth/approle/role/build-a-3 '{"role_id":"a-3","token_policies":"build","token_ttl":"15m"}'   # alles in einem Aufruf
+ok "$k" POST auth/approle/role/build-a-3 '{"role_id":"a-3","token_policies":"build","token_ttl":"15m","token_max_ttl":900}'   # alles in einem Aufruf
 soll 200 "$k" GET sys/mounts
 soll 200 "$k" LIST auth/approle/role
 soll 200 "$k" LIST auth/approle/role/

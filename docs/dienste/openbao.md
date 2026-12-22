@@ -102,7 +102,7 @@ z. B. `k0s-pi5-39`.
 | `konsole/` | was die Konsole für sich erzeugt | `konsole` | `konsole` |
 
 - **AppRole `konsole`** (`policies/konsole.hcl`): verwaltet Mounts unter `clusters/` und Rollen `build-…`, liest `labor/`. Kein
-  Recht auf `nas/`, Policies und andere Rollen. An einer Rolle darf sie nur `token_policies` (nur `build`), `token_ttl`,
+  Recht auf `nas/`, Policies und andere Rollen. An einer Rolle darf sie nur `token_policies` (nur `build`), `token_ttl`, `token_max_ttl`,
   `secret_id_ttl` und `role_id` setzen, an einem Mount nur `type` (nur `kv`) und `options`. Jedes andere Feld gibt 403.
 - **Policy `build`** (`policies/build.hcl.tmpl`): eine für alle Aufbauten. Die Role-ID setzt den Mount ein, ein Aufbau liest nur
   seinen eigenen.

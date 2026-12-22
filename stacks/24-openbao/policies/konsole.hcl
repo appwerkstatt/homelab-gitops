@@ -9,7 +9,8 @@ path "auth/approle/role"     { capabilities = ["list"] }
 path "auth/approle/role/build-*" {
   capabilities       = ["create", "read", "update", "delete", "list"]
   # Nur diese Felder: das alte Feld "policies" käme sonst an der Sperre vorbei.
-  allowed_parameters = { "token_policies" = ["build", ["build"]], "token_ttl" = [], "secret_id_ttl" = [], "role_id" = [], "secret_id_accessor" = [] }
+  # token_max_ttl muss dabei sein: ohne sie ließe sich ein altes Token nach dem Erneuern immer weiter verlängern.
+  allowed_parameters = { "token_policies" = ["build", ["build"]], "token_ttl" = [], "token_max_ttl" = [], "secret_id_ttl" = [], "role_id" = [], "secret_id_accessor" = [] }
 }
 path "obs/data/*"      { capabilities = ["create", "read", "update"] }
 path "obs/metadata"    { capabilities = ["list"] }

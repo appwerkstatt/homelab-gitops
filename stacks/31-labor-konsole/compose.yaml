@@ -14,7 +14,7 @@ name: labor-konsole
 services:
   konsole:
     # NAS-lokaler Pull-Pfad (localhost:5000 = Zot, siehe 22-harbor); Arcane-Registry-Eintrag exakt localhost:5000.
-    image: localhost:5000/library/labor-konsole:baa9a1a955d9   # Git-SHA-Tag, immutable
+    image: localhost:5000/library/labor-konsole:e1a002ec8994   # Git-SHA-Tag, immutable
     environment:
       KONSOLE_DB: /data/konsole.db
       KONSOLE_HTTP: ":8080"
@@ -63,6 +63,12 @@ services:
       # Die Konsole gibt sie nur an Bausteine mit passender Capability; Adressen und Role stehen im Katalog (umgebung.yaml).
       KONSOLE_ONEPASSWORD_TOKEN_FILE: /run/secrets/onepassword-token
       KONSOLE_OPENBAO_SECRET_ID_FILE: /run/secrets/openbao-secret-id
+      # Secrets E2b: Damit legt die Konsole je Aufbau eigene Zugänge an, erneuert und widerruft sie (OpenBao-Rolle konsole,
+      # Garage-Admin-API nur von .47 aus). Wirkt erst, wenn der Katalog es verlangt (umgebung.yaml, openbao nur mit url).
+      KONSOLE_OPENBAO_ADMIN_ROLE_ID: konsole
+      KONSOLE_OPENBAO_ADMIN_SECRET_ID_FILE: /run/konsole/openbao-secret-id
+      KONSOLE_GARAGE_ADMIN_URL: https://garage-admin.${LAB_DOMAIN}
+      KONSOLE_GARAGE_ADMIN_TOKEN_FILE: /run/konsole/garage-admin-token
       LITESTREAM_BUCKET: labor-konsole
       LITESTREAM_ENDPOINT: https://s3.${LAB_DOMAIN}
       LITESTREAM_REGION: garage
@@ -71,6 +77,7 @@ services:
       # für start.sh. Beim Start gelesen (neuer Wert erst nach Neustart, nie während eines Aufbaus): oidc-client-secret,
       # session-key, internal-token, status-token, unifi-api-key, katalog-write-token, s3-*. Die übrigen bei jeder Verwendung.
       - /mnt/fast/secrets/labor-konsole:/run/secrets:ro
+      - /mnt/fast/secrets/_konsole:/run/konsole:ro   # legt scripts/secrets-einrichten.sh an, nicht bao-agent
       - /mnt/fast/appdata/labor-konsole:/data   # konsole.db (+ WAL); Original liegt in Garage
       - ./profiles.yaml:/config/profiles.yaml:ro
       - /mnt/data/provisioning:/provisioning:ro   # nur lesen: "Boot-Image bereit" prüft die netboot-Ordner

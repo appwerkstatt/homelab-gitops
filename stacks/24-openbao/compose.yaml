@@ -31,7 +31,7 @@ services:
     mem_limit: 256m
     restart: unless-stopped
 
-  # Schreibt die Werte der NAS-Dienste als Dateien nach /mnt/fast/secrets/<gruppe>/ (config/agent.hcl).
+  # Schreibt die Werte der NAS-Dienste als Dateien nach /mnt/fast/secrets/<gruppe>/ (config/agent.hcl, config/verteilen.sh).
   # Spricht OpenBao direkt im Docker-Netz an, nicht über Traefik: Traefik und Keycloak sollen später selbst Dateien von hier lesen.
   bao-agent:
     image: quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
@@ -79,4 +79,4 @@ secrets:
 
 networks:
   edge-openbao:
-    external: true   # von 00-traefik angelegt; nur Traefik (und blackbox) teilen es mit diesem Stack
+    external: true   # von 00-traefik angelegt; nur Traefik und blackbox (20-observability) teilen es mit diesem Stack

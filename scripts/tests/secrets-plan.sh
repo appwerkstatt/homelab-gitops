@@ -13,24 +13,54 @@ GROUPS = {
     ("31-labor-konsole", "katalog-sync"): ("katalog-sync", set()),
 }
 errors = []
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))
+
+
+def refs(group, name):
+    """Quelle eines Werts als (Art, Ziel) oder None."""
+    src = (plan.get("nas", {}).get(group) or {}).get(name)
+    return next(iter(src.items())) if isinstance(src, dict) and len(src) == 1 else None
+
+
 for mount, groups in plan.items():
+    if mount not in ("nas", "labor"):
+        errors.append(f"{mount}: unbekannter Mount")
+        continue
     for group, values in groups.items():
-        for name, src in values.items():
+        for name in values:
             where = f"{mount}/{group}/{name}"
-            if not isinstance(src, dict) or len(src) != 1:
-                errors.append(f"{where}: genau eine Quelle nötig")
-                continue
-            kind, ref = next(iter(src.items()))
-            ok = {
-                "onepassword": lambda: len(ref.split("/")) == 3 and all(ref.split("/")),
-                "generate": lambda: ref == "hex32",
-                "same": lambda: ref.count("/") == 1 and "same" not in groups.get(ref.split("/")[0], {}).get(ref.split("/")[1], {"same": 1}),
-            }.get(kind, lambda: False)()
+            if not (NAME.match(group) and NAME.match(name)):
+                errors.append(f"{where}: ungültiger Name")
+            src = values[name]
+            kind, ref = next(iter(src.items())) if isinstance(src, dict) and len(src) == 1 else (None, None)
+            parts = ref.split("/") if isinstance(ref, str) else []
+            if kind == "onepassword":
+                ok = len(parts) == 3 and all(parts)
+            elif kind == "generate":
+                ok = ref == "hex32"
+            elif kind == "same":
+                target = refs(*parts) if len(parts) == 2 else None
+                ok = target is not None and target[0] != "same"
+            else:
+                ok = False
             if not ok:
                 errors.append(f"{where}: ungültige Quelle")
+
+# Solange ein Stack denselben Wert noch aus der Arcane-Env liest, müssen beide auf dasselbe 1Password-Feld zeigen.
+env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
+for (stack, _), (group, _) in GROUPS.items():
+    for name, s in (yaml.safe_load(open(f"stacks/{stack}/compose.yaml")).get("secrets") or {}).items():
+        src = refs(group, name)
+        if src and src[0] == "same":
+            src = refs(*src[1].split("/"))
+        if src and src[0] == "onepassword" and src[1] != env.get(s.get("environment")):
+            errors.append(f"nas/{group}/{name}: zeigt auf {src[1]}, {s.get('environment')} aber auf {env.get(s.get('environment'))}")
 for (stack, service), (group, extra) in GROUPS.items():
     svc = yaml.safe_load(open(f"stacks/{stack}/compose.yaml"))["services"][service]
+    mounted = f"/mnt/fast/secrets/{group}:/run/secrets:ro" in (svc.get("volumes") or [])
+    if bool(svc.get("secrets")) == mounted:
+        errors.append(f"{stack}/{service}: braucht entweder secrets: aus der Env oder /mnt/fast/secrets/{group}")
     text = yaml.safe_dump({k: svc.get(k) for k in ("command", "environment")}, width=10**6)
     want = set(re.findall(r"/run/secrets/([a-z0-9-]+)", text)) | extra
     have = set(plan["nas"].get(group, {}))
@@ -47,11 +77,17 @@ for f in glob.glob("stacks/*/compose.yaml"):
     for service, svc in (yaml.safe_load(open(f)).get("services") or {}).items():
         for v in svc.get("volumes") or []:
             src = v if isinstance(v, str) else v.get("source", "")
+            if isinstance(v, str) and v.split(":")[0].rstrip("/") in ("/mnt", "/mnt/fast"):
+                errors.append(f"{stack}/{service}: {v} zeigt alle Secrets")
             if not src.startswith("/mnt/fast/secrets"):
                 continue
             group = GROUPS.get((stack, service), (None,))[0]
             if v != f"/mnt/fast/secrets/{group}:/run/secrets:ro":
                 errors.append(f"{stack}/{service}: erwartet /mnt/fast/secrets/{group}:/run/secrets:ro, gefunden {v}")
+# localhost:5000 prüft check-images.sh nicht: hier wenigstens Platzhalter abfangen.
+tag = re.search(r"library/labor-bao-sync:(\S+)", open("stacks/24-openbao/compose.yaml").read()).group(1)
+if not re.fullmatch(r"[0-9a-f]{12}", tag):
+    errors.append(f"24-openbao/bao-sync: Image-Tag {tag} ist kein Git-SHA")
 if errors:
     print("\n".join("FAIL: " + e for e in errors))
     sys.exit(1)

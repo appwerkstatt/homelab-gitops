@@ -75,11 +75,13 @@ flowchart LR
   beim nächsten Lauf, ohne Neustart.
 - **`bao-sync`** gleicht nur in eine Richtung ab, schreibt nur bei Änderung und löscht nie. Fehlt ein Feld in 1Password,
   bleibt der alte Wert.
-- **`bao-agent`** schreibt je Wert eine Datei. Die Dateien bleiben liegen: Nach einem Neustart des NAS starten die Dienste
+- **`bao-agent`** schreibt je Wert eine Datei, nur bei Änderung und atomar (`config/verteilen.sh`). Die Dateien bleiben liegen: Nach einem Neustart des NAS starten die Dienste
   auch ohne OpenBao.
 - Ein Container bindet nur den Ordner seiner Gruppe ein, z. B. `/mnt/fast/secrets/labor-boot:/run/secrets:ro`.
 - **Ein neuer Wert wirkt erst nach einem Neustart des Dienstes**, der ihn liest.
 - Ein entfernter Eintrag bleibt als Datei und in OpenBao stehen und wird von Hand gelöscht: erst in OpenBao, dann die Datei.
+  Einzelner Wert: in der UI eine neue Version ohne diesen Schlüssel anlegen. Ganze Gruppe: *Delete metadata and all
+  versions*. Nur die neueste Version zu löschen reicht nicht, dann meldet `bao-agent` die Gruppe dauerhaft als fehlend.
 
 **Einrichten (einmal, auf dem Mac, `op` angemeldet):**
 

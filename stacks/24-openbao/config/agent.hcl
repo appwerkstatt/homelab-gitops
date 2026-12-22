@@ -1,6 +1,8 @@
 # bao-agent: schreibt jeden Wert aus nas/<gruppe> als Datei nach /mnt/fast/secrets/<gruppe>/<name>.
 # Ein Template für alle Gruppen: ein neuer Wert in secrets.yaml braucht hier keine Änderung.
-# Die Dateien bleiben liegen, wenn OpenBao oder der Agent fehlt. Gelöscht wird nie etwas.
+# Die Dateien bleiben liegen, wenn OpenBao oder der Agent fehlt. Gelöscht wird nie eine.
+
+log_level = "warn"   # sonst zwei Zeilen je Minute für verteilen.sh
 
 auto_auth {
   method "approle" {
@@ -17,18 +19,22 @@ template_config {
 }
 
 template {
-  # Übersicht aller geschriebenen Dateien (nur Namen); die Werte schreibt writeToFile (0444, ohne Zeilenumbruch am Ende).
-  # Erreichbar sind sie trotzdem nur für root und die eingebundenen Container: /mnt/fast/secrets selbst ist 0700.
-  destination = "/secrets/_agent/dateien.txt"
+  # Alle Werte in eine Zwischendatei: je Zeile "<gruppe> <name> <base64>". verteilen.sh schreibt daraus die einzelnen
+  # Dateien und löscht sie wieder. Nicht writeToFile nehmen: das leert jede Datei bei jedem Lauf und schreibt sie neu,
+  # ein Dienst könnte sie leer lesen, und bei vollem Dataset bliebe sie leer.
+  destination = "/secrets/_agent/werte"
   perms       = "0600"
   contents    = <<-EOT
     {{- range $g := secrets "nas/metadata/" }}
     {{- with secret (printf "nas/data/%s" $g) }}
     {{- range $k, $v := .Data.data }}
-    {{- $v | writeToFile (printf "/secrets/%s/%s" $g $k) "" "" "0444" }}
-    {{ $g }}/{{ $k }}
+    {{ $g }} {{ $k }} {{ printf "%v" $v | base64Encode }}
     {{- end }}
     {{- end }}
     {{- end }}
   EOT
+  exec {
+    command = ["sh", "/config/verteilen.sh", "/secrets"]
+    timeout = "30s"
+  }
 }

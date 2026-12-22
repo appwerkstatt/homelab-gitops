@@ -58,7 +58,6 @@ for mount, groups in plan.items():
 SHARED = {
     "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
     "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 40-homepage, 20-observability
-    "openbao-secret-id": "OPENBAO_LABOR_SECRET_ID",             # 24-openbao
 }
 env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
 for name, var in SHARED.items():

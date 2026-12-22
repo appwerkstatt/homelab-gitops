@@ -79,19 +79,18 @@ put nas/data/andere '{"wert":"zwei"}'
 warte "ohne nas/vmauth und obs kommen Änderungen nicht an" datei andere/wert zwei
 [ ! -e "$auth" ] || fail "Benutzerdatei ohne Zugänge"
 
-# --- Feste Zugänge, obs leer ---
+# --- Nur n8n, obs leer. Das frühere gemeinsame Schreib-Token (labor-write-token) gibt keinen Zugang mehr. ---
 api POST sys/mounts/obs "$kv"; sleep 1
 put nas/data/vmauth '{"n8n-read-token":"n8n-lesen","labor-write-token":"labor-schreiben"}'
-warte "feste Zugänge" tokens "labor-schreiben n8n-lesen"
-gueltig "nur feste Zugänge"
-fest="labor-schreiben 8 /api/v1/write=http://vm-labor:8428 /loki/api/v1/push=http://loki:3100
-n8n-lesen - /api/v1/query,/api/v1/query_range,/api/v1/series,/api/v1/labels,/api/v1/label/[^/]+/values=http://victoriametrics:8428 /loki/api/v1/query,/loki/api/v1/query_range,/loki/api/v1/labels,/loki/api/v1/label/[^/]+/values=http://loki:3100"
-[ "$(benutzer)" = "$fest" ] || { benutzer; fail "Rechte der festen Zugänge"; }
+warte "Zugang von n8n" tokens "n8n-lesen"
+gueltig "nur n8n"
+fest="n8n-lesen - /api/v1/query,/api/v1/query_range,/api/v1/series,/api/v1/labels,/api/v1/label/[^/]+/values=http://victoriametrics:8428 /loki/api/v1/query,/loki/api/v1/query_range,/loki/api/v1/labels,/loki/api/v1/label/[^/]+/values=http://loki:3100"
+[ "$(benutzer)" = "$fest" ] || { benutzer; fail "Rechte von n8n"; }
 
 # --- Zwei Aufbauten, einer mitten im Erneuern ---
 put obs/data/k0s-pi5-39 '{"cluster":"k0s-pi5","token":"a-neu","previous":"a-alt"}'
 put obs/data/talos-7 '{"cluster":"talos","token":"b-neu"}'
-warte "zwei Aufbauten" tokens "a-alt a-neu b-neu labor-schreiben n8n-lesen"
+warte "zwei Aufbauten" tokens "a-alt a-neu b-neu n8n-lesen"
 gueltig "zwei Aufbauten"
 schreiben() { echo "$1 8 /api/v1/write=http://vm-labor:8428/?extra_label=cluster=$2 /loki/api/v1/push=http://loki:3100"; }
 [ "$(benutzer)" = "$(schreiben a-alt k0s-pi5; schreiben a-neu k0s-pi5; schreiben b-neu talos; echo "$fest")" ] || { benutzer; fail "Rechte der Aufbauten"; }
@@ -108,35 +107,32 @@ put obs/data/geloescht '{"cluster":"c","token":"x4"}'; api DELETE obs/data/geloe
 put obs/data/doppelt '{"cluster":"c","token":"d","previous":"d"}'
 put obs/data/fremd '{"cluster":"c","token":"n8n-lesen","previous":"b-neu"}'
 put obs/data/sonder '{"cluster":"a&b=\"c\" %{HOME}","token":"e"}'
-warte "kaputte Einträge" tokens "a-alt a-neu b-neu d e labor-schreiben n8n-lesen"
+warte "kaputte Einträge" tokens "a-alt a-neu b-neu d e n8n-lesen"
 gueltig "kaputte Einträge"
 grep -qF 'e 8 /api/v1/write=http://vm-labor:8428/?extra_label=cluster=a%26b%3D%22c%22+%25%7BHOME%7D ' <<<"$(benutzer)" || { benutzer; fail "Cluster nicht maskiert"; }
-[ "$(benutzer | grep -E '^(n8n|labor)-')" = "$fest" ] || fail "fremder Eintrag ändert feste Zugänge"
+[ "$(benutzer | grep -E '^n8n-')" = "$fest" ] || fail "fremder Eintrag ändert den Zugang von n8n"
 
 # --- Weg: gelöschter Eintrag (Abbau), gelöschte Version ---
 api DELETE obs/metadata/k0s-pi5-39; api DELETE obs/data/doppelt
-warte "gelöschte Einträge" tokens "b-neu e labor-schreiben n8n-lesen"
+warte "gelöschte Einträge" tokens "b-neu e n8n-lesen"
 gueltig "nach dem Löschen"
 
-# --- Feste Zugänge gleich, leer oder ganz weg: der Rest bleibt gültig ---
-put nas/data/vmauth '{"n8n-read-token":"n8n-lesen","labor-write-token":"n8n-lesen"}'
-warte "gleiche feste Tokens" tokens "b-neu e n8n-lesen"
-gueltig "gleiche feste Tokens"
+# --- n8n-Token leer: der Rest bleibt gültig ---
 api DELETE obs/metadata/fremd
 put nas/data/vmauth '{"n8n-read-token":null}'
-warte "ohne feste Tokens" tokens "b-neu e"
-put nas/data/vmauth '{"n8n-read-token":"n8n-lesen","labor-write-token":"labor-schreiben"}'
-warte "feste Zugänge wieder da" tokens "b-neu e labor-schreiben n8n-lesen"
+warte "ohne Token von n8n" tokens "b-neu e"
+put nas/data/vmauth '{"n8n-read-token":"n8n-lesen"}'
+warte "Token von n8n wieder da" tokens "b-neu e n8n-lesen"
 
-# --- Letzter Aufbau weg: nur die festen Zugänge bleiben ---
+# --- Letzter Aufbau weg: nur n8n bleibt ---
 for e in $(api LIST obs/metadata | jq -r '.data.keys[] | select(endswith("/") | not)'); do api DELETE "obs/metadata/$e"; done
-warte "letzter Aufbau weg" tokens "labor-schreiben n8n-lesen"
+warte "letzter Aufbau weg" tokens "n8n-lesen"
 gueltig "letzter Aufbau weg"
 
 # --- Rechte auf obs weg: alte Datei bleibt, die anderen Gruppen laufen weiter ---
 api PUT sys/policies/acl/nas-agent "$(grep -v '^path "obs/' stacks/24-openbao/policies/nas-agent.hcl | jq -Rs '{policy: .}')"
 put nas/data/andere '{"wert":"drei"}'
 warte "ohne Rechte auf obs kommen andere Werte nicht an" datei andere/wert drei
-tokens "labor-schreiben n8n-lesen" || fail "ohne Rechte auf obs ist die Benutzerdatei geändert"
+tokens "n8n-lesen" || fail "ohne Rechte auf obs ist die Benutzerdatei geändert"
 ! grep -qE 'a-neu|b-neu|n8n-lesen|labor-schreiben' <<<"$(log)" || fail "Token im Log"
 echo ok

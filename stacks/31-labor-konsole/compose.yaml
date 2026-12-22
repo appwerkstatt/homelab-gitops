@@ -48,21 +48,13 @@ services:
       KONSOLE_BUILD_INSTALL_TIMEOUT: 20m   # Ubuntu-Image ist ~2,5x so groß wie RPi OS (Standard 10m)
       # M2b-1: Flux im gebauten Cluster liest den Katalog mit demselben Lese-Token wie katalog-sync unten.
       KONSOLE_KATALOG_TOKEN_FILE: /run/secrets/katalog-token
-      # M2b-2: S3-Schlüssel für die Backups der gebauten Cluster (Garage-Bucket labor-cluster). Eigener Key,
-      # nicht der Litestream-Key unten. Nur beide zusammen; Endpoint, Region und Bucket stehen im Katalog (umgebung.yaml).
-      KONSOLE_S3_KEY_ID_FILE: /run/secrets/cluster-s3-access-key-id
-      KONSOLE_S3_SECRET_FILE: /run/secrets/cluster-s3-secret-access-key
-      # Monitoring-2: Schreib-Token für obs-write.lab (vmauth in 20-observability). Die Konsole gibt ihn nur an
-      # Bausteine mit requires: observability (monitoring) als Secret obs-zugang. Adressen stehen im Katalog.
-      KONSOLE_OBS_TOKEN_FILE: /run/secrets/obs-token
       # M3-5 B1 Baukasten-Editor: Schreib-Token des Forgejo-Kontos labor-konsole (Collaborator "Schreiben" nur auf
       # labor-katalog, main geschützt: Push/Merge nur christian). Die Konsole legt Branches konsole/... an und öffnet
       # PRs, mergt nie. Ohne Datei bleibt "PR öffnen" aus. Nie das Lese-Token oben zum Schreiben nutzen.
       KONSOLE_KATALOG_WRITE_TOKEN_FILE: /run/secrets/katalog-write-token
-      # Secrets E1: Bootstrap-Zugänge für die Secret-Quelle der Labor-Cluster (nur wenn die Umgebung die Quelle anbietet).
-      # Die Konsole gibt sie nur an Bausteine mit passender Capability; Adressen und Role stehen im Katalog (umgebung.yaml).
+      # Secrets E1: Zugang für Cluster mit der Quelle 1Password (Baustein secrets-1password). Für OpenBao, S3 und Monitoring
+      # bekommt jeder Aufbau eigene Zugänge, siehe unten.
       KONSOLE_ONEPASSWORD_TOKEN_FILE: /run/secrets/onepassword-token
-      KONSOLE_OPENBAO_SECRET_ID_FILE: /run/secrets/openbao-secret-id
       # Secrets E2b: Damit legt die Konsole je Aufbau eigene Zugänge an, erneuert und widerruft sie (OpenBao-Rolle konsole,
       # Garage-Admin-API nur von .47 aus). Wirkt erst, wenn der Katalog es verlangt (umgebung.yaml, openbao nur mit url).
       KONSOLE_OPENBAO_ADMIN_ROLE_ID: konsole

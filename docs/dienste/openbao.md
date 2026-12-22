@@ -115,7 +115,7 @@ z. B. `k0s-pi5-39`.
 
 - `nas/vmauth`: Lese-Token von n8n und gemeinsames Schreib-Token der Labor-Cluster.
 - `obs/<name>`: Felder `cluster`, `token` und beim Erneuern `previous`. Beide Tokens gelten, nur zum Schreiben und fest mit dem
-  Label `cluster`. Änderungen kommen nach etwa einer Minute an.
+  Label `cluster`. Änderungen kommen nach etwa einer Minute an, ohne Neustart von vmauth.
 
 Ein unvollständiger Eintrag wird übersprungen, ein doppeltes Token steht nur einmal da: vmauth lehnt sonst die ganze Datei ab.
 Fehlt `bao-agent` das Recht auf `obs/` (403), bleibt nur diese Datei stehen, die anderen Werte kommen weiter an.

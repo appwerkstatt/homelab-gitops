@@ -22,6 +22,7 @@
 | Grafana | Dashboards und Explore |
 | vmalert | wertet `config/alerts.yml` aus |
 | vm-labor, vmalert-labor | Metriken der Labor-Cluster (3 Monate) und deren Regeln `config/alerts-labor.yml`; vm-labor scrapt dazu `/metrics` der Labor-Konsole |
+| vmauth | Lese-Zugang für n8n und Schreib-Zugang der Labor-Cluster (`obs-write.lab`), nur mit Token ([Rechtekonzept](../sicherheit/rechtekonzept.md#n8n-fur-entwickler)) |
 | Loki-Ruler | wertet Log-Regeln aus (`config/loki-rules/fake/`) |
 | Alertmanager | gruppiert und schickt an Telegram und an den n8n-Alert-Erklärer |
 
@@ -33,4 +34,8 @@ Mehr dazu unter [Monitoring](../monitoring/index.md) und [Alarme](../monitoring/
   prüft, dass beide zusammenpassen.
 - Grafana liest Provisioning-Dateien nur beim Start. Nach Änderungen an Datasources oder Providern Grafana von
   Hand neu starten (Arcane erkennt reine Dateiänderungen nicht).
+- vmauth liest seine Benutzer aus `/mnt/fast/secrets/vmauth/auth`. Die Datei schreibt `bao-agent`
+  ([OpenBao](openbao.md#zugange-je-aufbau)), Benutzer und Pfade stehen in `stacks/24-openbao/config/agent.hcl`. vmauth prüft sie alle
+  10 s. Ist sie ungültig oder weg, läuft es mit dem alten Stand weiter, **startet damit aber nicht mehr**:
+  `docker logs observability-vmauth-1`.
 - Alertmanager kann keine Env-Variablen; die Config wird beim Start aus `alertmanager.tmpl.yml` gerendert.

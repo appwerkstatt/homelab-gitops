@@ -265,8 +265,8 @@ VictoriaMetrics, Loki und Alertmanager hängen nicht im Netz `edge-n8n`. n8n lie
 **vmauth** (`http://vmauth:8427`, Stack 20-observability): nur Lese-Pfade, nur mit Bearer-Token. So kommt ein
 n8n-Member (z. B. aus der Gruppe `devs`) nicht an alle Logs und kann keine Alerts stummschalten.
 
-1. 1Password: `op item edit homelab-alerting --vault AppsFab "n8n-obs-read-token[password]=$(openssl rand -hex 32)"`,
-   dann `scripts/render-env.sh observability` in die Arcane-Env von `observability`.
+1. 1Password: `op item edit homelab-alerting --vault AppsFab "n8n-obs-read-token[password]=$(openssl rand -hex 32)"`.
+   Nach höchstens 17 min gilt das neue Token in vmauth, ohne Neustart; das alte gilt dann nicht mehr.
 2. In n8n als **Owner** ein Credential *Header Auth* anlegen: Name **Observability lesen**, Header
    `Authorization`, Value `Bearer <Token>`. **Nicht** mit anderen Benutzern teilen.
 3. In den Nodes **Alerts 24h**, **Alerts jetzt** (Tagesbericht), **Metriken** (Backup-Wochenbericht), **Loki-Logs** und **Loki-Events** (Alert-Erklärer) dieses

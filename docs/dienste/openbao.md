@@ -110,6 +110,16 @@ z. B. `k0s-pi5-39`.
   ([Garage](garage.md#admin-api-fur-die-labor-konsole)). Die Konsole bindet nur diesen Ordner ein und läuft als uid 10001,
   deshalb 0755 und 0444. `/mnt/fast/secrets` selbst bleibt 0700.
 
+**Benutzerdatei von vmauth:** `bao-agent` schreibt `/mnt/fast/secrets/vmauth/auth` aus zwei Quellen (zweites Template in
+`config/agent.hcl`):
+
+- `nas/vmauth`: Lese-Token von n8n und gemeinsames Schreib-Token der Labor-Cluster.
+- `obs/<name>`: Felder `cluster`, `token` und beim Erneuern `previous`. Beide Tokens gelten, nur zum Schreiben und fest mit dem
+  Label `cluster`. Änderungen kommen nach etwa einer Minute an.
+
+Ein unvollständiger Eintrag wird übersprungen, ein doppeltes Token steht nur einmal da: vmauth lehnt sonst die ganze Datei ab.
+Fehlt `bao-agent` das Recht auf `obs/` (403), bleibt nur diese Datei stehen, die anderen Werte kommen weiter an.
+
 Mounts, Policies, Rolle und Dateien legt `scripts/secrets-einrichten.sh` an. **Nach einer Änderung in `policies/` neu starten**,
 sonst gilt der alte Stand.
 
@@ -165,3 +175,4 @@ Restore:
 | Self-Init hat nichts angelegt | Daten waren schon vorhanden; ohne Daten (`fast/appdata/openbao` leeren) neu initialisieren, vor dem Gate unkritisch |
 | `BaoSyncStale` | 1Password oder OpenBao nicht erreichbar, Token von `nas-sync` ungültig oder Tageslimit erreicht (`op service-account ratelimit`) |
 | `BaoAgentFilesStale` | `bao-agent` steht oder darf nicht lesen: `docker logs openbao-bao-agent-1` |
+| `vmauth/auth` fehlt oder ist alt, im Log von `bao-agent` steht 403 auf `obs/metadata` | Policy `nas-agent` ist noch alt: `scripts/secrets-einrichten.sh`. Danach dauert es bis zu einer Minute |

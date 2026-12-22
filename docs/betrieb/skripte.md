@@ -35,6 +35,6 @@ root. Ausrollen immer über `scp` nach `/tmp` und `sudo install`.
 | `scripts/check-plane-patch.sh` | der Plane-Keycloak-Patch passt zu den Upstream-Dateien (`--update` nach Anpassung) |
 | `scripts/check-n8n-sso-hook.sh` (+ `.mjs`) | n8n startet mit dem SSO-Hook, Login und Negativfälle im echten Browser |
 | `scripts/check-paperless-setup.sh` (+ `.py`) | frisches Paperless, `paperless-setup.py` samt Rechten und n8n-Abfragen |
-| `scripts/tests/*.sh` | kleine Regressionstests: Alertmanager-Rendern, Renovate-Automerge-Liste, Plane-Tag mit Digest, restic-Prune-Guard und -Versionen, Restore-Drill, Watchdog überall ausgeblendet, `secrets.yaml` passt zu den Stacks, `verteilen.sh` schreibt atomar, `secrets-einrichten.sh` und die Rechte der Konsole gegen ein echtes OpenBao |
+| `scripts/tests/*.sh` | kleine Regressionstests: Alertmanager-Rendern, Renovate-Automerge-Liste, Plane-Tag mit Digest, restic-Prune-Guard und -Versionen, Restore-Drill, Watchdog überall ausgeblendet, `secrets.yaml` passt zu den Stacks, `verteilen.sh` schreibt atomar, `secrets-einrichten.sh` und die Rechte der Konsole gegen ein echtes OpenBao, Benutzerdatei von vmauth aus `bao-agent` |
 
 Was `validate` sonst noch prüft: [Deploy & Updates](deploy.md#der-weg-einer-anderung).

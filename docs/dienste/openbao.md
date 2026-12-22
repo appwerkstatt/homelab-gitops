@@ -30,8 +30,8 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
    `/mnt/fast/appdata/_secrets/openbao-backup-secret-id`, `chmod 600`, Besitzer root.
 4. Arcane: **traefik** (Netz `edge-openbao`), **keycloak** (Client `openbao`, Env mit `OPENBAO_OIDC_CLIENT_SECRET`),
    dann neue Gitsync-App `openbao` auf `stacks/24-openbao`, Env per `scripts/render-env.sh openbao`, deployen.
-   Danach **observability** und **homepage**. Die Konsole (`render-env labor-konsole`) wird nicht während eines
-   laufenden Aufbaus neu ausgerollt.
+   Danach **observability** und **homepage**. Dann die [Dateien für die NAS-Dienste](#dateien-fur-die-nas-dienste) einrichten,
+   erst danach **labor-konsole** und **labor-boot**.
 5. Backup-Skript aufs NAS kopieren (`docs/nas-backup/backup-offsite.sh`).
 
 Das Audit-Device `file` nach stdout (Loki) steht als Stanza `audit` in `config.hcl` (per API oder Self-Init
@@ -116,12 +116,12 @@ Restore:
 ## Rotation
 
 - **AppRole-Secret-ID** (`labor-cluster`, `backup`): neuen Wert erzeugen, in 1Password ändern, `render-env` für
-  `openbao` (und `labor-konsole`) neu setzen, Stack neu deployen. Der Self-Init läuft nur beim ersten Start; auf einer
+  `openbao` neu setzen, Stack neu deployen (die Konsole bekommt ihn über `bao-sync`). Der Self-Init läuft nur beim ersten Start; auf einer
   bestehenden Instanz die neue Secret-ID zusätzlich einmal per
   `bao write auth/approle/role/<role>/custom-secret-id secret_id=-` setzen und die alte per
   `.../secret-id-accessor/destroy` löschen. Die Backup-Datei auf dem NAS gleichzeitig ersetzen.
-- **1Password-Token und OpenBao-Secret-ID der Konsole**: neu erzeugen → 1Password → `render-env labor-konsole` →
-  Arcane → Redeploy → Abgleichen. Kein Rollout der Konsole während eines laufenden Aufbaus.
+- **1Password-Token und OpenBao-Secret-ID der Konsole**: neu erzeugen → 1Password → warten, bis die Datei neu ist
+  (höchstens 17 min) → Abgleichen. Die Konsole liest beide bei jeder Verwendung neu.
 - **Werte in der Quelle**: ändern, ESO holt sie nach `refreshInterval`.
 - **Secret-ID von `nas-agent` oder `bao-sync`**: `scripts/secrets-einrichten.sh --rotate <rolle>`.
 - **Token von `nas-sync`** (1Password-Zugang von `bao-sync`): Service Account in 1Password löschen,

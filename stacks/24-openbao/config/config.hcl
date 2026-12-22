@@ -41,11 +41,6 @@ initialize "labor" {
     data      = { type = "kv", options = { version = "2" } }
   }
 
-  request "policy-lesen" {
-    operation = "update"
-    path      = "sys/policies/acl/labor-lesen"
-    data      = { policy = "path \"labor/data/*\" { capabilities = [\"read\"] }\npath \"labor/metadata/*\" { capabilities = [\"read\", \"list\"] }\n" }
-  }
   request "policy-admin" {
     operation = "update"
     path      = "sys/policies/acl/labor-admin"
@@ -57,26 +52,11 @@ initialize "labor" {
     data      = { policy = "path \"sys/storage/raft/snapshot\" { capabilities = [\"read\"] }\n" }
   }
 
-  # AppRole: labor-cluster (ESO in den Labor-Clustern) und backup (nächtlicher Snapshot).
+  # AppRole backup (nächtlicher Snapshot). Die Rollen der Aufbauten legt die Konsole an, die übrigen scripts/secrets-einrichten.sh.
   request "approle" {
     operation = "update"
     path      = "sys/auth/approle"
     data      = { type = "approle" }
-  }
-  request "role" {
-    operation = "update"
-    path      = "auth/approle/role/labor-cluster"
-    data      = { token_policies = ["labor-lesen"], token_ttl = "1h", secret_id_ttl = "0" }
-  }
-  request "role-id" {
-    operation = "update"
-    path      = "auth/approle/role/labor-cluster/role-id"
-    data      = { role_id = "labor-cluster" }
-  }
-  request "secret-id" {
-    operation = "update"
-    path      = "auth/approle/role/labor-cluster/custom-secret-id"
-    data      = { secret_id = { eval_type = "string", eval_source = "file", path = "/run/secrets/labor-secret-id" } }
   }
   request "backup-role" {
     operation = "update"
@@ -121,5 +101,4 @@ initialize "labor" {
       token_policies        = ["labor-admin"]
     }
   }
-  # Kein Probe-Eintrag: labor/labor-probe legt Christian im Gate an.
 }

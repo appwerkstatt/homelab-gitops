@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Zweck** | Secret-Quelle für die Labor-Cluster: External Secrets Operator liest per AppRole aus dem KV-Mount `labor/` (ClusterSecretStore `labor`) |
+| **Zweck** | Secret-Quelle für die Labor-Cluster und die NAS-Dienste. External Secrets Operator liest je Aufbau aus einem eigenen Mount `clusters/<entwurf>-<aufbau>` (ClusterSecretStore `labor`) |
 | **Adresse** | `https://bao.lab.appsfab.org` (nur LAN, nicht im Cloudflare-Tunnel) |
-| **Login** | UI per Keycloak-OIDC (Client `openbao`), nur Benutzer `christian`, Policy `labor-admin`. Kein Root-Token im Alltag. Maschinen: AppRole `labor-cluster` (lesen), `backup` (nur Snapshot), `nas-agent` (liest `nas/` und `obs/`), `bao-sync` (schreibt `nas/` und `labor/`), `konsole` ([Zugänge je Aufbau](#zugange-je-aufbau)) |
+| **Login** | UI per Keycloak-OIDC (Client `openbao`), nur Benutzer `christian`, Policy `labor-admin`. Kein Root-Token im Alltag. Maschinen: AppRole `backup` (nur Snapshot), `nas-agent` (liest `nas/` und `obs/`), `bao-sync` (schreibt `nas/` und `labor/`), `konsole` ([Zugänge je Aufbau](#zugange-je-aufbau)) |
 | **Daten** | `fast/appdata/openbao` (Raft, ein Node `nas`), im Container unter `/openbao/file` |
 | **Backup** | Nachts Raft-Snapshot nach `backup/dumps/openbao/` (Tier 1, damit auch Offsite). **Ohne den Unseal-Schlüssel wertlos** |
 | **Quelle** | [`stacks/24-openbao/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/24-openbao) (`compose.yaml`, `config/config.hcl`) |
@@ -18,7 +18,7 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
 
 1. 1Password-Item `homelab-openbao` mit den Feldern `unseal-key` (`openssl rand -hex 32`, genau 64 Hex-Zeichen),
    `oidc-client-secret` (`openssl rand -hex 32`) und `backup-secret-id` (`uuidgen | tr 'A-Z' 'a-z'`) anlegen. Im Item
-   `homelab-labor-konsole` die Felder `openbao-secret-id` (`uuidgen | tr 'A-Z' 'a-z'`) und `onepassword-token` anlegen.
+   `homelab-labor-konsole` das Feld `onepassword-token` anlegen.
 2. Ordner anlegen, Besitzer ist der Container-Benutzer `openbao` (uid 100, gid 1000; im Image 2.7.4 auf dem NAS
    geprüft):
    ```sh
@@ -36,8 +36,8 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
 
 Das Audit-Device `file` nach stdout (Loki) steht als Stanza `audit` in `config.hcl` (per API oder Self-Init
 lässt es OpenBao seit 2.3.2 nicht anlegen). Beim ersten Start legt der Self-Init (`initialize "labor"`) an:
-KV v2 unter `labor/`, Policies `labor-lesen`, `labor-admin`, `raft-snapshot`, AppRole `labor-cluster` und `backup`
-(Role-ID fest `labor-cluster` bzw. `backup`, Secret-ID aus Datei per `custom-secret-id`), OIDC gegen Keycloak mit Role
+KV v2 unter `labor/`, Policies `labor-admin`, `raft-snapshot`, AppRole `backup`
+(Role-ID fest `backup`, Secret-ID aus Datei per `custom-secret-id`), OIDC gegen Keycloak mit Role
 `admin`. **Keycloak (Client `openbao`) muss vor dem ersten Start von OpenBao deployt und `auth.appsfab.org` aus
 `edge-openbao` erreichbar sein:** Der Self-Init schreibt `auth/oidc/config` und holt dabei die Discovery-URL; sonst
 scheitert er, und die Daten (`fast/appdata/openbao`) müssen geleert werden. Er läuft nur einmal; der Eintrag `labor/labor-probe` entsteht nicht dabei, `wert` kommt per `bao-sync` aus 1Password (Vault `Labor`).
@@ -113,7 +113,7 @@ z. B. `k0s-pi5-39`.
 **Benutzerdatei von vmauth:** `bao-agent` schreibt `/mnt/fast/secrets/vmauth/auth` aus zwei Quellen (zweites Template in
 `config/agent.hcl`):
 
-- `nas/vmauth`: Lese-Token von n8n und gemeinsames Schreib-Token der Labor-Cluster.
+- `nas/vmauth`: Lese-Token von n8n.
 - `obs/<name>`: Felder `cluster`, `token` und beim Erneuern `previous`. Beide Tokens gelten, nur zum Schreiben und fest mit dem
   Label `cluster`. Änderungen kommen nach etwa einer Minute an, ohne Neustart von vmauth.
 
@@ -122,8 +122,8 @@ Fehlt `bao-agent` das Recht auf `obs/` (403), bleibt nur diese Datei stehen, die
 `delete_version_after` darf an `obs/` nicht gesetzt sein: solche Einträge überspringt das Template.
 
 **Nach einer Änderung an `config/agent.hcl` `openbao-bao-agent-1` neu starten**, Arcane tut das nicht. Vor dem ersten Deploy von
-20-observability mit dieser Datei: Skript starten, `bao-agent` neu starten, dann prüfen, dass `vmauth/auth` da ist und beide
-festen Zugänge enthält (`grep -c bearer_token` gibt mindestens 2). Ohne die Datei startet vmauth nicht.
+20-observability mit dieser Datei: Skript starten, `bao-agent` neu starten, dann prüfen, dass `vmauth/auth` da ist und den
+Zugang von n8n enthält (`grep -c bearer_token` gibt mindestens 1). Ohne die Datei startet vmauth nicht.
 
 Mounts, Policies, Rolle und Dateien legt `scripts/secrets-einrichten.sh` an. **Nach einer Änderung in `policies/` neu starten**,
 sonst gilt der alte Stand.
@@ -153,13 +153,14 @@ Restore:
 
 ## Rotation
 
-- **AppRole-Secret-ID** (`labor-cluster`, `backup`): neuen Wert erzeugen, in 1Password ändern, `render-env` für
-  `openbao` neu setzen, Stack neu deployen (die Konsole bekommt ihn über `bao-sync`). Der Self-Init läuft nur beim ersten Start; auf einer
+- **AppRole-Secret-ID** `backup`: neuen Wert erzeugen, in 1Password ändern, `render-env` für
+  `openbao` neu setzen, Stack neu deployen. Der Self-Init läuft nur beim ersten Start; auf einer
   bestehenden Instanz die neue Secret-ID zusätzlich einmal per
   `bao write auth/approle/role/<role>/custom-secret-id secret_id=-` setzen und die alte per
   `.../secret-id-accessor/destroy` löschen. Die Backup-Datei auf dem NAS gleichzeitig ersetzen.
-- **1Password-Token und OpenBao-Secret-ID der Konsole**: neu erzeugen → 1Password → warten, bis die Datei neu ist
-  (höchstens 17 min) → Abgleichen. Die Konsole liest beide bei jeder Verwendung neu.
+- **1Password-Token der Konsole**: neu erzeugen → 1Password → warten, bis die Datei neu ist
+  (höchstens 17 min) → Abgleichen. Die Konsole liest es bei jeder Verwendung neu.
+- **Zugänge eines Aufbaus** (OpenBao, S3, Monitoring): Knopf „Zugänge erneuern“ auf der Karte in der Labor-Konsole.
 - **Werte in der Quelle**: ändern, ESO holt sie nach `refreshInterval`.
 - **Secret-ID von `nas-agent`, `bao-sync` oder `konsole`**: `scripts/secrets-einrichten.sh --rotate <rolle>`.
 - **Garage-Token der Konsole**: `scripts/secrets-einrichten.sh --rotate garage`.

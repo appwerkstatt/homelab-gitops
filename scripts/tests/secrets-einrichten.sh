@@ -25,7 +25,7 @@ mkdir "$tmp/bin" "$tmp/nas"; real_curl=$(command -v curl)
 printf '#!/bin/bash\necho "curl $*" >>"%s/argv"\n[[ ! -e "%s/list-kaputt" || "$*" != *"-X LIST"* ]] || exit 28\nexec "%s" "$@"\n' "$tmp" "$tmp" "$real_curl" >"$tmp/bin/curl"
 printf '#!/bin/bash\necho "op $*" >>"%s/argv"\n[ ! -e "%s/op-kaputt" ] || exit 1\nprintf %%s "%s"\n' "$tmp" "$tmp" "$sa_token" >"$tmp/bin/op"
 # shellcheck disable=SC2016
-printf '#!/bin/bash\necho "ssh $*" >>"%s/argv"\n[[ ! -e "%s/ssh-kaputt" || "$*" != *"test -s"*onepassword-token* ]] || exit 255\n[ "$1" = -n ] && { shift; exec </dev/null; }\nshift\nexec bash -c "$*"\n' "$tmp" "$tmp" >"$tmp/bin/ssh"
+printf '#!/bin/bash\necho "ssh $*" >>"%s/argv"\n[[ ! -e "%s/ssh-kaputt" || "$*" != *"test -s"*onepassword-token* ]] || exit 255\n[[ ! -e "%s/ssh-weg" || "$*" != *"mv -f"*"$(cat "%s/ssh-weg" 2>/dev/null)"* ]] || weg=1\n[ "$1" = -n ] && { shift; exec </dev/null; }\nshift\nbash -c "$*"; rc=$?\n[ -z "${weg:-}" ] || exit 255\nexit $rc\n' "$tmp" "$tmp" "$tmp" "$tmp" >"$tmp/bin/ssh"
 printf '#!/bin/bash\n[ ! -e "%s/kein-dataset" ]\n' "$tmp" >"$tmp/bin/mountpoint"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/chown"
 printf '#!/bin/bash\n[[ ! -e "%s/mv-kaputt" || "$*" != *garage-admin-token* ]] || exit 1\nexec "%s" "$@"\n' "$tmp" "$(command -v mv)" >"$tmp/bin/mv"
@@ -77,7 +77,10 @@ touch "$tmp/op-kaputt"; run && fail "op-Fehler muss abbrechen"
 [ ! -e "$b/onepassword-token" ] || fail "nach op-Fehler liegt eine Token-Datei da"
 rm "$tmp/op-kaputt"
 
-run || { cat "$tmp/out"; fail "Lauf nach op-Fehler"; }
+# Garage aus: der Service Account entsteht trotzdem.
+touch "$garage_db-create-kaputt"; run && fail "Garage-Fehler muss abbrechen"; rm "$garage_db-create-kaputt"
+[ -s "$b/onepassword-token" ] || fail "Garage-Fehler hält nas-sync auf"
+run || { cat "$tmp/out"; fail "Lauf nach Garage-Fehler"; }
 [ "$(cat "$b/onepassword-token")" = "$sa_token" ] || fail "Token des Service Accounts"
 for f in nas-agent-secret-id bao-sync-secret-id onepassword-token; do
   [ "$(stat -c %a "$b/$f")" = 400 ] || fail "Rechte $f"
@@ -100,6 +103,7 @@ stand() { cat "$b"/* "$k"/* | sha256sum; ls "$garage_db"; }
 before=$(stand); run || fail "zweiter Lauf"
 [ "$before" = "$(stand)" ] || fail "zweiter Lauf ändert Dateien oder Garage-Tokens"
 # 3 Mounts, 3 Secret-IDs, Garage-Token, Service Account
+! grep -q Achtung "$tmp/out" || { cat "$tmp/out"; fail "Warnung ohne Anlass"; }
 [ "$(grep -c 'schon da' "$tmp/out")" = 8 ] || { cat "$tmp/out"; fail "zweiter Lauf meldet nicht 8x 'schon da'"; }
 
 # Konsole: legt einen Aufbau an; dessen Identität liest nur den eigenen Mount (Policy build mit echtem Accessor).
@@ -166,6 +170,7 @@ garage_ok "nach Abbruch und Neustart"
 # Dasselbe beim ersten Anlegen: ein Neustart ohne Option genügt
 rm "$k/garage-admin-token"; touch "$tmp/mv-kaputt"; run && fail "erstes Speichern gescheitert, Skript meldet Erfolg"; rm "$tmp/mv-kaputt"
 [ ! -e "$k/garage-admin-token" ] || fail "halbe Datei"
+grep -qF -- '--rotate garage' "$tmp/out" || fail "Hinweis nennt --rotate garage nicht"
 run || fail "Lauf nach Abbruch"; garage_ok "erstes Anlegen nach Abbruch"
 alt=$(cat "$k/garage-admin-token")
 for x in create-kaputt create-komisch list-kaputt; do
@@ -174,6 +179,24 @@ for x in create-kaputt create-komisch list-kaputt; do
 done
 grep -q 'gelten noch' "$tmp/out" || fail "Hinweis fehlt: alte Garage-Tokens gelten noch"
 run --rotate garage || fail "--rotate garage nach Fehlern"; garage_ok "nach Fehlern"
+
+# ssh bricht ab, nachdem die Datei schon liegt: der nächste Lauf warnt, --rotate räumt auf.
+echo garage-admin-token >"$tmp/ssh-weg"; run --rotate garage && fail "ssh-Abbruch, Skript meldet Erfolg"
+grep -qF -- 'secrets-einrichten.sh --rotate garage' "$tmp/out" || fail "Hinweis nach ssh-Abbruch"
+echo openbao-secret-id >"$tmp/ssh-weg"; run --rotate konsole && fail "ssh-Abbruch bei der Secret-ID, Skript meldet Erfolg"
+rm "$tmp/ssh-weg"; run || fail "Warnungen dürfen nicht abbrechen"
+for x in garage konsole; do
+  grep -qE -- "Achtung.*--rotate $x\$" "$tmp/out" || { cat "$tmp/out"; fail "Warnung fehlt: $x"; }
+done
+[ "$(grep -c Achtung "$tmp/out")" = 2 ] || fail "zu viele Warnungen"
+touch "$garage_db-list-kaputt" "$tmp/list-kaputt"; run || fail "nicht prüfbar ist kein Abbruch"; rm "$garage_db-list-kaputt" "$tmp/list-kaputt"
+[ "$(grep -c 'nicht prüfbar' "$tmp/out")" = 4 ] || fail "Hinweis fehlt: nicht prüfbar"
+for x in "--rotate garage" "--rotate konsole" ""; do
+  # shellcheck disable=SC2086  # Name und Option getrennt
+  run $x || fail "Aufräumen nach ssh-Abbruch: $x"
+done
+! grep -q Achtung "$tmp/out" || fail "nach dem Aufräumen noch eine Warnung"
+garage_ok "nach ssh-Abbruch"
 
 touch "$tmp/ssh-kaputt"; run && fail "ssh-Abbruch gilt als 'Datei fehlt'"; rm "$tmp/ssh-kaputt"
 [ "$(grep -c '^op ' "$tmp/argv")" = 2 ] || fail "op zu oft aufgerufen"

@@ -21,6 +21,14 @@ ROLES="nas-agent bao-sync konsole"
 GARAGE_SCOPE=CreateBucket,GetBucketInfo,ListBuckets,UpdateBucket,CreateKey,ListKeys,DeleteKey,AllowBucketKey
 
 die() { echo "Fehler: $*" >&2; exit 1; }
+# Mehr als ein Zugang: ein früherer Lauf brach vor dem Aufräumen ab. Nur ein Hinweis, die Datei gilt ja.
+warn_extra() {   # warn_extra <Anzahl oder leer> <Was> <Name für --rotate>
+  case "$1" in
+    ""|*[!0-9]*) echo "  $2: Anzahl nicht prüfbar" >&2 ;;
+    0|1) ;;
+    *) echo "  Achtung: $1 $2 gelten. Aufräumen: scripts/secrets-einrichten.sh --rotate $3" >&2 ;;
+  esac
+}
 
 rotate=""
 case "${1:-}" in
@@ -96,6 +104,8 @@ for role in $ROLES; do
   [ "$role" != konsole ] || file=$KONSOLE/openbao-secret-id mode=0444
   if [ "$rotate" != "$role" ] && nas_has "$file"; then
     echo "Secret-ID $role: schon da"
+    n=$(bao LIST "auth/approle/role/$role/secret-id" | jq '.data.keys | length') || n=""
+    warn_extra "$n" "Secret-IDs von $role" "$role"
     continue
   fi
   answer=$(bao POST "auth/approle/role/$role/secret-id" '{}')
@@ -112,15 +122,29 @@ for role in $ROLES; do
   echo "Secret-ID $role: angelegt"
 done
 
+# --- 1Password: Service Account des Syncs, nur lesen ---
+if nas_has "$BOOT/onepassword-token"; then
+  echo "Service Account nas-sync: schon da"
+else
+  echo "Lege Service Account nas-sync an. Bricht es hier ab: vorhandenen nas-sync in 1Password löschen, dann neu starten."
+  # Erst in eine Variable: scheitert op, entsteht keine Datei.
+  sa=$(op service-account create nas-sync --vault AppsFab:read_items --vault Labor:read_items --raw) || die "op konnte nas-sync nicht anlegen"
+  printf '%s' "$sa" | nas_put "$BOOT/onepassword-token" 0400 || die "Token von nas-sync nicht gespeichert. nas-sync in 1Password löschen und neu starten"
+  sa=""
+  echo "Service Account nas-sync: angelegt"
+fi
+
 # --- Garage: Admin-Token der Konsole ---
+# Zuletzt: ist Garage aus, ist alles andere schon eingerichtet.
 # Es entsteht auf dem NAS und bleibt dort. Der Container hat keine Shell: dort läuft nur /garage, der Rest auf dem Host.
 gfile=$KONSOLE/garage-admin-token
+garage="docker exec $GARAGE_CONTAINER /garage"
 if [ "$rotate" != garage ] && nas_has "$gfile"; then
   echo "Garage-Token labor-konsole: schon da"
+  n=$(nas "$garage json-api ListAdminTokens" | jq '[.[] | select(.name == "labor-konsole")] | length') || n=""
+  warn_extra "$n" "Garage-Tokens labor-konsole" garage
 else
   gtmp=$KONSOLE/.garage-admin-token
-  garage="docker exec $GARAGE_CONTAINER /garage"
-  again="scripts/secrets-einrichten.sh${rotate:+ --rotate garage}"
   # -q: nur das Token, Form <ID>.<Geheimnis>. $t bleibt eine Shell-Variable, printf ist eingebaut: nichts davon in argv.
   rc=0
   nas "umask 077
@@ -136,7 +160,7 @@ else
   esac
   [ $rc = 0 ] || die "Garage-Token nicht gespeichert: $why.
   In Garage kann jetzt ein Token labor-konsole übrig sein, das niemand kennt. Aufräumen: Ursache beheben, dann
-    $again
+    scripts/secrets-einrichten.sh --rotate garage
   Das legt ein neues an und löscht alle anderen mit diesem Namen. Oder von Hand auf dem NAS:
     $garage admin-token list
     $garage admin-token delete --yes <ID>
@@ -152,17 +176,5 @@ else
     nas "$garage admin-token delete --yes $id" >/dev/null || die "$old"
   done
   echo "Garage-Token labor-konsole: angelegt"
-fi
-
-# --- 1Password: Service Account des Syncs, nur lesen ---
-if nas_has "$BOOT/onepassword-token"; then
-  echo "Service Account nas-sync: schon da"
-else
-  echo "Lege Service Account nas-sync an. Bricht es hier ab: vorhandenen nas-sync in 1Password löschen, dann neu starten."
-  # Erst in eine Variable: scheitert op, entsteht keine Datei.
-  sa=$(op service-account create nas-sync --vault AppsFab:read_items --vault Labor:read_items --raw) || die "op konnte nas-sync nicht anlegen"
-  printf '%s' "$sa" | nas_put "$BOOT/onepassword-token" 0400 || die "Token von nas-sync nicht gespeichert. nas-sync in 1Password löschen und neu starten"
-  sa=""
-  echo "Service Account nas-sync: angelegt"
 fi
 echo "Fertig."

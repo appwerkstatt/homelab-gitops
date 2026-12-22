@@ -118,6 +118,15 @@ done
 for body in '{"bind_secret_id":false}' '{"token_period":"1h"}' '{"token_type":"batch"}' '{"token_bound_cidrs":"0.0.0.0/0"}'; do
   soll 403 "$k" POST auth/approle/role/build-a-1 "$body"
 done
+# Role-IDs: eine vergebene nimmt OpenBao nicht an. Andere Schreibweise geht, öffnet aber nichts Fremdes.
+req "$k" POST auth/approle/role/build-a-4 '{"role_id":"backup","token_policies":"build"}' >/dev/null
+grep -q 'already in use' "$tmp/antwort" || fail "Role-ID backup: $(cat "$tmp/antwort")"
+got=$(req "$k" POST auth/approle/role/build-a-1/role-id '{"role_id":"backup"}')
+case "$got" in 2*) fail "Role-ID backup für build-a-1 angenommen" ;; esac
+grep -q 'already in use' "$tmp/antwort" || fail "Role-ID backup: $(cat "$tmp/antwort")"
+ok "$k" POST auth/approle/role/build-a-5 '{"role_id":"Nas-Agent","token_policies":"build"}'
+ok "$k" POST auth/approle/role/build-a-5/secret-id '{}'; fremd=$(login Nas-Agent "$(feld .data.secret_id)")
+soll 403 "$fremd" GET nas/data/x
 soll 403 "$k" POST auth/approle/role/build-a-1/custom-secret-id '{"secret_id":"selbst-gewaehlt"}'
 soll 403 "$k" POST auth/approle/role/build-a-1/bind-secret-id '{"bind_secret_id":false}'
 soll 200 $root GET auth/approle/role/build-a-1

@@ -4,7 +4,7 @@
 #
 # Einmalig auf dem NAS (Benutzer openbao im Image 2.7.4: uid 100, gid 1000):
 #   mkdir -p /mnt/fast/appdata/openbao && chown 100:1000 /mnt/fast/appdata/openbao
-#   Dataset fast/secrets (ohne Snapshots) und die Zugänge von bao-agent und bao-sync: scripts/secrets-einrichten.sh, VOR dem Deploy.
+#   Dataset fast/secrets (ohne Snapshots) und die Zugänge von bao-agent, bao-sync und Konsole: scripts/secrets-einrichten.sh, VOR dem Deploy.
 name: openbao
 
 services:

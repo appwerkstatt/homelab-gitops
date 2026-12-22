@@ -4,7 +4,7 @@
 |---|---|
 | **Zweck** | Secret-Quelle für die Labor-Cluster: External Secrets Operator liest per AppRole aus dem KV-Mount `labor/` (ClusterSecretStore `labor`) |
 | **Adresse** | `https://bao.lab.appsfab.org` (nur LAN, nicht im Cloudflare-Tunnel) |
-| **Login** | UI per Keycloak-OIDC (Client `openbao`), nur Benutzer `christian`, Policy `labor-admin`. Kein Root-Token im Alltag. Maschinen: AppRole `labor-cluster` (lesen), `backup` (nur Snapshot), `nas-agent` (liest `nas/`), `bao-sync` (schreibt `nas/` und `labor/`) |
+| **Login** | UI per Keycloak-OIDC (Client `openbao`), nur Benutzer `christian`, Policy `labor-admin`. Kein Root-Token im Alltag. Maschinen: AppRole `labor-cluster` (lesen), `backup` (nur Snapshot), `nas-agent` (liest `nas/` und `obs/`), `bao-sync` (schreibt `nas/` und `labor/`), `konsole` ([Zugänge je Aufbau](#zugange-je-aufbau)) |
 | **Daten** | `fast/appdata/openbao` (Raft, ein Node `nas`), im Container unter `/openbao/file` |
 | **Backup** | Nachts Raft-Snapshot nach `backup/dumps/openbao/` (Tier 1, damit auch Offsite). **Ohne den Unseal-Schlüssel wertlos** |
 | **Quelle** | [`stacks/24-openbao/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/24-openbao) (`compose.yaml`, `config/config.hcl`) |
@@ -90,6 +90,44 @@ flowchart LR
 3. Stack deployen, dann prüfen: `ls -R /mnt/fast/secrets` und `cat /mnt/fast/appdata/node-exporter/textfile/bao-sync.prom`
    (`missing_values` und `stale_files` müssen 0 sein; die zweite Zahl stimmt erst nach dem zweiten Lauf).
 
+## Zugänge je Aufbau
+
+Die Labor-Konsole legt für jeden Aufbau eigene Zugänge an und widerruft sie beim Abbau. `<name>` ist `<entwurf>-<aufbau>`,
+z. B. `k0s-pi5-39`.
+
+| Mount | Inhalt | schreibt | liest |
+|---|---|---|---|
+| `clusters/<name>` | Werte eines Aufbaus, ein eigener Mount | `konsole` | nur dieser Aufbau |
+| `obs/<name>` | Monitoring-Token des Aufbaus | `konsole` | `nas-agent` |
+| `konsole/` | was die Konsole für sich erzeugt | `konsole` | `konsole` |
+
+- **AppRole `konsole`** (`policies/konsole.hcl`): verwaltet Mounts unter `clusters/` und Rollen `build-…`, liest `labor/`. Kein
+  Recht auf `nas/`, Policies und andere Rollen. An einer Rolle darf sie nur `token_policies` (nur `build`), `token_ttl`, `token_max_ttl`,
+  `secret_id_ttl` und `role_id` setzen, an einem Mount nur `type` (nur `kv`) und `options`. Jedes andere Feld gibt 403.
+- **Policy `build`** (`policies/build.hcl.tmpl`): eine für alle Aufbauten. Die Role-ID setzt den Mount ein, ein Aufbau liest nur
+  seinen eigenen.
+- **Zugänge der Konsole** liegen in `/mnt/fast/secrets/_konsole/`: `openbao-secret-id` und `garage-admin-token`
+  ([Garage](garage.md#admin-api-fur-die-labor-konsole)). Die Konsole bindet nur diesen Ordner ein und läuft als uid 10001,
+  deshalb 0755 und 0444. `/mnt/fast/secrets` selbst bleibt 0700.
+
+**Benutzerdatei von vmauth:** `bao-agent` schreibt `/mnt/fast/secrets/vmauth/auth` aus zwei Quellen (zweites Template in
+`config/agent.hcl`):
+
+- `nas/vmauth`: Lese-Token von n8n und gemeinsames Schreib-Token der Labor-Cluster.
+- `obs/<name>`: Felder `cluster`, `token` und beim Erneuern `previous`. Beide Tokens gelten, nur zum Schreiben und fest mit dem
+  Label `cluster`. Änderungen kommen nach etwa einer Minute an.
+
+Ein unvollständiger Eintrag wird übersprungen, ein doppeltes Token steht nur einmal da: vmauth lehnt sonst die ganze Datei ab.
+Fehlt `bao-agent` das Recht auf `obs/` (403), bleibt nur diese Datei stehen, die anderen Werte kommen weiter an.
+`delete_version_after` darf an `obs/` nicht gesetzt sein: solche Einträge überspringt das Template.
+
+**Nach einer Änderung an `config/agent.hcl` `openbao-bao-agent-1` neu starten**, Arcane tut das nicht. Vor dem ersten Deploy von
+20-observability mit dieser Datei: Skript starten, `bao-agent` neu starten, dann prüfen, dass `vmauth/auth` da ist und beide
+festen Zugänge enthält (`grep -c bearer_token` gibt mindestens 2). Ohne die Datei startet vmauth nicht.
+
+Mounts, Policies, Rolle und Dateien legt `scripts/secrets-einrichten.sh` an. **Nach einer Änderung in `policies/` neu starten**,
+sonst gilt der alte Stand.
+
 ## Unseal
 
 `seal "static"` mit 32 Byte als 64 Hex-Zeichen in `OPENBAO_UNSEAL_KEY`, `current_key_id` mit Datum
@@ -123,7 +161,8 @@ Restore:
 - **1Password-Token und OpenBao-Secret-ID der Konsole**: neu erzeugen → 1Password → warten, bis die Datei neu ist
   (höchstens 17 min) → Abgleichen. Die Konsole liest beide bei jeder Verwendung neu.
 - **Werte in der Quelle**: ändern, ESO holt sie nach `refreshInterval`.
-- **Secret-ID von `nas-agent` oder `bao-sync`**: `scripts/secrets-einrichten.sh --rotate <rolle>`.
+- **Secret-ID von `nas-agent`, `bao-sync` oder `konsole`**: `scripts/secrets-einrichten.sh --rotate <rolle>`.
+- **Garage-Token der Konsole**: `scripts/secrets-einrichten.sh --rotate garage`.
 - **Token von `nas-sync`** (1Password-Zugang von `bao-sync`): Service Account in 1Password löschen,
   `/mnt/fast/secrets/_bootstrap/onepassword-token` löschen, `scripts/secrets-einrichten.sh`, `bao-sync` neu starten.
 - **OIDC-Client-Secret**: in 1Password ändern, Env von `keycloak` und `openbao` neu setzen, beide deployen, dann
@@ -141,3 +180,5 @@ Restore:
 | Self-Init hat nichts angelegt | Daten waren schon vorhanden; ohne Daten (`fast/appdata/openbao` leeren) neu initialisieren, vor dem Gate unkritisch |
 | `BaoSyncStale` | 1Password oder OpenBao nicht erreichbar, Token von `nas-sync` ungültig oder Tageslimit erreicht (`op service-account ratelimit`) |
 | `BaoAgentFilesStale` | `bao-agent` steht oder darf nicht lesen: `docker logs openbao-bao-agent-1` |
+| `vmauth/auth` fehlt nach einer Änderung an `agent.hcl` | `openbao-bao-agent-1` neu starten |
+| `vmauth/auth` fehlt oder ist alt, im Log von `bao-agent` steht 403 auf `obs/metadata` | Policy `nas-agent` ist noch alt: `scripts/secrets-einrichten.sh`. Danach dauert es bis zu einer Minute |

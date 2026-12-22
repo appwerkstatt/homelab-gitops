@@ -11,7 +11,7 @@ tmp=$root/_agent/neu.$$
 umask 022
 rc=0
 mkdir -p "$root/_agent" && chmod 0700 "$root/_agent"
-rm -f "$root"/_agent/neu.*
+rm -f "$root"/_agent/neu.*   # sicher, weil der Agent die Aufrufe beider Templates nacheinander ausführt
 while read -r group name value; do
   case "$group" in ""|"#") continue ;; esac
   case "$group$name" in *[!a-z0-9-]*) echo "verteilen: ungültiger Name übersprungen" >&2; rc=1; continue ;; esac

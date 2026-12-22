@@ -1,5 +1,6 @@
 # bao-agent: schreibt jeden Wert aus nas/<gruppe> als Datei nach /mnt/fast/secrets/<gruppe>/<name>.
 # Ein Template für alle Gruppen: ein neuer Wert in secrets.yaml braucht hier keine Änderung.
+# Dazu die Benutzerdatei von vmauth (vmauth/auth) aus nas/vmauth und obs/.
 # Die Dateien bleiben liegen, wenn OpenBao oder der Agent fehlt. Gelöscht wird nie eine.
 
 log_level = "warn"   # sonst zwei Zeilen je Minute für verteilen.sh
@@ -37,6 +38,69 @@ template {
   EOT
   exec {
     command = ["sh", "/config/verteilen.sh", "/render/werte", "/secrets"]
+    timeout = "30s"
+  }
+}
+
+template {
+  # Benutzerdatei von vmauth (20-observability): feste Zugänge aus nas/vmauth und die Tokens der Aufbauten aus obs/<entwurf>-<aufbau>
+  # (Felder cluster, token, optional previous; beide Tokens gelten). Eigenes Template: Fehlt das Recht auf obs/ (403), rendert
+  # OpenBao das ganze Template nicht. So bleibt nur diese Datei stehen, alle anderen kommen weiter an.
+  # Ohne Mount obs/, ohne Einträge oder ohne nas/vmauth geht es mit dem, was da ist; ganz ohne Benutzer bleibt die alte Datei.
+  # vmauth lehnt die ganze Datei ab, wenn ein Benutzer ungültig ist oder ein Token doppelt vorkommt. Deshalb wird nur gelesen,
+  # was es laut Liste gibt, ein unvollständiger Eintrag übersprungen und jedes Token nur einmal geschrieben, die festen zuerst.
+  destination = "/render/vmauth"
+  perms       = "0600"
+  contents    = <<-EOT
+    {{- define "users" }}
+    {{- $token := "^[A-Za-z0-9._~+/=-]+$" }}{{ $seen := sprig_dict }}
+    {{- range $g := secrets "nas/metadata/" }}{{ if eq $g "vmauth" }}{{ with secret "nas/data/vmauth" }}
+    {{- $n8n := printf "%v" (index .Data.data "n8n-read-token") }}{{ $labor := printf "%v" (index .Data.data "labor-write-token") }}
+    {{- if regexMatch $token $n8n }}{{ $_ := sprig_set $seen $n8n true }}
+      # n8n: nur lesen
+      - bearer_token: {{ $n8n | toJSON }}
+        url_map:
+          - src_paths: ["/api/v1/query", "/api/v1/query_range", "/api/v1/series", "/api/v1/labels", "/api/v1/label/[^/]+/values"]
+            url_prefix: http://victoriametrics:8428
+          - src_paths: ["/loki/api/v1/query", "/loki/api/v1/query_range", "/loki/api/v1/labels", "/loki/api/v1/label/[^/]+/values"]
+            url_prefix: http://loki:3100
+    {{- end }}
+    {{- if and (regexMatch $token $labor) (not (sprig_hasKey $seen $labor)) }}{{ $_ := sprig_set $seen $labor true }}
+      # gemeinsames Schreib-Token der Labor-Cluster; max_concurrent_requests begrenzt, was einer gleichzeitig schicken kann
+      - bearer_token: {{ $labor | toJSON }}
+        max_concurrent_requests: 8
+        url_map:
+          - src_paths: ["/api/v1/write"]
+            url_prefix: http://vm-labor:8428
+          - src_paths: ["/loki/api/v1/push"]
+            url_prefix: http://loki:3100
+    {{- end }}
+    {{- end }}{{ end }}{{ end }}
+    {{- range $a := secrets "obs/metadata/" }}{{ if regexMatch "^[A-Za-z0-9._-]+$" $a }}
+    {{- /* Eine gelöschte Version hielte das ganze Template an: erst in den Metadaten nachsehen. */}}
+    {{- with secret (printf "obs/metadata/%s" $a) }}{{ with index .Data.versions (printf "%v" .Data.current_version) }}{{ if and (not .destroyed) (not .deletion_time) }}
+    {{- with secret (printf "obs/data/%s" $a) }}{{ $data := .Data.data }}{{ if $data.cluster }}
+    {{- range $field := sprig_list "token" "previous" }}{{ $t := printf "%v" (index $data $field) }}
+    {{- if and (index $data $field) (regexMatch $token $t) (not (sprig_hasKey $seen $t)) }}{{ $_ := sprig_set $seen $t true }}
+      # {{ $a }}: nur schreiben, das Label cluster setzt vmauth
+      - bearer_token: {{ $t | toJSON }}
+        max_concurrent_requests: 8
+        url_map:
+          - src_paths: ["/api/v1/write"]
+            url_prefix: {{ printf "http://vm-labor:8428/?extra_label=cluster=%s" (urlquery $data.cluster) | toJSON }}
+          - src_paths: ["/loki/api/v1/push"]
+            url_prefix: http://loki:3100
+    {{- end }}{{ end }}
+    {{- end }}{{ end }}
+    {{- end }}{{ end }}{{ end }}
+    {{- end }}{{ end }}
+    {{- end }}# {{ timestamp "unix" }}
+    {{- with executeTemplate "users" }}
+    vmauth auth {{ printf "users:%s\n" . | base64Encode }}
+    {{- end }}
+  EOT
+  exec {
+    command = ["sh", "/config/verteilen.sh", "/render/vmauth", "/secrets"]
     timeout = "30s"
   }
 }

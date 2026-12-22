@@ -42,6 +42,7 @@ sequenceDiagram
 | neue oder geänderte Env-Variable | `scripts/render-env.sh <stack>` → Arcane → Environment → Redeploy |
 | neuer Stack | Gitsync-App von Hand anlegen, Name = `name:` im compose |
 | nur eine gemountete Datei geändert | Zähler hochzählen (`KCC_REALM_REV`, `CF_INGRESS_REV`) oder Container von Hand neu starten |
+| `agent.hcl` (24-openbao) geändert | `openbao-bao-agent-1` von Hand neu starten |
 | Grafana-Provisioning geändert | Grafana neu starten |
 | Backup-Skripte geändert | auf das NAS kopieren ([Backup](../backup/index.md#anderungen-ausrollen)) |
 | n8n-Workflow geändert | in n8n neu importieren ([Workflows](../dienste/n8n.md#workflows-im-repo)) |

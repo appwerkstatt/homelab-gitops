@@ -1,0 +1,3 @@
+# Eine Policy für alle Aufbauten: der Name im Alias ist die Role-ID (<entwurf>-<aufbau>), jeder liest nur seinen Mount.
+# secrets-einrichten.sh ersetzt den Platzhalter durch den Accessor von auth/approle.
+path "clusters/{{identity.entity.aliases.__APPROLE__.name}}/data/*" { capabilities = ["read"] }

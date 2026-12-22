@@ -23,7 +23,17 @@ services:
       - traefik.http.routers.garage-s3.rule=Host(`s3.${LAB_DOMAIN}`)
       - traefik.http.routers.garage-s3.entrypoints=websecure
       - traefik.http.routers.garage-s3.tls.certresolver=le
+      - traefik.http.routers.garage-s3.service=garage-s3       # bei zwei Services Pflicht
       - traefik.http.services.garage-s3.loadbalancer.server.port=3900
+      # Admin-API nur für die Labor-Konsole (.47) und nur diese Aufrufe, passend zum Umfang ihres Tokens
+      # (scripts/secrets-einrichten.sh). Nie GetKeyInfo: das gibt die Secrets aller Schlüssel aus.
+      - traefik.http.routers.garage-admin.rule=Host(`garage-admin.${LAB_DOMAIN}`) && PathRegexp(`^/v2/(CreateBucket|GetBucketInfo|ListBuckets|UpdateBucket|CreateKey|ListKeys|DeleteKey|AllowBucketKey)$$`)
+      - traefik.http.routers.garage-admin.entrypoints=websecure
+      - traefik.http.routers.garage-admin.tls.certresolver=le
+      - traefik.http.routers.garage-admin.service=garage-admin
+      - traefik.http.routers.garage-admin.middlewares=garage-admin-konsole
+      - traefik.http.middlewares.garage-admin-konsole.ipallowlist.sourcerange=192.168.80.47/32
+      - traefik.http.services.garage-admin.loadbalancer.server.port=3903
     networks: [edge-garage]
     mem_limit: 512m
     restart: unless-stopped

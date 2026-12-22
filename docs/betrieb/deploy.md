@@ -25,7 +25,7 @@ sequenceDiagram
     - vmalert-Regeln, Alertmanager-, Blackbox-, vmauth-, Alloy- und Loki-Config sind gültig, Watchdog geht nur an
       healthchecks.io,
     - Shell-Tests in `scripts/tests/` (Alertmanager-Rendern, Renovate-Automerge-Liste, restic-Prune-Guard, Restore-Drill,
-      Watchdog ausgeblendet, Plane-Digests),
+      Watchdog ausgeblendet, Plane-Digests, `secrets.yaml` passt zu den Stacks, Dateien von OpenBao),
     - das Handbuch baut mit `mkdocs build --strict`,
     - Grafana-Dashboards passen zu `build-dashboards.py`,
     - der Plane-Keycloak-Patch passt noch zu den Upstream-Dateien (`scripts/check-plane-patch.sh`),

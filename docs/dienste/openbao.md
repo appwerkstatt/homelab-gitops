@@ -4,7 +4,7 @@
 |---|---|
 | **Zweck** | Secret-Quelle für die Labor-Cluster: External Secrets Operator liest per AppRole aus dem KV-Mount `labor/` (ClusterSecretStore `labor`) |
 | **Adresse** | `https://bao.lab.appsfab.org` (nur LAN, nicht im Cloudflare-Tunnel) |
-| **Login** | UI per Keycloak-OIDC (Client `openbao`), nur Benutzer `christian`, Policy `labor-admin`. Kein Root-Token im Alltag. Maschinen: AppRole `labor-cluster` (lesen) und `backup` (nur Snapshot) |
+| **Login** | UI per Keycloak-OIDC (Client `openbao`), nur Benutzer `christian`, Policy `labor-admin`. Kein Root-Token im Alltag. Maschinen: AppRole `labor-cluster` (lesen), `backup` (nur Snapshot), `nas-agent` (liest `nas/`), `bao-sync` (schreibt `nas/` und `labor/`) |
 | **Daten** | `fast/appdata/openbao` (Raft, ein Node `nas`), im Container unter `/openbao/file` |
 | **Backup** | Nachts Raft-Snapshot nach `backup/dumps/openbao/` (Tier 1, damit auch Offsite). **Ohne den Unseal-Schlüssel wertlos** |
 | **Quelle** | [`stacks/24-openbao/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/24-openbao) (`compose.yaml`, `config/config.hcl`) |
@@ -62,6 +62,34 @@ Unseal. Health: `GET /v1/sys/health` (200 = initialisiert, entsiegelt, active); 
 Secrets für die Cluster pflegt Christian in der UI (Mount `labor`, KV v2) nach dem OIDC-Login.
 ExternalSecrets lesen mit `dataFrom.extract` den Eintrag unter seinem Namen.
 
+## Dateien für die NAS-Dienste
+
+```mermaid
+flowchart LR
+  op[(1Password)] -->|bao-sync, alle 15 min| bao[(OpenBao<br/>nas/gruppe)]
+  bao -->|bao-agent| f["/mnt/fast/secrets/gruppe/name"]
+  f -->|/run/secrets| c[Container]
+```
+
+- **`config/secrets.yaml`** sagt je Wert, woher er kommt: `onepassword`, `generate` oder `same`. Eine Änderung dort wirkt
+  beim nächsten Lauf, ohne Neustart.
+- **`bao-sync`** gleicht nur in eine Richtung ab, schreibt nur bei Änderung und löscht nie. Fehlt ein Feld in 1Password,
+  bleibt der alte Wert.
+- **`bao-agent`** schreibt je Wert eine Datei, nur bei Änderung und atomar (`config/verteilen.sh`). Die Dateien bleiben liegen: Nach einem Neustart des NAS starten die Dienste
+  auch ohne OpenBao.
+- Ein Container bindet nur den Ordner seiner Gruppe ein, z. B. `/mnt/fast/secrets/labor-boot:/run/secrets:ro`.
+- **Werte, die ein Dienst nur beim Start liest, wirken erst nach seinem Neustart.** Das sind die meisten.
+- Ein entfernter Eintrag bleibt als Datei und in OpenBao stehen und wird von Hand gelöscht: erst in OpenBao, dann die Datei.
+  Einzelner Wert: in der UI eine neue Version ohne diesen Schlüssel anlegen. Ganze Gruppe: *Delete metadata and all
+  versions*. Nur die neueste Version zu löschen reicht nicht, dann meldet `bao-agent` die Gruppe dauerhaft als fehlend.
+
+**Einrichten (einmal, auf dem Mac, `op` angemeldet):**
+
+1. Auf dem NAS: `midclt call pool.dataset.create '{"name": "fast/secrets"}'`. Keine Snapshot- oder Replikations-Aufgabe dafür.
+2. `scripts/secrets-einrichten.sh`. Es fragt nach einem OpenBao-Token (UI → Benutzermenü → *Copy token*) und legt an, was fehlt.
+3. Stack deployen, dann prüfen: `ls -R /mnt/fast/secrets` und `cat /mnt/fast/appdata/node-exporter/textfile/bao-sync.prom`
+   (`missing_values` und `stale_files` müssen 0 sein; die zweite Zahl stimmt erst nach dem zweiten Lauf).
+
 ## Unseal
 
 `seal "static"` mit 32 Byte als 64 Hex-Zeichen in `OPENBAO_UNSEAL_KEY`, `current_key_id` mit Datum
@@ -95,6 +123,9 @@ Restore:
 - **1Password-Token und OpenBao-Secret-ID der Konsole**: neu erzeugen → 1Password → `render-env labor-konsole` →
   Arcane → Redeploy → Abgleichen. Kein Rollout der Konsole während eines laufenden Aufbaus.
 - **Werte in der Quelle**: ändern, ESO holt sie nach `refreshInterval`.
+- **Secret-ID von `nas-agent` oder `bao-sync`**: `scripts/secrets-einrichten.sh --rotate <rolle>`.
+- **Token von `nas-sync`** (1Password-Zugang von `bao-sync`): Service Account in 1Password löschen,
+  `/mnt/fast/secrets/_bootstrap/onepassword-token` löschen, `scripts/secrets-einrichten.sh`, `bao-sync` neu starten.
 - **OIDC-Client-Secret**: in 1Password ändern, Env von `keycloak` und `openbao` neu setzen, beide deployen, dann
   `auth/oidc/config` mit dem neuen Wert aktualisieren (der Self-Init überschreibt eine bestehende Instanz nicht).
 - **Unseal-Schlüssel**: nur mit Key-Wechsel (`previous_key` in `config.hcl`), nie ersatzlos.
@@ -108,3 +139,5 @@ Restore:
 | Instanz bleibt `sealed` | Unseal-Schlüssel in der Env fehlt oder ist nicht der ursprüngliche |
 | Probe rot, Status 503 | sealed oder nicht initialisiert; 429 = Standby (gibt es bei einem Node nicht) |
 | Self-Init hat nichts angelegt | Daten waren schon vorhanden; ohne Daten (`fast/appdata/openbao` leeren) neu initialisieren, vor dem Gate unkritisch |
+| `BaoSyncStale` | 1Password oder OpenBao nicht erreichbar, Token von `nas-sync` ungültig oder Tageslimit erreicht (`op service-account ratelimit`) |
+| `BaoAgentFilesStale` | `bao-agent` steht oder darf nicht lesen: `docker logs openbao-bao-agent-1` |

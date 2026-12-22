@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# config/secrets.yaml (24-openbao) muss genau die Werte liefern, die die umgestellten Container als Datei lesen.
+# Fehlt einer, startet der Dienst nicht; einer zu viel ist ein Zugang, den der Container nicht braucht.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+python3 - <<'PY'
+import re, sys, yaml
+
+# (Stack, Container) -> Gruppe. extra: Werte, die nicht im Compose stehen (Litestream-Schlüssel liest start.sh im Image).
+GROUPS = {
+    ("30-labor-boot", "bootd"): ("labor-boot", set()),
+    ("31-labor-konsole", "konsole"): ("labor-konsole", {"s3-access-key-id", "s3-secret-access-key"}),
+    ("31-labor-konsole", "katalog-sync"): ("katalog-sync", set()),
+}
+errors = []
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))
+
+
+def refs(group, name):
+    """Quelle eines Werts als (Art, Ziel) oder None."""
+    src = (plan.get("nas", {}).get(group) or {}).get(name)
+    return next(iter(src.items())) if isinstance(src, dict) and len(src) == 1 else None
+
+
+for mount, groups in plan.items():
+    if mount not in ("nas", "labor"):
+        errors.append(f"{mount}: unbekannter Mount")
+        continue
+    for group, values in groups.items():
+        for name in values:
+            where = f"{mount}/{group}/{name}"
+            if not (NAME.match(group) and NAME.match(name)):
+                errors.append(f"{where}: ungültiger Name")
+            src = values[name]
+            kind, ref = next(iter(src.items())) if isinstance(src, dict) and len(src) == 1 else (None, None)
+            parts = ref.split("/") if isinstance(ref, str) else []
+            if kind == "onepassword":
+                ok = len(parts) == 3 and all(parts)
+            elif kind == "generate":
+                ok = ref == "hex32"
+            elif kind == "same":
+                target = refs(*parts) if len(parts) == 2 else None
+                ok = target is not None and target[0] != "same"
+            else:
+                ok = False
+            if not ok:
+                errors.append(f"{where}: ungültige Quelle")
+
+# Werte, die andere Stacks noch aus der Arcane-Env lesen, müssen auf dasselbe 1Password-Feld zeigen.
+SHARED = {
+    "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
+    "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 40-homepage, 20-observability
+    "obs-token": "LABOR_OBS_WRITE_TOKEN",                       # 20-observability
+    "openbao-secret-id": "OPENBAO_LABOR_SECRET_ID",             # 24-openbao
+}
+env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
+for name, var in SHARED.items():
+    src = refs("labor-konsole", name)
+    if src != ("onepassword", env.get(var)):
+        errors.append(f"nas/labor-konsole/{name}: zeigt auf {src}, {var} aber auf {env.get(var)}")
+for (stack, service), (group, extra) in GROUPS.items():
+    svc = yaml.safe_load(open(f"stacks/{stack}/compose.yaml"))["services"][service]
+    mounted = f"/mnt/fast/secrets/{group}:/run/secrets:ro" in (svc.get("volumes") or [])
+    if bool(svc.get("secrets")) == mounted:
+        errors.append(f"{stack}/{service}: braucht entweder secrets: aus der Env oder /mnt/fast/secrets/{group}")
+    text = yaml.safe_dump({k: svc.get(k) for k in ("command", "environment")}, width=10**6)
+    want = set(re.findall(r"/run/secrets/([a-z0-9-]+)", text)) | extra
+    have = set(plan["nas"].get(group, {}))
+    if want - have:
+        errors.append(f"{stack}/{service}: fehlt in secrets.yaml, Gruppe {group}: {sorted(want - have)}")
+    if have - want:
+        errors.append(f"{stack}/{service}: liest niemand, Gruppe {group}: {sorted(have - want)}")
+# Jeder Container, der Dateien vom Agent einbindet, muss oben stehen und genau seinen Ordner nutzen.
+import glob
+for f in glob.glob("stacks/*/compose.yaml"):
+    stack = f.split("/")[1]
+    if stack == "24-openbao":
+        continue
+    for service, svc in (yaml.safe_load(open(f)).get("services") or {}).items():
+        for v in svc.get("volumes") or []:
+            src = v if isinstance(v, str) else v.get("source", "")
+            if isinstance(v, str) and v.split(":")[0].rstrip("/") in ("/mnt", "/mnt/fast"):
+                errors.append(f"{stack}/{service}: {v} zeigt alle Secrets")
+            if not src.startswith("/mnt/fast/secrets"):
+                continue
+            group = GROUPS.get((stack, service), (None,))[0]
+            if v != f"/mnt/fast/secrets/{group}:/run/secrets:ro":
+                errors.append(f"{stack}/{service}: erwartet /mnt/fast/secrets/{group}:/run/secrets:ro, gefunden {v}")
+# localhost:5000 prüft check-images.sh nicht: hier wenigstens Platzhalter abfangen.
+tag = re.search(r"library/labor-bao-sync:(\S+)", open("stacks/24-openbao/compose.yaml").read()).group(1)
+if not re.fullmatch(r"[0-9a-f]{12}", tag):
+    errors.append(f"24-openbao/bao-sync: Image-Tag {tag} ist kein Git-SHA")
+if errors:
+    print("\n".join("FAIL: " + e for e in errors))
+    sys.exit(1)
+print("ok")
+PY

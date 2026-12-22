@@ -4,6 +4,7 @@
 #
 # Einmalig auf dem NAS (Benutzer openbao im Image 2.7.4: uid 100, gid 1000):
 #   mkdir -p /mnt/fast/appdata/openbao && chown 100:1000 /mnt/fast/appdata/openbao
+#   Dataset fast/secrets (ohne Snapshots) und die Zugänge von bao-agent und bao-sync: scripts/secrets-einrichten.sh, VOR dem Deploy.
 name: openbao
 
 services:
@@ -30,6 +31,45 @@ services:
     mem_limit: 256m
     restart: unless-stopped
 
+  # Schreibt die Werte der NAS-Dienste als Dateien nach /mnt/fast/secrets/<gruppe>/ (config/agent.hcl, config/verteilen.sh).
+  # Spricht OpenBao direkt im Docker-Netz an, nicht über Traefik: Traefik und Keycloak sollen später selbst Dateien von hier lesen.
+  bao-agent:
+    image: quay.io/openbao/openbao:2.7.4@sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908
+    entrypoint: ["bao"]                 # am Entrypoint des Images vorbei: der wechselt sonst zum Benutzer openbao
+    command: ["agent", "-config=/config/agent.hcl"]
+    user: "0:0"                         # /mnt/fast/secrets gehört root (0700)
+    environment:
+      BAO_ADDR: http://openbao:8200
+    volumes:
+      - ./config:/config:ro
+      - /mnt/fast/secrets:/secrets
+    tmpfs: ["/render:mode=0700"]        # Zwischendatei mit allen Werten nur im RAM
+    networks: [edge-openbao]
+    mem_limit: 128m
+    restart: unless-stopped
+
+  # Gleicht alle 15 min ab: 1Password -> OpenBao, nur diese Richtung (config/secrets.yaml). Löscht nie.
+  # Quelle: git.appsfab.org/christian/labor-konsole (cmd/bao-sync, Dockerfile.bao-sync).
+  bao-sync:
+    image: localhost:5000/library/labor-bao-sync:6d45084e2bda   # Git-SHA-Tag, immutable
+    user: "0:0"
+    environment:
+      BAO_ADDR: http://openbao:8200
+      BAO_ROLE_ID: bao-sync
+      BAO_SECRET_ID_FILE: /secrets/_bootstrap/bao-sync-secret-id
+      ONEPASSWORD_TOKEN_FILE: /secrets/_bootstrap/onepassword-token   # Service Account nas-sync, nur lesen
+      SECRETS_PLAN: /config/secrets.yaml
+      SECRETS_DIR: /secrets                                           # nur lesen: Vergleich mit OpenBao
+      METRICS_FILE: /metrics/bao-sync.prom
+      SYNC_INTERVAL: 15m
+    volumes:
+      - ./config:/config:ro             # Ordner statt Datei: eine neue secrets.yaml wirkt ohne Neustart
+      - /mnt/fast/secrets:/secrets:ro
+      - /mnt/fast/appdata/node-exporter/textfile:/metrics
+    networks: [edge-openbao]
+    mem_limit: 384m                     # das 1Password-SDK (WASM) belegt allein beim Start rund 180 MiB
+    restart: unless-stopped
+
 # Werte aus der Arcane-Env (scripts/render-env.sh openbao); Compose legt sie als Dateien unter /run/secrets ab.
 # config.hcl liest sie per file:// bzw. eval_source = "file". Nie in Git, Logs oder UI.
 secrets:
@@ -40,4 +80,4 @@ secrets:
 
 networks:
   edge-openbao:
-    external: true   # von 00-traefik angelegt; nur Traefik (und blackbox) teilen es mit diesem Stack
+    external: true   # von 00-traefik angelegt; nur Traefik und blackbox (20-observability) teilen es mit diesem Stack

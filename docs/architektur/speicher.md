@@ -31,6 +31,7 @@ was nicht in der TrueNAS-Konfiguration oder auf den Datenpools steht. Deshalb li
 | `fast/appdata/garage/meta` | Garage-Metadaten (LMDB) | Tier 2 |
 | `fast/appdata/registry`, `fast/appdata/cloudflared` | Datei-Secrets (htpasswd, Tunnel-Credentials) | Tier 2 |
 | `fast/appdata/_secrets` | `restic-b2.env` für das Offsite-Backup | Tier 2 |
+| `fast/secrets` | Secrets der NAS-Dienste als Dateien, geschrieben von `bao-agent` ([OpenBao](../dienste/openbao.md#dateien-fur-die-nas-dienste)) | **bewusst kein Backup**, kommt aus OpenBao und 1Password zurück |
 | `data/paperless` | Paperless-Dokumente (`media`, `consume`, `export`) | **Tier 1** + offsite |
 | `data/homes`, `backup/HomeFolders` | Benutzer-Homes | **Tier 1** + offsite |
 | `data/makerlab` | Makerlab-Daten | Tier 2 |

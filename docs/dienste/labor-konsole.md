@@ -19,8 +19,8 @@
 
 Beide Stacks hängen nur im macvlan `vlan80`. Traefik (`.48`) erreicht die Konsole dort, `/internal` ist im
 Router ausgeschlossen. Secrets kommen als Dateien aus OpenBao: `bao-agent` schreibt sie nach `/mnt/fast/secrets/<gruppe>`, jeder
-Container bindet nur seinen Ordner als `/run/secrets` ein ([OpenBao](openbao.md#dateien-fur-die-nas-dienste)). Die alten Werte bleiben bis zum
-Gate E2a in der Arcane-Env. Rückweg bis dahin: den Umstellungs-PR zurücknehmen.
+Container bindet nur seinen Ordner als `/run/secrets` ein ([OpenBao](openbao.md#dateien-fur-die-nas-dienste)). In der
+Arcane-Env steht nur noch `LAB_DOMAIN`.
 Images aus Zot (`localhost:5000/library/labor-*`, Git-SHA-Tag). Forgejo Actions baut sie bei jedem Merge auf `main`
 des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als Robot `ci`).
 

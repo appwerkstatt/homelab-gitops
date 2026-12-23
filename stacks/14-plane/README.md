@@ -53,7 +53,8 @@ install -d /mnt/fast/appdata/plane/uploads  # MinIO läuft als root
 2. **keycloak** neu deployen (Callback `plane.lab/oauth2/callback` am Client `oauth2-proxy`, `KCC_REALM_REV` 17).
 3. Neue **Gitsync-App** anlegen, Anzeigename genau **`plane`**, Pfad `stacks/14-plane/compose.yaml`.
    Der Name ergibt den Projekt-Slug und damit den Container `plane-plane-db-1`, den das Offsite-Backup sichert.
-4. Environment der App: auf dem Mac `scripts/render-env.sh plane` und die Ausgabe einfügen, dann deployen.
+4. Secrets kommen als Dateien aus OpenBao (`bao-sync` holt sie aus 1Password, höchstens 15 min; Gruppen `plane*`).
+   Environment der App: auf dem Mac `scripts/render-env.sh plane` und die Ausgabe einfügen, dann deployen.
    Der erste Start dauert ein bis zwei Minuten (Migrationen); `plane-migrator` steht danach auf *exited (0)*.
 5. **observability** neu deployen (blackbox hängt sich an `edge-plane`), danach **homepage**.
 
@@ -99,7 +100,8 @@ Einrichten (einmalig):
 5. In Keycloak bei allen Plane-Nutzern „Email verified“ prüfen, dann abmelden und „Continue with Gitea“ testen.
 6. Wenn es klappt: God Mode → Authentication → **„Passwort“ aus**. Dann bleibt nur der Keycloak-Login.
    Notfall (Keycloak kaputt): Passwort-Login dort wieder einschalten; Konten, die sich nur per Keycloak angemeldet
-   haben, haben kein Passwort und brauchen „Passwort vergessen“ (SMTP) oder `manage.py changepassword`.
+   haben, haben kein Passwort und brauchen „Passwort vergessen“ (SMTP) oder `manage.py changepassword`
+   ([Handbuch → Plane → Betrieb](../../docs/dienste/plane.md#betrieb)).
 
 **Plane-Updates:** Renovate mergt Plane-Patches automatisch. `scripts/check-plane-patch.sh` (CI-Schritt in
 `validate`) vergleicht die Upstream-Dateien, auf denen der Patch aufbaut (`patches/upstream.sha256`), mit der Version

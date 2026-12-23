@@ -18,6 +18,14 @@ GROUPS = {
     ("20-observability", "alertmanager"): ("alertmanager",
         {"telegram-bot-token", "telegram-chat-id", "n8n-webhook-token", "hc-watchdog-url"}),   # Start-Skript: cd /run/secrets
     ("20-observability", "vm-labor"): ("vm-labor", {"konsole-status-token"}),                  # config/scrape-labor.yml
+    ("14-plane", "plane-migrator"): ("plane", set()),
+    ("14-plane", "plane-api"): ("plane", set()),
+    ("14-plane", "plane-worker"): ("plane", set()),
+    ("14-plane", "plane-beat"): ("plane", set()),
+    ("14-plane", "plane-live"): ("plane-live", set()),
+    ("14-plane", "plane-db"): ("plane-db", set()),
+    ("14-plane", "plane-mq"): ("plane-mq", set()),
+    ("14-plane", "plane-minio"): ("plane-minio", set()),
 }
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
@@ -28,8 +36,7 @@ KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
 EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
 # E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
 PENDING = {
-    "plane", "plane-live", "plane-db", "plane-mq",
-    "plane-minio", "paperless", "paperless-db", "paperless-ai", "garage", "n8n", "n8n-db", "searxng", "oauth2-proxy",
+    "paperless", "paperless-db", "paperless-ai", "garage", "n8n", "n8n-db", "searxng", "oauth2-proxy",
     "keycloak", "keycloak-db", "keycloak-config", "traefik",
 }
 errors = []

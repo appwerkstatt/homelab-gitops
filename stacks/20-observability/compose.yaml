@@ -201,8 +201,8 @@ services:
     restart: unless-stopped
 
   # --- Alerting: vmalert wertet config/alerts.yml gegen VictoriaMetrics aus und schickt an
-  # Alertmanager; der stellt per Telegram zu. Secrets (Bot-Token, Chat-ID) aus 1Password via
-  # Arcane-Env (scripts/render-env.sh observability). ---
+  # Alertmanager; der stellt per Telegram zu. Secrets (Bot-Token, Chat-ID) kommen als
+  # Dateien aus OpenBao (24-openbao, config/secrets.yaml). ---
   vmalert:
     image: victoriametrics/vmalert:v1.158.0@sha256:1c6ba1e3f3e627f8220f5e694ee15882958c0369b14bf2affc0d5058479950f1      # gleiche Linie wie victoriametrics
     command:

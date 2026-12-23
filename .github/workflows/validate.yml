@@ -39,10 +39,10 @@ jobs:
 
       - name: Validate compose stacks (all variables set, warnings fail)
         run: |
-          # Dummy-Env aus .env.example: op://-Referenzen -> Platzhalter, Inline-Kommentare weg.
+          # Env aus .env.example, Inline-Kommentare weg.
           # So prüft compose die echte Interpolation, und jede Warnung (z.B. unbekannte
           # Variable, veraltetes Feld) lässt den Check scheitern statt nur zu loggen.
-          sed -E -e '/^[A-Za-z_][A-Za-z0-9_]*=/!d' -e 's/[[:space:]]+#.*$//' -e 's|=op://.*|=ci-dummy|' .env.example > /tmp/ci.env
+          sed -E -e '/^[A-Za-z_][A-Za-z0-9_]*=/!d' -e 's/[[:space:]]+#.*$//' .env.example > /tmp/ci.env
           fail=0
           for f in stacks/*/compose.yaml; do
             echo "::group::$f"

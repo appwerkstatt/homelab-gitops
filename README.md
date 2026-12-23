@@ -15,7 +15,7 @@ Architektur, alle Dienste, Backup/Restore, Alarme und Runbooks stehen dort.
 1. **Kein Custom-Docker.** Container laufen über die TrueNAS-App-Engine; Arcane verwaltet die Stacks, ohne den Daemon umzukonfigurieren.
 2. **Alles als Code.** Jeder Stack ist ein `stacks/<n>-<name>/compose.yaml`. Was nicht hier steht, existiert nicht.
 3. **Daten getrennt.** Persistente Daten liegen auf eigenen Datasets (`/mnt/fast/appdata/<dienst>`, `/mnt/data/...`), niemals im Repo.
-4. **Secrets in 1Password.** Niemals Klartext-Secrets committen. Das Repo enthält nur die Liste (`.env.example` mit `op://`-Referenzen), die Werte liegen in 1Password.
+4. **Secrets in 1Password.** Niemals Klartext-Secrets committen. Das Repo enthält nur die Liste (`stacks/24-openbao/config/secrets.yaml`), die Werte liegen in 1Password und kommen über OpenBao als Dateien in die Container.
 
 ## Bootstrap-Reihenfolge
 
@@ -83,6 +83,6 @@ Die wichtigsten in Kürze:
 
 ## Secrets
 
-**1Password (Vault `AppsFab`) ist die einzige Quelle der Wahrheit.** `.env.example` listet jede Variable
-(Secrets als `op://`-Referenz, CI prüft das), `scripts/render-env.sh <stack>` erzeugt daraus die Arcane-Env.
+**1Password (Vault `AppsFab`) ist die einzige Quelle der Wahrheit.** OpenBao verteilt die Werte als Dateien,
+`stacks/24-openbao/config/secrets.yaml` listet sie. In der Arcane-Env stehen nur unkritische Variablen (`.env.example`, CI prüft das).
 Ablauf, Datei-Secrets und Secrets, die man nie neu erzeugt: [Handbuch → Secrets](docs/sicherheit/secrets.md).

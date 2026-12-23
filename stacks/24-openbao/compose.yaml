@@ -1,6 +1,6 @@
 # 24-openbao — OpenBao (Vault-Fork) als Secret-Quelle für die Labor-Cluster (External Secrets Operator, ClusterSecretStore "labor").
-# Single-Node, Storage raft, Seal "static" (Schlüssel aus Compose-Secret), Konfiguration und Self-Init in config/config.hcl.
-# Secrets nur aus der Arcane-Env (OPENBAO_*), nie in Git. Spec: Secrets-E1 (6, S2); Betrieb: docs/dienste/openbao.md.
+# Single-Node, Storage raft, Seal "static" (Schlüssel aus Datei in /mnt/fast/secrets/_openbao), Konfiguration und Self-Init in config/config.hcl.
+# Die drei Secrets für den Start liegen in /mnt/fast/secrets/_openbao (scripts/secrets-openbao.sh), nie in Git. Spec: Secrets-E1 (6, S2); Betrieb: docs/dienste/openbao.md.
 #
 # Einmalig auf dem NAS (Benutzer openbao im Image 2.7.4: uid 100, gid 1000):
 #   mkdir -p /mnt/fast/appdata/openbao && chown 100:1000 /mnt/fast/appdata/openbao
@@ -14,9 +14,9 @@ services:
     command: ["server"]
     environment:
       BAO_ADDR: http://127.0.0.1:8200   # für die bao-CLI per docker exec
-    secrets: [unseal-key, oidc-client-secret, backup-secret-id]
     volumes:
       - ./config/config.hcl:/openbao/config/config.hcl:ro
+      - /mnt/fast/secrets/_openbao:/run/secrets:ro   # unseal-key (nie neu erzeugen), oidc-client-secret, backup-secret-id
       # MUSS /openbao/file sein: nur das gibt das Image dem Benutzer openbao (unter /openbao/data: "permission denied" auf vault.db).
       - /mnt/fast/appdata/openbao:/openbao/file
     cap_add: [IPC_LOCK]
@@ -44,7 +44,9 @@ services:
     volumes:
       - ./config:/config:ro
       - /mnt/fast/secrets:/secrets
-    tmpfs: ["/render:mode=0700"]        # Zwischendatei mit allen Werten nur im RAM
+    tmpfs:
+      - /render:mode=0700             # Zwischendatei mit allen Werten nur im RAM
+      - /secrets/_openbao:mode=0000   # verdeckt den Unseal-Schlüssel
     networks: [edge-openbao]
     mem_limit: 128m
     restart: unless-stopped
@@ -67,16 +69,10 @@ services:
       - ./config:/config:ro             # Ordner statt Datei: eine neue secrets.yaml wirkt ohne Neustart
       - /mnt/fast/secrets:/secrets:ro
       - /mnt/fast/appdata/node-exporter/textfile:/metrics
+    tmpfs: ["/secrets/_openbao:mode=0000"]   # verdeckt den Unseal-Schlüssel
     networks: [edge-openbao]
     mem_limit: 384m                     # das 1Password-SDK (WASM) belegt allein beim Start rund 180 MiB
     restart: unless-stopped
-
-# Werte aus der Arcane-Env (scripts/render-env.sh openbao); Compose legt sie als Dateien unter /run/secrets ab.
-# config.hcl liest sie per file:// bzw. eval_source = "file". Nie in Git, Logs oder UI.
-secrets:
-  unseal-key:         {environment: OPENBAO_UNSEAL_KEY}           # openssl rand -hex 32 (64 Hex-Zeichen), nie neu erzeugen
-  oidc-client-secret: {environment: OPENBAO_OIDC_CLIENT_SECRET}   # derselbe Wert wie keycloak-config/openbao-client-secret (Realm-Client openbao)
-  backup-secret-id:   {environment: OPENBAO_BACKUP_SECRET_ID}     # AppRole backup (nur Raft-Snapshot)
 
 networks:
   edge-openbao:

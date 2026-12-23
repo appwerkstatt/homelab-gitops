@@ -39,8 +39,8 @@ wurde von einem Update zerlegt. Daraus folgen vier Regeln.
    angelegt ([Backup-Skripte](nas-backup/README.md)).
 3. **Daten getrennt.** Persistente Daten liegen auf eigenen Datasets (`/mnt/fast/appdata/<dienst>`,
    `/mnt/data/…`), niemals im Repo.
-4. **Secrets in 1Password.** Das Repo enthält nur die Liste der Secrets als `op://`-Referenzen
-   ([`.env.example`](https://github.com/appwerkstatt/homelab-gitops/blob/main/.env.example)).
+4. **Secrets in 1Password.** Das Repo enthält nur die Liste der Secrets
+   ([`secrets.yaml`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/24-openbao/config/secrets.yaml)).
 
 ## Wo was dokumentiert ist
 

@@ -54,7 +54,7 @@ install -d /mnt/fast/appdata/plane/uploads  # MinIO läuft als root
 3. Neue **Gitsync-App** anlegen, Anzeigename genau **`plane`**, Pfad `stacks/14-plane/compose.yaml`.
    Der Name ergibt den Projekt-Slug und damit den Container `plane-plane-db-1`, den das Offsite-Backup sichert.
 4. Secrets kommen als Dateien aus OpenBao (`bao-sync` holt sie aus 1Password, höchstens 15 min; Gruppen `plane*`).
-   Environment der App: auf dem Mac `scripts/render-env.sh plane` und die Ausgabe einfügen, dann deployen.
+   Environment der App: `LAB_DOMAIN`, `TZ` und `PLANE_DB_USER` aus `.env.example`, dann deployen.
    Der erste Start dauert ein bis zwei Minuten (Migrationen); `plane-migrator` steht danach auf *exited (0)*.
 5. **observability** neu deployen (blackbox hängt sich an `edge-plane`), danach **homepage**.
 

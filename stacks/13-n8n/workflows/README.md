@@ -129,7 +129,7 @@ Einrichtung, **vor** dem Merge des zugehörigen PRs, damit Alertmanager nicht in
    Bei einem Update (alten Workflow löschen, neu importieren) das *Header Auth*-Credential im Node
    **Alert-Webhook** erneut prüfen: Passt es nicht zum Token in 1Password, lehnt n8n den Alertmanager mit 403 ab
    und es kommen keine Erklärungen mehr (so geschehen im Dezember 2026, sichtbar im Alertmanager-Log).
-5. Nach dem Merge: `scripts/render-env.sh observability` → Arcane → observability → Environment → **Recreate**.
+5. Neues Token in 1Password: höchstens 17 min auf die Datei warten, dann `observability-alertmanager-1` neu starten.
 
 Testen ohne echten Alert (vom NAS aus, Token einsetzen):
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # env-vars.sh muss auch Variablen finden, die ein Compose-Secret per `environment: VAR` liest
-# (Datei-Secrets aus der Arcane-Env, z. B. 31-labor-konsole). Sonst fehlen sie in render-env.sh
-# und check-env.sh merkt nicht, wenn sie in .env.example fehlen.
+# (Datei-Secrets aus der Arcane-Env). Sonst merkt check-env.sh nicht, wenn sie in .env.example fehlen.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT

@@ -153,8 +153,8 @@ Gegenprobe vom Mac oder einem anderen Gerät: Port 8080 auf der VM-IP in VLAN 40
 
 1. 1Password: im Item `homelab-n8n` das Feld `ai-model-api-key` anlegen (z. B. Anthropic-API-Key,
    passend zu `N8N_INSTANCE_AI_MODEL` in `.env.example`).
-2. `.env.example`: `N8N_INSTANCE_AI_SANDBOX_ENABLED=true` (per PR), dann
-   `scripts/render-env.sh n8n` → Arcane → n8n → Environment → **Recreate**.
+2. `.env.example`: `N8N_INSTANCE_AI_SANDBOX_ENABLED=true` (per PR), dann in Arcane → n8n →
+   Environment ändern → **Recreate**.
 3. In n8n: *Settings → Assistant* einschalten und eine Testfrage stellen, die Code ausführt.
 
 ## Betrieb
@@ -166,6 +166,6 @@ Gegenprobe vom Mac oder einem anderen Gerät: Port 8080 auf der VM-IP in VLAN 40
 - **Zertifikate** (mTLS API ↔ Runner) erneuern sich nicht; die ersten (2026-11-22) gelten bis 2029-02-24. Läuft der Runner nicht mehr an:
   `docker compose down && docker volume rm n8n-sandbox_sandbox-tls && docker compose up -d`.
 - **Schlüssel rotieren:** in 1Password neu erzeugen, neu rendern/kopieren, `docker compose up -d`,
-  danach `render-env.sh n8n` + Recreate in Arcane (der API-Key steht auf beiden Seiten).
+  danach höchstens 17 min auf die Datei aus OpenBao warten und n8n neu starten (der API-Key steht auf beiden Seiten).
 - **Kaputt oder verdächtig?** VM wegwerfen und nach dieser Anleitung neu bauen. Es liegen keine
   Daten darauf.

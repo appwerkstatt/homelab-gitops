@@ -65,8 +65,8 @@ jede Minute neu (`-configCheckInterval=1m` bzw. `-promscrape.configCheckInterval
 
 ## Secrets
 
-Kein Secret im Repo. Jede Variable, die ein `compose.yaml` liest, steht in `.env.example`, Secrets als
-`op://AppsFab/<item>/<feld>`. Die CI prüft das. Ablauf: [Secrets](../sicherheit/secrets.md).
+Kein Secret im Repo und keins in der Arcane-Env. Container lesen Secrets als Dateien unter `/run/secrets`, die Liste steht in
+`stacks/24-openbao/config/secrets.yaml`. Unkritische Variablen stehen in `.env.example`. Die CI prüft beides. Ablauf: [Secrets](../sicherheit/secrets.md).
 
 ## Sprache und Stil
 

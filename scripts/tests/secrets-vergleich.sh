@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # secrets-vergleich.sh mit einem Stub für docker: findet jede Art von Abweichung und gibt nie einen Wert aus.
-# Dazu: die Tabelle deckt genau die Gruppen ab, die secrets-plan.sh noch als PENDING führt.
+# Dazu: die Tabelle deckt alle Gruppen ab, die secrets-plan.sh noch als PENDING führt.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -49,8 +49,11 @@ projects = {}
 import glob
 for f in glob.glob("stacks/*/compose.yaml"):
     c = yaml.safe_load(open(f)); projects[c["name"]] = c
-bad = [f"nicht in der Tabelle: {x}" for x in sorted(want - have)] + [f"nur in der Tabelle: {x}" for x in sorted(have - want)]
-for p, s, kind, key, _ in rows:
+known = {f"{g}/{n}" for g in plan for n in plan[g]}
+bad = [f"nicht in der Tabelle: {x}" for x in sorted(want - have)] + [f"nicht in secrets.yaml: {x}" for x in sorted(have - known)]
+for p, s, kind, key, file in rows:
+    if file not in want:
+        continue   # schon umgestellt
     svc = projects.get(p, {}).get("services", {}).get(s)
     if svc is None:
         bad.append(f"{p}/{s} gibt es nicht")

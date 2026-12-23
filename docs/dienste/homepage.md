@@ -13,7 +13,8 @@ Die Familienseite hat bewusst keine Widgets und keinen Status (keine Tokens, kei
 
 Neue Admin-Kacheln in `config/services.yaml`, Familien-Kacheln in `config-family/services.yaml`. Ruft Homepage einen Host serverseitig ab (siteMonitor, Widget), muss
 der Host als Alias an Traefik im Netz `edge-home` stehen (`00-traefik`). Widget-Tokens kommen aus
-1Password-Item `homelab-homepage` (Grafana-Service-Account, Paperless-Lesekonto).
+1Password-Item `homelab-homepage` und liegen als Dateien aus OpenBao im Container ([OpenBao](openbao.md)). Neu anlegen: Grafana →
+*Administration → Service accounts* → `homepage` (Rolle Viewer) → Token; Paperless → Benutzer `homepage` → Profil → API-Token.
 
 Das Arcane-Widget wurde entfernt, weil Arcane 3.1.1 die API-Pfade des Widgets nicht hat.
 

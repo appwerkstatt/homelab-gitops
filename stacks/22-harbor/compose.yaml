@@ -4,8 +4,8 @@ name: registryzot
 
 services:
   # Zot kann keine Env-Variablen in der Config und das Image ist distroless (keine Shell) ->
-  # das OIDC-Credentials-File einmalig beim Start aus dem Arcane-Env rendern (1Password
-  # bleibt Quelle, s. .env.example ZOT_OIDC_CLIENT_SECRET). $$ = literales $ für Compose.
+  # das OIDC-Credentials-File einmalig beim Start aus der Datei von bao-agent rendern
+  # (24-openbao, config/secrets.yaml). $$ = literales $ für Compose.
   zot-oidc-creds:
     image: busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     command:
@@ -13,11 +13,10 @@ services:
       - -c
       - >-
         umask 022 &&
-        printf '{"clientid":"zot","clientsecret":"%s"}' "$$ZOT_OIDC_CLIENT_SECRET" > /creds/oidc.json &&
-        test -n "$$ZOT_OIDC_CLIENT_SECRET"
-    environment:
-      ZOT_OIDC_CLIENT_SECRET: ${ZOT_OIDC_CLIENT_SECRET}
+        secret=$$(cat /run/secrets/oidc-client-secret) && test -n "$$secret" &&
+        printf '{"clientid":"zot","clientsecret":"%s"}' "$$secret" > /creds/oidc.json
     volumes:
+      - /mnt/fast/secrets/zot:/run/secrets:ro
       - zot-oidc:/creds
     network_mode: none
     restart: "no"

@@ -27,7 +27,13 @@ Ziel: Aus GitHub, 1Password und Backblaze B2 ein funktionierendes NAS machen. Re
 2. `restic-b2.env` aus 1Password nach `/mnt/fast/appdata/_secrets/`, Daten aus B2 holen
    ([Restore aus B2](../backup/restore.md#5-aus-backblaze-b2-restic)): Dumps, Paperless, Homes, Plane-Uploads.
 3. Datei-Secrets aus 1Password zurücklegen (`credentials.json`, `htpasswd`, `wipe-ssh.key`, `jwt/private.pem`).
-4. Arcane und Stacks wie in Fall A, Schritt 3 bis 5.
+4. Arcane und **traefik** wie in Fall A, Schritt 3 und 4. Dann zuerst **openbao**: Dataset `fast/secrets` anlegen, Snapshot
+   aus `dumps/openbao/` einspielen ([Restore](../dienste/openbao.md#backup-und-restore)), danach `scripts/secrets-einrichten.sh`.
+   `bao-agent` schreibt damit alle Secrets der Dienste neu, erst dann die übrigen Stacks (Fall A, Schritt 4 und 5).
+   `bao-sync` startet noch nicht: Sein Image liegt in Zot und muss neu gebaut werden.
+   Ohne Snapshot fehlen die Dateien, und Zot startet nicht ohne `/mnt/fast/secrets/zot/oidc-client-secret`. Dann diese eine
+   Datei von Hand aus 1Password anlegen (`homelab-zot`, ohne Zeilenumbruch, Modus 0444), Zot starten, `bao-sync` bauen;
+   er füllt OpenBao aus 1Password.
 5. **Datenbanken** einspielen, bevor die Apps zum ersten Mal schreiben: Stack starten, App-Container stoppen,
    Dump einspielen, App starten ([Dump-Restore](../backup/restore.md#4-datenbank-aus-einem-dump)).
    Keycloak: ohne Dump legt `--import-realm` den Realm aus dem JSON neu an; Benutzer und Passkeys sind dann neu

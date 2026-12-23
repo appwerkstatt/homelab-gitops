@@ -80,6 +80,7 @@ flowchart LR
 GitHub (dieses Repo)
    └─> Arcane (TrueNAS-App, manuell installiert)
          └─> 00-traefik         (legt die Netze edge-<stack> an, TLS via DNS-01)
+             24-openbao         (schreibt die Secrets der Dienste nach /mnt/fast/secrets)
                └─> 01-forgejo + 02-keycloak   (Identität)
                      └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku
                          20-observability · 21-garage · 22-harbor (Zot) · 23-registry-cache
@@ -87,5 +88,7 @@ GitHub (dieses Repo)
 ```
 
 Traefik muss vor jedem anderen Stack laufen, weil es die externen Netze `edge-<stack>` anlegt.
+Die Dienste lesen ihre Secrets als Dateien aus `/mnt/fast/secrets`. Liegen die Dateien da, ist die Reihenfolge zu
+24-openbao egal; fehlen sie (Neuaufbau), startet ein Dienst erst, wenn `bao-agent` sie geschrieben hat.
 Keycloak muss laufen, bevor Dienste mit SSO starten. Der vollständige Ablauf für einen Neuaufbau steht unter
 [Neuaufbau (DR)](../betrieb/neuaufbau.md).

@@ -1,7 +1,7 @@
 # 23-registry-cache — Pull-Through-Caches im proxy-Modus von registry:3: Docker Hub (docker.io), ghcr.io, quay.io und
 # registry.k8s.io, je eine Instanz mit eigenem Traefik-Host (eine Instanz kann nur eine Quelle, Spike 2026-06).
-# SEPARAT von der privaten Registry (registryzot) — niemals mischen. Auth nur fuer Docker Hub via Arcane-ENV
-# (DOCKERHUB_USERNAME/DOCKERHUB_TOKEN), NICHT in Git; ghcr/quay/k8s ziehen anonym (nur oeffentliche Images).
+# SEPARAT von der privaten Registry (registryzot) — niemals mischen. Auth nur fuer Docker Hub, als Dateien aus OpenBao
+# (24-openbao, config/secrets.yaml), NICHT in Git; ghcr/quay/k8s ziehen anonym (nur oeffentliche Images).
 # Arcane-App ebenfalls "registry-cache" benennen (Slug ueberschreibt name:, s. README Konventionen).
 # Nutzer: Labor-Pis (containerd hosts.toml im Profil k0s von labor-katalog), Mac/NAS-Daemon nur docker.io.
 name: registry-cache
@@ -9,10 +9,18 @@ name: registry-cache
 services:
   dockerhub:
     image: registry:3.1.4@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a                      # Distribution registry, proxy/pull-through
+    # Die Registry liest den Docker-Hub-Login nur aus der Env oder der Config: beim Start aus den Dateien setzen. Fehlt eine
+    # oder ist sie leer, startet der Container nicht (sonst liefe er still ohne Login, mit dem kleineren Pull-Limit).
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        REGISTRY_PROXY_USERNAME=$$(cat /run/secrets/dockerhub-username);
+        REGISTRY_PROXY_PASSWORD=$$(cat /run/secrets/dockerhub-token);
+        test -n "$$REGISTRY_PROXY_USERNAME"; test -n "$$REGISTRY_PROXY_PASSWORD";
+        export REGISTRY_PROXY_USERNAME REGISTRY_PROXY_PASSWORD;
+        exec /entrypoint.sh /etc/distribution/config.yml
     environment:
       REGISTRY_PROXY_REMOTEURL: https://registry-1.docker.io
-      REGISTRY_PROXY_USERNAME: ${DOCKERHUB_USERNAME}   # aus Arcane-ENV
-      REGISTRY_PROXY_PASSWORD: ${DOCKERHUB_TOKEN}      # Docker-Hub Access-Token, aus Arcane-ENV
       # Cache-TTL = registry:2-Default 168h (7 Tage). REGISTRY_PROXY_TTL wird von 2.8.3 als ENV
       # IGNORIERT (live: "unrecognized environment variable") -> fuer abweichende TTL ein
       # config.yml mit proxy.ttl mounten. Default passt, daher kein Override.
@@ -21,6 +29,7 @@ services:
       - "127.0.0.1:5001:5000"                  # NAS-lokal + Docker-Daemon-Mirror; 5000 ist registryzot
     volumes:
       - /mnt/data/registry-cache:/var/lib/registry     # Cache-Blobs -> data-Pool
+      - /mnt/fast/secrets/registry-cache:/run/secrets:ro
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge-mirror

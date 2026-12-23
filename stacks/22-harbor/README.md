@@ -61,9 +61,8 @@ Passwort-Formulars. Rechte kommen aus den Keycloak-Gruppen (Claim `groups`):
 
 - Keycloak-Client `zot` (Realm-JSON, kcc), Redirect `https://registry.lab.appsfab.org/zot/auth/callback/oidc`,
   Post-Logout `https://registry.lab.appsfab.org/login` (#127). Issuer `https://auth.appsfab.org/realms/AppsFab`.
-- Secret: 1Password `homelab-zot` / Feld `oidc-client-secret` → Env `ZOT_OIDC_CLIENT_SECRET`
-  in **beiden** Arcane-Stacks (`keycloak` UND `registryzot`). Der One-Shot `zot-oidc-creds`
-  rendert daraus `/etc/zot/oidc/oidc.json` (Zot kann keine Env-Variablen in der Config).
+- Secret: 1Password `homelab-zot` / Feld `oidc-client-secret` → über OpenBao als Datei im Container (Gruppe `zot`), für `keycloak` noch als
+  Env `ZOT_OIDC_CLIENT_SECRET`. Der One-Shot `zot-oidc-creds` rendert daraus `/etc/zot/oidc/oidc.json` (Zot kann keine Env-Variablen in der Config).
 - Server-seitige OIDC-Calls laufen über den Traefik-Netz-Alias `auth.appsfab.org` (kein Hairpin, kein Umweg übers Internet).
 - CLI/CI (docker, k3s, Arcane) bleiben bei htpasswd (`ci`, `pull`). Persönliche CLI-Zugänge:
   nach dem OIDC-Login in der UI einen API-Key erzeugen (`apikey: true`) und mit
@@ -72,8 +71,8 @@ Passwort-Formulars. Rechte kommen aus den Keycloak-Gruppen (Claim `groups`):
 Rollout-Reihenfolge für einen Neuaufbau (sonst setzt kcc das Secret leer bzw. `zot-oidc-creds` bricht ab):
 
 1. `openssl rand -base64 32 | tr -d '/+=' ` → 1Password `homelab-zot`, Feld `oidc-client-secret`.
-2. `ZOT_OIDC_CLIENT_SECRET` in Arcane → `keycloak` → Environment und → `registryzot` → Environment
-   setzen (`scripts/render-env.sh keycloak` / `scripts/render-env.sh harbor`).
+2. `ZOT_OIDC_CLIENT_SECRET` in Arcane → `keycloak` → Environment setzen (`scripts/render-env.sh keycloak`).
+   Die Datei für Zot kommt von allein (`bao-sync`, höchstens 15 min).
 3. Deploy keycloak (kcc legt Client `zot` an) und registryzot.
 4. Test: UI → „Sign in with Keycloak“ → Repos sichtbar; `curl -u pull:… …/v2/_catalog` weiterhin 200.
 

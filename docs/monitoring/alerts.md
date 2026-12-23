@@ -99,6 +99,8 @@ die Meldung beginnt mit `[cluster]`.
 | `LaborWorkloadUnvollstaendig` | Deployment/StatefulSet/DaemonSet seit 20 min mit fehlenden Replikas |
 | `LaborPVCFast` | PVC über 85 % belegt, 15 min |
 | `LaborBackupAlt` | letztes CNPG-Backup älter als 36 h (erst nach dem ersten Backup) |
+| `LaborRestoreTestFehlgeschlagen` | letzter RestoreTest ist fehlgeschlagen; bleibt bis zum nächsten erfolgreichen Lauf |
+| `LaborRestoreTestAusgeblieben` | täglicher RestoreTest (`…-daily`) lief seit über 26 h nicht |
 | `LaborTelemetrieStumm` | Konsole sagt „alarmbereit“, aber seit 15 min keine Node-Metriken aus dem Cluster |
 | `LaborKonsoleStumm` | vm-labor erreicht `/metrics` der Konsole nicht (Label `cluster: konsole`) |
 | `LaborGatewayOperatorAus` | `cilium-operator` hat beim Start die Gateway API nicht gefunden (Log, Loki-Ruler). Neue und geänderte Routen wirken nicht, bestehende laufen weiter. `kubectl -n kube-system rollout restart deploy/cilium-operator`. Die Entwarnung kommt nach 6 h von selbst und belegt keine Reparatur |

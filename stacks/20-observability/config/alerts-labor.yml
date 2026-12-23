@@ -70,6 +70,27 @@ groups:
         annotations:
           summary: "[{{ $labels.cluster }}] letztes Postgres-Backup in {{ $labels.namespace }} ist {{ $value | humanizeDuration }} alt"
 
+      # RestoreTest: Status-Metriken aus kube-state-metrics (Baustein monitoring). Bleibt aktiv bis zum nächsten
+      # erfolgreichen Lauf. Vor dem ersten Lauf steht der Status auf Unknown, das alarmiert nicht.
+      - alert: LaborRestoreTestFehlgeschlagen
+        expr: max by (cluster, aufbau, namespace, name) (labor_restoretest_last_run_status{status="False"}) == 1
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] RestoreTest {{ $labels.namespace }}/{{ $labels.name }} ist fehlgeschlagen"
+
+      # Nur tägliche Tests (Name endet auf -daily). Ohne einen einzigen Lauf zählt die Zeit seit dem Anlegen.
+      - alert: LaborRestoreTestAusgeblieben
+        expr: >-
+          time() - (
+            max by (cluster, aufbau, namespace, name) (labor_restoretest_last_run_finished_timestamp_seconds{name=~".+-daily"})
+            or max by (cluster, aufbau, namespace, name) (labor_restoretest_created_timestamp_seconds{name=~".+-daily"})
+          ) > 26*3600
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "[{{ $labels.cluster }}] RestoreTest {{ $labels.namespace }}/{{ $labels.name }} lief seit {{ $value | humanizeDuration }} nicht"
+
       - alert: LaborTelemetrieStumm
         expr: >-
           max by (cluster, aufbau) (labor_cluster_alarmbereit{aufbau!=""})

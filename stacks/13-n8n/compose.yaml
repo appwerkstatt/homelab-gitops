@@ -15,9 +15,10 @@ services:
     environment:
       POSTGRES_DB: n8n
       POSTGRES_USER: ${N8N_DB_USER}
-      POSTGRES_PASSWORD: ${N8N_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password   # Dateien von bao-agent (24-openbao, config/secrets.yaml)
     volumes:
       - /mnt/fast/appdata/n8n/db:/var/lib/postgresql/data
+      - /mnt/fast/secrets/n8n-db:/run/secrets:ro
     networks: [n8n-internal]
     mem_limit: 512m
     healthcheck:
@@ -29,6 +30,14 @@ services:
 
   n8n:
     image: n8nio/n8n:3.7.4@sha256:4081c664e5529bf7c67ef82a95c843a3d2ab7e338f710e8ce6c69d4719e0105c               # = Tag "stable" (27.11.2026); Updates prüft scripts/check-n8n-sso-hook.sh (CI)
+    # n8n liest seine Secrets selbst aus Dateien (*_FILE), nur den Hash für hooks/keycloak-sso.js nicht: der Hook sieht nur die Env.
+    # Fehlt eine Datei oder ist sie leer, startet n8n nicht.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        test -s /run/secrets/db-password; test -s /run/secrets/encryption-key; test -s /run/secrets/sandbox-api-key;
+        N8N_SSO_SECRET_SHA256=$$(cat /run/secrets/sso-secret-sha256); test -n "$$N8N_SSO_SECRET_SHA256"; export N8N_SSO_SECRET_SHA256;
+        exec tini -- /docker-entrypoint.sh
     environment:
       # --- URLs: Editor unter n8n.lab (nur LAN), Webhook-URLs öffentlich ---
       N8N_HOST: n8n.${LAB_DOMAIN}
@@ -48,10 +57,10 @@ services:
       DB_POSTGRESDB_PORT: "5432"
       DB_POSTGRESDB_DATABASE: n8n
       DB_POSTGRESDB_USER: ${N8N_DB_USER}
-      DB_POSTGRESDB_PASSWORD: ${N8N_DB_PASSWORD}
+      DB_POSTGRESDB_PASSWORD_FILE: /run/secrets/db-password
       # Verschlüsselt alle gespeicherten Credentials. Geht der Key verloren, sind sie unlesbar
       # -> NUR aus 1Password setzen, nie neu erzeugen, solange die DB existiert.
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_ENCRYPTION_KEY_FILE: /run/secrets/encryption-key
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
       # --- Executions aufräumen (sonst wächst die DB unbegrenzt) ---
       EXECUTIONS_DATA_PRUNE: "true"
@@ -78,16 +87,16 @@ services:
       N8N_INSTANCE_AI_SANDBOX_PROVIDER: n8n-sandbox
       N8N_INSTANCE_AI_SANDBOX_API_URL: ${N8N_SANDBOX_SERVICE_URL}
       N8N_SANDBOX_SERVICE_URL: ${N8N_SANDBOX_SERVICE_URL}
-      N8N_SANDBOX_SERVICE_API_KEY: ${N8N_SANDBOX_SERVICE_API_KEY}
+      N8N_SANDBOX_SERVICE_API_KEY_FILE: /run/secrets/sandbox-api-key
       # Websuche für den Assistenten: eigene SearXNG-Instanz (Dienst unten), kein API-Key nötig.
       N8N_INSTANCE_AI_SEARXNG_URL: http://searxng:8080
       # --- Keycloak-Login ohne zweiten n8n-Login (hooks/keycloak-sso.js, docs/dienste/n8n.md) ---
-      # Nur der SHA-256 des Secrets; den Klartext setzt Traefik (Middleware n8n-sso-secret unten).
+      # N8N_SSO_SECRET_SHA256 (nur der Hash) setzt der Start-Befehl oben; den Klartext setzt Traefik (Middleware n8n-sso-secret unten).
       EXTERNAL_HOOK_FILES: /opt/n8n-hooks/keycloak-sso.js
-      N8N_SSO_SECRET_SHA256: ${N8N_SSO_SECRET_SHA256}
     volumes:
       - /mnt/fast/appdata/n8n/data:/home/node/.n8n    # Config, Binärdaten, Community-Nodes
       - ./hooks:/opt/n8n-hooks:ro
+      - /mnt/fast/secrets/n8n:/run/secrets:ro
     depends_on:
       n8n-db:
         condition: service_healthy
@@ -141,11 +150,16 @@ services:
   # fragt selbst Google/Bing/DuckDuckGo & Co. ab. JSON-Ausgabe ist in searxng-settings.yml eingeschaltet.
   searxng:
     image: searxng/searxng:2026.12.12-01a122555@sha256:90a1434f9681b174675c183054238a37c55da9dac86bd4b0cec14045093eac4b
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        SEARXNG_SECRET=$$(cat /run/secrets/secret); test -n "$$SEARXNG_SECRET"; export SEARXNG_SECRET;
+        exec /usr/local/searxng/entrypoint.sh
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET}
       SEARXNG_BASE_URL: http://searxng:8080/
     volumes:
       - ./searxng-settings.yml:/etc/searxng/settings.yml:ro
+      - /mnt/fast/secrets/searxng:/run/secrets:ro
     networks: [n8n-internal]
     mem_limit: 512m
     restart: unless-stopped

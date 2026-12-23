@@ -78,6 +78,9 @@ flowchart LR
 - **`bao-agent`** schreibt je Wert eine Datei, nur bei Änderung und atomar (`config/verteilen.sh`). Die Dateien bleiben liegen: Nach einem Neustart des NAS starten die Dienste
   auch ohne OpenBao.
 - Ein Container bindet nur den Ordner seiner Gruppe ein, z. B. `/mnt/fast/secrets/labor-boot:/run/secrets:ro`.
+- **Übergang E2c:** `secrets.yaml` enthält schon alle Werte der übrigen Stacks, viele Dienste lesen sie aber noch aus der
+  Arcane-Env. Ändert sich ein solcher Wert, muss er bis zur Umstellung auch dort geändert werden. Ob beide gleich sind, zeigt
+  `ssh root@<nas> 'bash -s' < scripts/secrets-vergleich.sh` (nur Namen, nie Werte).
 - **Werte, die ein Dienst nur beim Start liest, wirken erst nach seinem Neustart.** Das sind die meisten.
 - Ein entfernter Eintrag bleibt als Datei und in OpenBao stehen und wird von Hand gelöscht: erst in OpenBao, dann die Datei.
   Einzelner Wert: in der UI eine neue Version ohne diesen Schlüssel anlegen. Ganze Gruppe: *Delete metadata and all

@@ -19,6 +19,12 @@ Valkey, RabbitMQ, MinIO-Fork für Anhänge. Traefik routet die Pfade direkt (`/a
 
 - Die Arcane-App muss `plane` heißen; das Backup sucht den Container `plane-plane-db-1`.
 - Renovate hebt alle `makeplane/*`-Images gemeinsam; Migrationen laufen automatisch beim Deploy.
+- Die Secrets setzt erst der Start-Befehl aus den Dateien von [OpenBao](openbao.md). `docker exec` sieht sie nicht, für
+  `manage.py` deshalb selbst setzen:
+  ```bash
+  docker exec -it plane-plane-api-1 sh -ec 'export SECRET_KEY=$(cat /run/secrets/secret-key) \
+    POSTGRES_PASSWORD=$(cat /run/secrets/db-password); exec python manage.py changepassword <e-mail>'
+  ```
 - Anhänge mit Dateitypen außerhalb der Plane-Liste (z. B. HEIC) lehnt Plane mit 400 ab.
 - Die Plane-API (`/api/v1/`) liegt hinter SSO; für n8n bräuchte es einen eigenen Router oder n8n in `edge-plane`.
 

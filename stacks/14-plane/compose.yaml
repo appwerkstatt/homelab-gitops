@@ -23,30 +23,40 @@ x-plane-env: &plane-env
   NUM_PROXIES: "1"                      # genau Traefik davor -> X-Forwarded-For für das Rate-Limit
   GUNICORN_WORKERS: "1"
   FILE_SIZE_LIMIT: "10485760"           # 10 MB pro Anhang
-  SECRET_KEY: ${PLANE_SECRET_KEY}
-  LIVE_SERVER_SECRET_KEY: ${PLANE_LIVE_SECRET_KEY}
   # --- Postgres (ohne DATABASE_URL baut Plane die Verbindung aus diesen Variablen; Passwort braucht kein URL-Escaping) ---
   POSTGRES_HOST: plane-db
   POSTGRES_PORT: "5432"
   POSTGRES_DB: plane
   POSTGRES_USER: ${PLANE_DB_USER}
-  POSTGRES_PASSWORD: ${PLANE_DB_PASSWORD}
   # --- Cache + Queue ---
   REDIS_URL: redis://plane-redis:6379/
   RABBITMQ_HOST: plane-mq
   RABBITMQ_PORT: "5672"
   RABBITMQ_USER: plane
-  RABBITMQ_PASSWORD: ${PLANE_MQ_PASSWORD}
   RABBITMQ_VHOST: plane
   # --- Anhänge: stack-eigenes MinIO (Silo-Fork wie upstream), Bucket legt die API beim Start an ---
   USE_MINIO: "1"
   MINIO_ENDPOINT_SSL: "1"               # signierte Upload-/Download-URLs als https://plane.lab/uploads/...
   AWS_REGION: ""
-  AWS_ACCESS_KEY_ID: ${PLANE_S3_ACCESS_KEY}
-  AWS_SECRET_ACCESS_KEY: ${PLANE_S3_SECRET_KEY}
   AWS_S3_ENDPOINT_URL: http://plane-minio:9000
   AWS_S3_BUCKET_NAME: uploads
   TZ: ${TZ}
+
+# Secrets kommen als Dateien aus OpenBao (24-openbao, config/secrets.yaml). Plane liest sie nur aus der Env: beim Start aus den
+# Dateien setzen, dann das eigentliche Kommando. Fehlt eine Datei oder ist sie leer, startet der Container nicht.
+x-plane-start: &plane-start
+  - /bin/sh
+  - -ec
+  - |
+    SECRET_KEY=$$(cat /run/secrets/secret-key); test -n "$$SECRET_KEY"
+    LIVE_SERVER_SECRET_KEY=$$(cat /run/secrets/live-secret-key); test -n "$$LIVE_SERVER_SECRET_KEY"
+    POSTGRES_PASSWORD=$$(cat /run/secrets/db-password); test -n "$$POSTGRES_PASSWORD"
+    RABBITMQ_PASSWORD=$$(cat /run/secrets/mq-password); test -n "$$RABBITMQ_PASSWORD"
+    AWS_ACCESS_KEY_ID=$$(cat /run/secrets/s3-access-key); test -n "$$AWS_ACCESS_KEY_ID"
+    AWS_SECRET_ACCESS_KEY=$$(cat /run/secrets/s3-secret-key); test -n "$$AWS_SECRET_ACCESS_KEY"
+    export SECRET_KEY LIVE_SERVER_SECRET_KEY POSTGRES_PASSWORD RABBITMQ_PASSWORD AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+    exec "$$@"
+  - sh
 
 services:
   plane-db:
@@ -54,10 +64,11 @@ services:
     environment:
       POSTGRES_DB: plane
       POSTGRES_USER: ${PLANE_DB_USER}
-      POSTGRES_PASSWORD: ${PLANE_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
     command: postgres -c max_connections=200
     volumes:
       - /mnt/fast/appdata/plane/db:/var/lib/postgresql/data
+      - /mnt/fast/secrets/plane-db:/run/secrets:ro
     networks: [plane-internal]
     mem_limit: 512m
     healthcheck:
@@ -77,25 +88,36 @@ services:
   plane-mq:
     image: rabbitmq:3.13.7-alpine@sha256:d7af1c87c5f1eda13fcfca06db452bf3aeab6619fc3358b68535c0c02c4e52bc         # Linie wie upstream; 4.x erst, wenn Plane es offiziell nutzt
     hostname: plane-mq                    # RabbitMQ legt die Daten unter dem Knotennamen ab -> fester Hostname
+    # Das Image kennt kein RABBITMQ_DEFAULT_PASS_FILE mehr.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        RABBITMQ_DEFAULT_PASS=$$(cat /run/secrets/mq-password); test -n "$$RABBITMQ_DEFAULT_PASS"; export RABBITMQ_DEFAULT_PASS;
+        exec docker-entrypoint.sh rabbitmq-server
     environment:
       RABBITMQ_DEFAULT_USER: plane
-      RABBITMQ_DEFAULT_PASS: ${PLANE_MQ_PASSWORD}
       RABBITMQ_DEFAULT_VHOST: plane
     volumes:
       - mq-data:/var/lib/rabbitmq         # nur Warteschlangen, nichts Sicherungswürdiges
+      - /mnt/fast/secrets/plane-mq:/run/secrets:ro
     networks: [plane-internal]
     mem_limit: 256m
     restart: unless-stopped
 
   plane-minio:
     image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f   # MinIO-Fork, den das offizielle Plane-Compose nutzt
-    command: server /export
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        MINIO_ROOT_USER=$$(cat /run/secrets/s3-access-key); test -n "$$MINIO_ROOT_USER";
+        MINIO_ROOT_PASSWORD=$$(cat /run/secrets/s3-secret-key); test -n "$$MINIO_ROOT_PASSWORD";
+        export MINIO_ROOT_USER MINIO_ROOT_PASSWORD;
+        exec /usr/bin/docker-entrypoint.sh server /export
     environment:
-      MINIO_ROOT_USER: ${PLANE_S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${PLANE_S3_SECRET_KEY}
       MINIO_BROWSER: "off"                # keine Konsole, nur die S3-API für Plane
     volumes:
       - /mnt/fast/appdata/plane/uploads:/export
+      - /mnt/fast/secrets/plane-minio:/run/secrets:ro
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge-plane
@@ -112,8 +134,11 @@ services:
   # Einmaliger Job pro Deploy: Django-Migrationen. api/worker warten selbst darauf (wait_for_migrations).
   plane-migrator:
     image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+    entrypoint: *plane-start
     command: ./bin/docker-entrypoint-migrator.sh
     environment: *plane-env
+    volumes:
+      - /mnt/fast/secrets/plane:/run/secrets:ro
     depends_on:
       plane-db:
         condition: service_healthy
@@ -123,6 +148,7 @@ services:
 
   plane-api:
     image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+    entrypoint: *plane-start
     command: ./bin/docker-entrypoint-api.sh
     environment: *plane-env
     depends_on:
@@ -146,6 +172,7 @@ services:
     # CI (scripts/check-plane-patch.sh) meldet, wenn ein Plane-Update die zugrunde liegenden Dateien ändert.
     volumes:
       - ./patches/gitea.py:/code/plane/authentication/provider/oauth/gitea.py:ro
+      - /mnt/fast/secrets/plane:/run/secrets:ro
     # edge-plane: Traefik-Router + serverseitiger Token-/Userinfo-Abruf bei Keycloak (auth.appsfab.org über Traefik-Alias, s. 00-traefik)
     networks: [edge-plane, plane-internal]
     mem_limit: 768m
@@ -154,8 +181,11 @@ services:
   plane-worker:
     image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
     # = bin/docker-entrypoint-worker.sh, aber mit 2 statt "Anzahl CPU-Threads" Prozessen (RAM)
+    entrypoint: *plane-start
     command: ["sh", "-c", "python manage.py wait_for_db && python manage.py wait_for_migrations && exec celery -A plane worker -l info --concurrency=2"]
     environment: *plane-env
+    volumes:
+      - /mnt/fast/secrets/plane:/run/secrets:ro
     depends_on:
       plane-db:
         condition: service_healthy
@@ -169,8 +199,11 @@ services:
 
   plane-beat:
     image: makeplane/plane-backend:v1.5.2@sha256:586d9c2214a3c1311c5c28cc306ff54316bcac7c17d058540d03c832d906b616
+    entrypoint: *plane-start
     command: ./bin/docker-entrypoint-beat.sh
     environment: *plane-env
+    volumes:
+      - /mnt/fast/secrets/plane:/run/secrets:ro
     depends_on:
       plane-db:
         condition: service_healthy
@@ -183,11 +216,17 @@ services:
   # Echtzeit-Zusammenarbeit im Editor (Seiten, Beschreibungen) per WebSocket unter /live/
   plane-live:
     image: makeplane/plane-live:v1.5.2@sha256:a16309812284233a4cd200d0a68ae693427369ec8207fda9fe58be5dc064cd54
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        LIVE_SERVER_SECRET_KEY=$$(cat /run/secrets/live-secret-key); test -n "$$LIVE_SERVER_SECRET_KEY"; export LIVE_SERVER_SECRET_KEY;
+        exec docker-entrypoint.sh node apps/live
     environment:
       API_BASE_URL: http://plane-api:8000
       CORS_ALLOWED_ORIGINS: https://plane.${LAB_DOMAIN}
-      LIVE_SERVER_SECRET_KEY: ${PLANE_LIVE_SECRET_KEY}
       REDIS_URL: redis://plane-redis:6379/
+    volumes:
+      - /mnt/fast/secrets/plane-live:/run/secrets:ro
     depends_on:
       plane-api:
         condition: service_started

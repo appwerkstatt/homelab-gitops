@@ -41,7 +41,7 @@ des Code-Repos (`.forgejo/workflows/images.yml`, Runner-Label `docker`, Push als
    docker run --rm -u 10001 -v /mnt/fast/appdata/labor-konsole:/data --entrypoint konsole \
      localhost:5000/library/labor-konsole:<tag> import-inventory -db /data/konsole.db -actor user:christian /data/inventory.yaml
    ```
-4. Arcane: **traefik** und **keycloak** deployen (Env von keycloak neu rendern), dann Gitsync-Apps
+4. Arcane: **traefik** und **keycloak** deployen, dann Gitsync-Apps
    **labor-konsole** und **labor-boot** anlegen, Env nur `LAB_DOMAIN`. Vorher müssen die Dateien unter `/mnt/fast/secrets/{labor-konsole,katalog-sync,labor-boot}`
    liegen, sonst legt Docker leere Ordner an und die Konsole startet nicht.
    Vorher den M0-Stack `m0-netboot` stoppen, er belegt `.49`.

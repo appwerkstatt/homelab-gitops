@@ -42,7 +42,7 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 
 | # | Punkt | Schwere | Status |
 |---|-------|:-------:|--------|
-| A | **Realm-Client-Secrets** (`*_OIDC_CLIENT_SECRET`) | 🟡 | **beim Deploy**: einmalig erzeugen, in der Arcane-Env setzen; `keycloak-config-cli` substituiert sie in den Realm (`$(env:...)`). Einmal-Migration: `stacks/02-keycloak/RECONCILE.md` |
+| A | **Realm-Client-Secrets** (`*_OIDC_CLIENT_SECRET`) | 🟡 | in 1Password erzeugen; `keycloak-config-cli` liest sie als Dateien aus OpenBao und substituiert sie in den Realm (`$(env:...)`). Einmal-Migration: `stacks/02-keycloak/RECONCILE.md` |
 | B | **Laufzeit-Semantik** (oauth2-proxy-Group-Claim, Grafana-JMESPath, Flow-IDs) | 🟡 | **beim ersten Deploy verifizieren** — YAML/Logik stimmt, finale Bestätigung nur am laufenden System |
 | C | ~~Loki↔Garage intern über `http`~~ | – | entfallen: Loki speichert auf dem Dateisystem (`fast/appdata/loki`, Retention per Compactor), nicht in Garage |
 | D | democratic-csi `allowInsecure: true` (selbstsigniertes TrueNAS-Cert) | 🟢 | akzeptiert intern; optional interne CA + Pinning |

@@ -28,5 +28,5 @@ Einrichtung und Rollback: [README](https://github.com/appwerkstatt/homelab-gitop
 
 ## Stolperfallen
 
-- Das Client-Secret liest Zot als Datei aus OpenBao (Gruppe `zot`), Keycloak noch als `ZOT_OIDC_CLIENT_SECRET` aus der Arcane-Env.
+- Das Client-Secret lesen Zot (Gruppe `zot`) und Keycloak (Gruppe `keycloak-config`) als Datei aus OpenBao, beide aus demselben 1Password-Feld.
 - Zot liest das htpasswd nur beim Start.

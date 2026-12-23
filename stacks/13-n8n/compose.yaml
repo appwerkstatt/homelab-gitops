@@ -91,7 +91,7 @@ services:
       # Websuche für den Assistenten: eigene SearXNG-Instanz (Dienst unten), kein API-Key nötig.
       N8N_INSTANCE_AI_SEARXNG_URL: http://searxng:8080
       # --- Keycloak-Login ohne zweiten n8n-Login (hooks/keycloak-sso.js, docs/dienste/n8n.md) ---
-      # N8N_SSO_SECRET_SHA256 (nur der Hash) setzt der Start-Befehl oben; den Klartext setzt Traefik (Middleware n8n-sso-secret unten).
+      # N8N_SSO_SECRET_SHA256 (nur der Hash) setzt der Start-Befehl oben; den Klartext setzt Traefik (Middleware n8n-sso-secret@file).
       EXTERNAL_HOOK_FILES: /opt/n8n-hooks/keycloak-sso.js
     volumes:
       - /mnt/fast/appdata/n8n/data:/home/node/.n8n    # Config, Binärdaten, Community-Nodes
@@ -112,10 +112,10 @@ services:
       - traefik.http.routers.n8n.rule=Host(`n8n.${LAB_DOMAIN}`)
       - traefik.http.routers.n8n.entrypoints=websecure
       - traefik.http.routers.n8n.tls.certresolver=le
-      - traefik.http.routers.n8n.middlewares=sso-devs@docker,n8n-sso-secret
+      - traefik.http.routers.n8n.middlewares=sso-devs@docker,n8n-sso-secret@file
       # Beweis für den Hook, dass die Anfrage über diesen Router (also durch sso-devs) kam. Überschreibt
-      # einen vom Browser mitgeschickten Wert. Klartext nur hier, n8n kennt nur den Hash.
-      - traefik.http.middlewares.n8n-sso-secret.headers.customrequestheaders.X-N8n-Sso-Secret=${N8N_SSO_SECRET}
+      # einen vom Browser mitgeschickten Wert. Die Middleware liest Traefik aus einer Datei von bao-agent (24-openbao, config/agent.hcl);
+      # fehlt sie, antwortet der Router mit 404. n8n kennt nur den Hash.
       # Webhook-Router ohne SSO: beide Header entfernen (leerer Wert = löschen), damit von außen nichts ankommt
       - traefik.http.middlewares.n8n-strip-sso.headers.customrequestheaders.X-N8n-Sso-Secret=
       - traefik.http.middlewares.n8n-strip-sso.headers.customrequestheaders.X-Auth-Request-Email=

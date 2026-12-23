@@ -3,7 +3,7 @@
 //
 // Ablauf: Traefik lässt den Editor nur nach Keycloak-Login durch (sso-devs@docker, oauth2-proxy) und gibt
 // die bestätigte E-Mail als X-Auth-Request-Email weiter. Zusätzlich setzt Traefik NUR auf dem Editor-Router
-// den geheimen Header X-N8n-Sso-Secret (Middleware n8n-sso-secret in compose.yaml). Lädt der Editor
+// den geheimen Header X-N8n-Sso-Secret (Middleware n8n-sso-secret@file). Lädt der Editor
 // GET /rest/login (fragt "wer bin ich?"), stellt dieser Hook für den SCHON VORHANDENEN n8n-Benutzer mit
 // dieser E-Mail das normale n8n-Session-Cookie aus. Konten legt er nicht an, Rollen ändert er nicht.
 //

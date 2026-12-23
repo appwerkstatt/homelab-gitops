@@ -61,8 +61,8 @@ sequenceDiagram
    s=$(openssl rand -hex 32); printf '%s\n' "$s"; printf %s "$s" | sha256sum | cut -d' ' -f1
    ```
    Erste Zeile → Feld `sso-secret`, zweite → `sso-secret-sha256`.
-2. `scripts/render-env.sh n8n` in Arcane → n8n → Environment einfügen (`N8N_SSO_SECRET`), Stack neu deployen. Den Hash bekommt n8n als Datei aus [OpenBao](openbao.md),
-   höchstens 15 min nach 1Password; erst danach deployen.
+2. Traefik (Middleware) und n8n (Hash) bekommen die Werte als Dateien aus [OpenBao](openbao.md), höchstens 17 min nach
+   1Password. Traefik lädt seine Datei selbst neu, n8n danach neu starten. Bei einem Wechsel klappt der Login dazwischen kurz nicht.
 3. Im n8n-Log steht `keycloak-sso: aktiv`. Die E-Mail jedes n8n-Kontos muss der Keycloak-E-Mail entsprechen
    (n8n → *Settings → Personal*), und in Keycloak muss „Email verified“ an sein.
 

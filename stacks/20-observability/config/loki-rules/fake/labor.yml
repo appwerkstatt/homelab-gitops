@@ -1,0 +1,24 @@
+# LogQL-Alarme der Labor-Cluster, für alles, was dort keine Metrik zeigt (Metriken: config/alerts-labor.yml).
+# Label quelle=labor von Hand: vmalert-labor setzt es per -external.label, der Loki-Ruler nicht. Ohne das Label
+# greifen weder der Labor-Ast im Alertmanager noch die Ruhe der Konsole (LaborRuhig, gleiches cluster).
+groups:
+  - name: labor
+    interval: 1m
+    rules:
+      - alert: LaborGatewayOperatorAus
+        # Ist der API-Server beim Start des cilium-operator kurz weg (etwa beim Neustart von pi5d1), hält Cilium die
+        # Gateway API für nicht installiert und schaltet sie bis zum nächsten Start des Pods ab. Bestehende Routen
+        # laufen weiter, neue und geänderte wirken nicht, und alle Pods bleiben Ready.
+        # Die Zeile kommt nur einmal je Start. Das Fenster ist länger als jede Ruhe nach einem Abgleich und kürzer
+        # als repeat_interval: eine Meldung je Vorfall. Es endet auch ohne Reparatur, das "resolved" heißt hier nichts.
+        expr: |
+          sum by (cluster, aufbau, namespace, pod) (
+            count_over_time(
+              {cluster=~".+", namespace="kube-system", container="cilium-operator"}
+                |= `Required GatewayAPI resources are not found`
+              [6h]
+            )
+          ) > 0
+        labels: { severity: warning, quelle: labor }
+        annotations:
+          summary: "[{{ $labels.cluster }}] {{ $labels.pod }} läuft ohne Gateway API: Neue und geänderte Routen wirken nicht. Beheben: kubectl -n kube-system rollout restart deploy/cilium-operator (Entwarnung kommt nach 6 h von selbst, auch ohne Reparatur)"

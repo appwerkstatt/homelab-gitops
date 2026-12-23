@@ -5,7 +5,7 @@ den n8n-Workflow **Alert-Erklärer** auf: Er holt die passenden Logs aus Loki, l
 eine Erklärung schreiben und schickt sie als zweite Nachricht (🧠). Pro Alarm höchstens alle 12 h.
 
 Regeln: [`config/alerts.yml`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/20-observability/config/alerts.yml) (vmalert) und
-[`config/loki-rules/fake/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/20-observability/config/loki-rules/fake) (Loki-Ruler: `keycloak.yml`, `n8n.yml`).
+[`config/loki-rules/fake/`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/20-observability/config/loki-rules/fake) (Loki-Ruler: `keycloak.yml`, `n8n.yml`, `labor.yml`).
 Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h; `info`-Alarme gesammelt nach `alertname`, höchstens alle 24 h.
 
 ## Übersicht und erste Schritte
@@ -87,7 +87,8 @@ wenn `ReplicaBackupStale` feuert.
 ## Labor-Cluster
 
 Die k0s-Cluster der Labor-Konsole schreiben über Alloy nach `vm-labor`. `vmalert-labor` wertet dort
-`config/alerts-labor.yml` aus und setzt an jeden Alert `quelle=labor`. Alertmanager gruppiert diese Alerts je
+`config/alerts-labor.yml` aus und setzt an jeden Alert `quelle=labor`. Was nur im Log steht, prüft der Loki-Ruler
+mit `config/loki-rules/fake/labor.yml`, dort steht `quelle: labor` in der Regel. Alertmanager gruppiert diese Alerts je
 Cluster; warning/critical gehen wie gewohnt an den n8n-Alert-Erklärer (mit Logs des Clusters: mit Namespace oder Pod alle Zeilen, clusterweit nur Fehlerzeilen; mit Namespace dazu die Kubernetes-Events vom Typ Warning) und an Telegram,
 die Meldung beginnt mit `[cluster]`.
 
@@ -100,6 +101,7 @@ die Meldung beginnt mit `[cluster]`.
 | `LaborBackupAlt` | letztes CNPG-Backup älter als 36 h (erst nach dem ersten Backup) |
 | `LaborTelemetrieStumm` | Konsole sagt „alarmbereit“, aber seit 15 min keine Node-Metriken aus dem Cluster |
 | `LaborKonsoleStumm` | vm-labor erreicht `/metrics` der Konsole nicht (Label `cluster: konsole`) |
+| `LaborGatewayOperatorAus` | `cilium-operator` hat beim Start die Gateway API nicht gefunden (Log, Loki-Ruler). Neue und geänderte Routen wirken nicht, bestehende laufen weiter. `kubectl -n kube-system rollout restart deploy/cilium-operator`. Die Entwarnung kommt nach 6 h von selbst und belegt keine Reparatur |
 
 **Ruhe:** Die Konsole meldet je Cluster `labor_cluster_alarmbereit`. Während Aufbau, Abbau, Abgleich, einer
 gesetzten Ruhe und 10 min danach ist der Wert 0. Dann feuert `LaborRuhig` (geht an keinen Empfänger) und hemmt

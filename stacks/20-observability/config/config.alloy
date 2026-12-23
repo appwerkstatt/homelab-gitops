@@ -30,7 +30,52 @@ loki.source.docker "containers" {
   targets       = discovery.docker.containers.targets
   relabel_rules = discovery.relabel.containers.rules
   labels        = { host = "truenas" }
-  forward_to    = [loki.write.local.receiver]
+  forward_to    = [loki.process.level.receiver]
+}
+
+// Level für Formate, die Loki nicht selbst erkennt (sonst detected_level="unknown", in Grafana „UNK“).
+// Als structured metadata "level": Loki übernimmt es in detected_level. Alle anderen Zeilen bleiben unberührt.
+loki.process "level" {
+  forward_to = [loki.write.local.receiver]
+
+  // Forgejo: Level nur als Buchstabe, "... logger.go:109:func1() [I] router: ..."
+  stage.match {
+    selector = "{compose_service=\"forgejo\"}"
+
+    stage.regex {
+      expression = "^\\d{4}/\\d{2}/\\d{2} \\S+ .*?\\[(?P<forgejo>[TDIWECF])\\] "
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ if .forgejo }}{{ index (dict \"T\" \"trace\" \"D\" \"debug\" \"I\" \"info\" \"W\" \"warn\" \"E\" \"error\" \"C\" \"critical\" \"F\" \"fatal\") .forgejo }}{{ end }}"
+    }
+  }
+
+  // Caddy (plane-web), format console: Level steckt in ANSI-Farbcodes, "<Zeit>\t\x1b[34mINFO\x1b[0m\t..."
+  stage.match {
+    selector = "{compose_service=\"plane-web\"}"
+
+    stage.regex {
+      expression = "^\\S+ \\S+\\t\\x1b\\[\\d+m(?P<level>[A-Z]+)\\x1b\\[0m\\t"
+    }
+  }
+
+  // HAProxy (docker-socket-proxy): kein Level im Log, daher aus dem HTTP-Status. 403 = vom Proxy gesperrter Aufruf.
+  stage.match {
+    selector = "{compose_service=~\".*socket-proxy.*\"}"
+
+    stage.regex {
+      expression = "^\\S+ \\[[^\\]]+\\] \\S+ \\S+ [-+\\d/]+ (?P<status>[1-5])\\d\\d "
+    }
+    stage.template {
+      source   = "level"
+      template = "{{ if .status }}{{ if eq .status \"5\" }}error{{ else if eq .status \"4\" }}warn{{ else }}info{{ end }}{{ end }}"
+    }
+  }
+
+  stage.structured_metadata {
+    values = { level = "" }
+  }
 }
 
 loki.write "local" {

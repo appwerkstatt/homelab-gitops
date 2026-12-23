@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Vergleicht auf dem NAS (als root), womit die Container heute laufen, mit den Dateien aus OpenBao unter /mnt/fast/secrets.
 # Vor der Umstellung eines Stacks (Secrets E2c). Liest nur. Gibt nur Namen und das Ergebnis aus, nie Werte oder Hashes.
-#   ssh root@<nas> 'bash -s' < scripts/secrets-vergleich.sh               # alle noch nicht umgestellten Stacks
+#   ssh root@<nas> 'bash -s' < scripts/secrets-vergleich.sh               # alle Stacks
 #   ssh root@<nas> 'bash -s' -- plane n8n < scripts/secrets-vergleich.sh  # nur diese Compose-Projekte
-# Einmalig für E2c, kommt danach aus dem Repo. Beim Umstellen eines Stacks seine Zeilen hier löschen.
+# Einmalig für E2c, kommt danach aus dem Repo. Umgestellte Stacks melden NICHT GESETZT: Der Container hat
+# den Wert dann nicht mehr in der Env. Genau das ist das Ziel.
 set -uo pipefail
 root=${SECRETS_ROOT:-/mnt/fast/secrets}
 

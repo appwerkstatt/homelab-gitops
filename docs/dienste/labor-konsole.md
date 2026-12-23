@@ -88,7 +88,7 @@ Wo was liegt (alles unter `/mnt/fast/appdata/labor-konsole`): `katalog/` (Checko
 Pis gesamt/online/übernommen, Abweichungen, UniFi). Auth per eigenem Bearer-Token aus `KONSOLE_STATUS_TOKEN_FILE`
 (1Password `homelab-labor-konsole/status-token`); ohne Token-Datei
 antwortet der Endpunkt 404, mit falschem Token 401. `homepage-admin` nutzt denselben Wert als
-`HOMEPAGE_VAR_KONSOLE_TOKEN` für das Widget an der Kachel Labor-Konsole. „Online“ heißt: UniFi misst Strom am PoE-Port.
+`HOMEPAGE_FILE_KONSOLE_TOKEN` für das Widget an der Kachel Labor-Konsole. „Online“ heißt: UniFi misst Strom am PoE-Port.
 Bis M2a ist kein Pi einem Cluster zugeordnet, deshalb meldet die API dort immer `aus`.
 
 ## Claude Code als MCP-Client

@@ -11,6 +11,7 @@ GROUPS = {
     ("30-labor-boot", "bootd"): ("labor-boot", set()),
     ("31-labor-konsole", "konsole"): ("labor-konsole", {"s3-access-key-id", "s3-secret-access-key"}),
     ("31-labor-konsole", "katalog-sync"): ("katalog-sync", set()),
+    ("40-homepage", "homepage-admin"): ("homepage", set()),
 }
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
@@ -21,7 +22,7 @@ KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
 EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
 # E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
 PENDING = {
-    "homepage", "registry-cache", "zot", "grafana", "alertmanager", "vm-labor", "plane", "plane-live", "plane-db", "plane-mq",
+    "registry-cache", "zot", "grafana", "alertmanager", "vm-labor", "plane", "plane-live", "plane-db", "plane-mq",
     "plane-minio", "paperless", "paperless-db", "paperless-ai", "garage", "n8n", "n8n-db", "searxng", "oauth2-proxy",
     "keycloak", "keycloak-db", "keycloak-config", "traefik",
 }
@@ -63,7 +64,7 @@ for mount, groups in plan.items():
 # Werte, die andere Stacks noch aus der Arcane-Env lesen, müssen auf dasselbe 1Password-Feld zeigen.
 SHARED = {
     "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
-    "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 40-homepage, 20-observability
+    "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 20-observability
 }
 env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
 for name, var in SHARED.items():
@@ -75,7 +76,7 @@ for (stack, service), (group, extra) in GROUPS.items():
     mounted = f"/mnt/fast/secrets/{group}:/run/secrets:ro" in (svc.get("volumes") or [])
     if bool(svc.get("secrets")) == mounted:
         errors.append(f"{stack}/{service}: braucht entweder secrets: aus der Env oder /mnt/fast/secrets/{group}")
-    text = yaml.safe_dump({k: svc.get(k) for k in ("command", "environment")}, width=10**6)
+    text = yaml.safe_dump({k: svc.get(k) for k in ("entrypoint", "command", "environment")}, width=10**6)
     want = set(re.findall(r"/run/secrets/([a-z0-9-]+)", text)) | extra
     have = set(plan["nas"].get(group, {}))
     if want - have:

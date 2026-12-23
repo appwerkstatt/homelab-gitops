@@ -52,8 +52,9 @@ Telegram-Nachricht.
 - Alle Abfragen der `ALERTS`-Serie (Dashboards, Homepage, n8n-Tagesbericht) filtern
   `alertname!="Watchdog"`; der CI-Test `scripts/tests/watchdog-hidden.sh` hält das fest.
 
-**Reihenfolge beim Einrichten:** erst den Check bei healthchecks.io anlegen und `HC_WATCHDOG_URL` in der
-Arcane-Env setzen, dann deployen. Fehlt die Variable, startet Alertmanager trotzdem (Platzhalter-URL),
+**Reihenfolge beim Einrichten:** erst den Check bei healthchecks.io anlegen und `hc-watchdog-url` im
+1Password-Item `homelab-alerting` setzen (kommt über [OpenBao](../dienste/openbao.md) als Datei), dann
+deployen. Fehlt die Datei, startet Alertmanager trotzdem (Platzhalter-URL),
 nur der Herzschlag fehlt und healthchecks.io meldet „DOWN“.
 
 Meldet healthchecks.io „DOWN“: NAS per Ping/SSH prüfen, dann Arcane → Stack `observability` → Alertmanager-Log.

@@ -14,6 +14,10 @@ GROUPS = {
     ("40-homepage", "homepage-admin"): ("homepage", set()),
     ("23-registry-cache", "dockerhub"): ("registry-cache", set()),
     ("22-harbor", "zot-oidc-creds"): ("zot", set()),
+    ("20-observability", "grafana"): ("grafana", set()),
+    ("20-observability", "alertmanager"): ("alertmanager",
+        {"telegram-bot-token", "telegram-chat-id", "n8n-webhook-token", "hc-watchdog-url"}),   # Start-Skript: cd /run/secrets
+    ("20-observability", "vm-labor"): ("vm-labor", {"konsole-status-token"}),                  # config/scrape-labor.yml
 }
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
@@ -24,7 +28,7 @@ KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
 EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
 # E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
 PENDING = {
-    "grafana", "alertmanager", "vm-labor", "plane", "plane-live", "plane-db", "plane-mq",
+    "plane", "plane-live", "plane-db", "plane-mq",
     "plane-minio", "paperless", "paperless-db", "paperless-ai", "garage", "n8n", "n8n-db", "searxng", "oauth2-proxy",
     "keycloak", "keycloak-db", "keycloak-config", "traefik",
 }
@@ -66,7 +70,6 @@ for mount, groups in plan.items():
 # Werte, die andere Stacks noch aus der Arcane-Env lesen, müssen auf dasselbe 1Password-Feld zeigen.
 SHARED = {
     "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
-    "status-token": "LABOR_KONSOLE_STATUS_TOKEN",               # 20-observability
 }
 env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
 for name, var in SHARED.items():

@@ -8,9 +8,10 @@ services:
     environment:
       POSTGRES_DB: paperless
       POSTGRES_USER: ${PAPERLESS_DB_USER}
-      POSTGRES_PASSWORD: ${PAPERLESS_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password   # Dateien von bao-agent (24-openbao, config/secrets.yaml)
     volumes:
       - /mnt/fast/appdata/paperless/db:/var/lib/postgresql/data
+      - /mnt/fast/secrets/paperless-db:/run/secrets:ro
     networks: [pl-internal]
     mem_limit: 512m
     healthcheck:
@@ -30,12 +31,25 @@ services:
 
   paperless:
     image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628
+    # Secrets beim Start aus den Dateien setzen, dann das Init des Images. Nicht PAPERLESS_*_FILE: Fehlt die Datei, startet
+    # Paperless damit trotzdem, mit dem eingebauten Standard-Schlüssel. Den OIDC-Wert braucht es außerdem mitten im JSON.
+    # Befehle per docker exec (document_llmindex …) bekommen die Werte über s6 (with-contenv).
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        PAPERLESS_DBPASS=$$(cat /run/secrets/db-password); test -n "$$PAPERLESS_DBPASS"
+        PAPERLESS_SECRET_KEY=$$(cat /run/secrets/secret-key); test -n "$$PAPERLESS_SECRET_KEY"
+        oidc=$$(cat /run/secrets/oidc-client-secret); test -n "$$oidc"
+        # Keycloak-Login (OIDC über allauth, Client `paperless`)
+        PAPERLESS_SOCIALACCOUNT_PROVIDERS='{"openid_connect": {"OAUTH_PKCE_ENABLED": true, "APPS": [{"provider_id": "keycloak",
+          "name": "Keycloak", "client_id": "paperless", "secret": "'"$$oidc"'",
+          "settings": {"server_url": "https://auth.appsfab.org/realms/AppsFab/.well-known/openid-configuration"}}]}}'
+        export PAPERLESS_DBPASS PAPERLESS_SECRET_KEY PAPERLESS_SOCIALACCOUNT_PROVIDERS
+        exec /init
     environment:
       PAPERLESS_REDIS: redis://paperless-redis:6379
       PAPERLESS_DBHOST: paperless-db
       PAPERLESS_DBUSER: ${PAPERLESS_DB_USER}
-      PAPERLESS_DBPASS: ${PAPERLESS_DB_PASSWORD}
-      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
       PAPERLESS_URL: https://docs.${LAB_DOMAIN}
       # Seit 3.5 gilt ohne diese Variable nur der Host aus PAPERLESS_URL (+ localhost). paperless-ai ruft
       # http://paperless:8000/api im Netz pl-internal auf, sonst HTTP 400 (Vorfall 2026-11-27).
@@ -48,13 +62,9 @@ services:
       PAPERLESS_CONSUMER_RECURSIVE: "true"
       USERMAP_UID: ${PUID}
       USERMAP_GID: ${PGID}
-      # --- Keycloak-Login (OIDC über allauth, Client `paperless`) ---
+      # --- Keycloak-Login (PAPERLESS_SOCIALACCOUNT_PROVIDERS setzt der Start-Befehl oben) ---
       # Server-Calls an auth.appsfab.org gehen über den Traefik-Alias im Netz edge-paperless.
       PAPERLESS_APPS: allauth.socialaccount.providers.openid_connect
-      PAPERLESS_SOCIALACCOUNT_PROVIDERS: >-
-        {"openid_connect": {"OAUTH_PKCE_ENABLED": true, "APPS": [{"provider_id": "keycloak", "name": "Keycloak",
-        "client_id": "paperless", "secret": "${PAPERLESS_OIDC_CLIENT_SECRET}",
-        "settings": {"server_url": "https://auth.appsfab.org/realms/AppsFab/.well-known/openid-configuration"}}]}}
       # Keycloak legt KEINE Paperless-Konten an (Default wäre "yes"): nur bestehende Konten, die die Person
       # einmal unter Profil -> "Verbinden" mit Keycloak verknüpft hat. Rechte und Gruppen (haushalt) bleiben in Paperless.
       PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS: "false"
@@ -80,6 +90,7 @@ services:
       - /mnt/data/paperless/consume:/usr/src/paperless/consume   # SMB-Eingang (Scanner, Mac), Unterordner = Besitzer
       - /mnt/data/paperless/export:/usr/src/paperless/export
       - /mnt/fast/appdata/paperless/data:/usr/src/paperless/data
+      - /mnt/fast/secrets/paperless:/run/secrets:ro
     depends_on: [paperless-db, paperless-redis]
     labels:
       - traefik.enable=true
@@ -94,15 +105,20 @@ services:
 
   paperless-ai:
     image: clusterzx/paperless-ai:4.11.0@sha256:f864b2e214fe2afa216fe249f6b90f8beb39536c5775be508048b9774dbfabce       # bestätigt (Docker Hub); aktuelle Stable
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        PAPERLESS_API_TOKEN=$$(cat /run/secrets/api-token); test -n "$$PAPERLESS_API_TOKEN"; export PAPERLESS_API_TOKEN;
+        exec docker-entrypoint.sh node dist/server/index.js
     environment:
       PAPERLESS_API_URL: http://paperless:8000/api
-      PAPERLESS_API_TOKEN: ${PAPERLESS_AI_API_KEY}   # in Paperless erzeugen (Profil -> API-Token)
       AI_PROVIDER: ollama
       OLLAMA_API_URL: http://192.168.80.30:11434     # Ollama auf dem Mac Studio, direkt im .80-VLAN (Fremd-Host -> kein Hairpin)
       OLLAMA_MODEL: qwen2.5:14b
       OLLAMA_EMBED_MODEL: nomic-embed-text
     volumes:
       - /mnt/fast/appdata/paperless-ai:/app/data       # ChromaDB + documents.db (migriert)
+      - /mnt/fast/secrets/paperless-ai:/run/secrets:ro   # api-token: in Paperless erzeugen (Profil -> API-Token)
     depends_on: [paperless]
     labels:
       - traefik.enable=true

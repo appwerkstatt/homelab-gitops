@@ -28,5 +28,5 @@ Einrichtung und Rollback: [README](https://github.com/appwerkstatt/homelab-gitop
 
 ## Stolperfallen
 
-- `ZOT_OIDC_CLIENT_SECRET` muss in den Arcane-Envs von `keycloak` **und** `registryzot` stehen.
+- Das Client-Secret liest Zot als Datei aus OpenBao (Gruppe `zot`), Keycloak noch als `ZOT_OIDC_CLIENT_SECRET` aus der Arcane-Env.
 - Zot liest das htpasswd nur beim Start.

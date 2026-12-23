@@ -12,6 +12,8 @@ GROUPS = {
     ("31-labor-konsole", "konsole"): ("labor-konsole", {"s3-access-key-id", "s3-secret-access-key"}),
     ("31-labor-konsole", "katalog-sync"): ("katalog-sync", set()),
     ("40-homepage", "homepage-admin"): ("homepage", set()),
+    ("23-registry-cache", "dockerhub"): ("registry-cache", set()),
+    ("22-harbor", "zot-oidc-creds"): ("zot", set()),
 }
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
@@ -22,7 +24,7 @@ KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
 EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
 # E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
 PENDING = {
-    "registry-cache", "zot", "grafana", "alertmanager", "vm-labor", "plane", "plane-live", "plane-db", "plane-mq",
+    "grafana", "alertmanager", "vm-labor", "plane", "plane-live", "plane-db", "plane-mq",
     "plane-minio", "paperless", "paperless-db", "paperless-ai", "garage", "n8n", "n8n-db", "searxng", "oauth2-proxy",
     "keycloak", "keycloak-db", "keycloak-config", "traefik",
 }

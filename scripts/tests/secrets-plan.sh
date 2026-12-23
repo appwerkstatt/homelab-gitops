@@ -19,6 +19,12 @@ VMAUTH = "/mnt/fast/secrets/vmauth:/etc/vmauth:ro"
 KONSOLE = "/mnt/fast/secrets/_konsole:/run/konsole:ro"
 KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
 EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
+# E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
+PENDING = {
+    "homepage", "registry-cache", "zot", "grafana", "alertmanager", "vm-labor", "plane", "plane-live", "plane-db", "plane-mq",
+    "plane-minio", "paperless", "paperless-db", "paperless-ai", "garage", "n8n", "n8n-db", "searxng", "oauth2-proxy",
+    "keycloak", "keycloak-db", "keycloak-config", "traefik",
+}
 errors = []
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))
@@ -76,6 +82,18 @@ for (stack, service), (group, extra) in GROUPS.items():
         errors.append(f"{stack}/{service}: fehlt in secrets.yaml, Gruppe {group}: {sorted(want - have)}")
     if have - want:
         errors.append(f"{stack}/{service}: liest niemand, Gruppe {group}: {sorted(have - want)}")
+used = {g for g, _ in GROUPS.values()} | {"vmauth"}
+for g in sorted(PENDING & used):
+    errors.append(f"nas/{g}: umgestellt, steht aber noch in PENDING")
+for g in sorted(set(plan["nas"]) - PENDING - used):
+    errors.append(f"nas/{g}: bindet kein Container ein, steht nicht in PENDING")
+for g in sorted(PENDING - set(plan["nas"])):
+    errors.append(f"nas/{g}: steht in PENDING, fehlt aber in secrets.yaml")
+# Jedes Secret aus der Arcane-Env muss es auch als Datei geben. OPENBAO_* bleibt außerhalb (Spec E2 §9).
+fields = {src["onepassword"] for v in plan["nas"].values() for src in v.values() if "onepassword" in src}
+for var, ref in sorted(env.items()):
+    if ref not in fields and var not in ("OPENBAO_UNSEAL_KEY", "OPENBAO_BACKUP_SECRET_ID"):
+        errors.append(f".env.example: {var} zeigt auf {ref}, das fehlt in secrets.yaml")
 vmauth = yaml.safe_load(open("stacks/20-observability/compose.yaml"))["services"]["vmauth"]
 if VMAUTH not in vmauth["volumes"] or "-auth.config=/etc/vmauth/auth" not in vmauth["command"]:
     errors.append(f"20-observability/vmauth: liest nicht /etc/vmauth/auth aus {VMAUTH}")

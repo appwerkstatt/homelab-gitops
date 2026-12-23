@@ -1,6 +1,6 @@
 # Garage S3 — Single-Node Object Store (Backend fuer Loki-Chunks, Velero, Artefakte).
 # WICHTIG: Hier stehen KEINE Secrets. rpc_secret/admin_token/metrics_token kommen per
-# ENV (GARAGE_RPC_SECRET / GARAGE_ADMIN_TOKEN / GARAGE_METRICS_TOKEN) aus der Arcane-.env,
+# GARAGE_*_FILE (compose.yaml) aus Dateien von OpenBao,
 # damit nichts im Klartext in Git landet.
 
 metadata_dir = "/var/lib/garage/meta"   # gemountet auf /mnt/fast/appdata/garage/meta (NVMe)
@@ -11,7 +11,7 @@ replication_factor = 1                   # Single-Node: keine Replikation
 
 rpc_bind_addr   = "[::]:3901"
 rpc_public_addr = "127.0.0.1:3901"       # Single-Node spricht mit sich selbst
-# rpc_secret -> via GARAGE_RPC_SECRET (ENV)
+# rpc_secret -> via GARAGE_RPC_SECRET_FILE
 
 [s3_api]
 s3_region    = "garage"                  # Clients (Loki/Velero) muessen dieselbe Region setzen
@@ -21,5 +21,5 @@ api_bind_addr = "[::]:3900"
 
 [admin]
 api_bind_addr = "[::]:3903"              # /metrics + Health; spaeter von VictoriaMetrics scrapebar
-# admin_token   -> via GARAGE_ADMIN_TOKEN (ENV)
-# metrics_token -> via GARAGE_METRICS_TOKEN (ENV)
+# admin_token   -> via GARAGE_ADMIN_TOKEN_FILE
+# metrics_token -> via GARAGE_METRICS_TOKEN_FILE

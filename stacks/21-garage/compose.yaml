@@ -1,6 +1,6 @@
 # 21-garage — S3-kompatibler Object Store (Backend fuer Loki-Chunks, Velero, Artefakte).
 # Garage statt MinIO: aktiv gepflegt (Deuxfleurs), schlank, kein EOL. Single-Node, replication_factor=1.
-# Secrets via ENV (GARAGE_*) aus der Arcane-.env, NICHT in garage.toml/Git.
+# Secrets als Dateien von bao-agent (24-openbao, config/secrets.yaml), NICHT in garage.toml/Git.
 name: garages3
 
 services:
@@ -9,13 +9,16 @@ services:
     command: ["/garage", "server", "--single-node"]
     environment:
       RUST_LOG: garage=info
-      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}        # openssl rand -hex 32   (64 Hex-Zeichen)
-      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}      # openssl rand -base64 32
-      GARAGE_METRICS_TOKEN: ${GARAGE_METRICS_TOKEN}  # openssl rand -base64 32
+      GARAGE_RPC_SECRET_FILE: /run/secrets/rpc-secret
+      GARAGE_ADMIN_TOKEN_FILE: /run/secrets/admin-token
+      GARAGE_METRICS_TOKEN_FILE: /run/secrets/metrics-token
+      # Die Dateien haben 0444, das lehnt Garage sonst ab. Auf dem NAS schützt der Ordner darüber (/mnt/fast/secrets, 0700 root).
+      GARAGE_ALLOW_WORLD_READABLE_SECRETS: "true"
     volumes:
       - ./config/garage.toml:/etc/garage.toml:ro
       - /mnt/fast/appdata/garage/meta:/var/lib/garage/meta   # Metadaten (lmdb) -> NVMe (klein, schnell)
       - /mnt/data/garage/data:/var/lib/garage/data           # Objekt-Daten -> data-Pool (Mirror)
+      - /mnt/fast/secrets/garage:/run/secrets:ro
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge-garage

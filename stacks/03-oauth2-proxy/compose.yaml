@@ -16,8 +16,8 @@ services:
                                              # das ist aber kein anforderbarer Scope (groups-Claim kommt per Client-Mapper im Realm) -> sonst invalid_scope
       - --oidc-issuer-url=https://auth.appsfab.org/realms/AppsFab   # Realm-frontendUrl; intern via Traefik-Alias
       - --client-id=oauth2-proxy
-      - --client-secret=${OAUTH2_PROXY_CLIENT_SECRET}
-      - --cookie-secret=${OAUTH2_PROXY_COOKIE_SECRET}    # openssl rand -base64 32
+      - --client-secret-file=/run/secrets/client-secret    # Dateien von bao-agent (24-openbao, config/secrets.yaml)
+      - --cookie-secret-file=/run/secrets/cookie-secret    # openssl rand -base64 32
       - --cookie-domain=.${LAB_DOMAIN}
       - --whitelist-domain=.${LAB_DOMAIN}
       - --email-domain=*
@@ -31,6 +31,8 @@ services:
       - --set-xauthrequest=true
       - --pass-access-token=true
       - --upstream=static://202
+    volumes:
+      - /mnt/fast/secrets/oauth2-proxy:/run/secrets:ro
     labels:
       - traefik.enable=true
       - traefik.docker.network=edge-sso

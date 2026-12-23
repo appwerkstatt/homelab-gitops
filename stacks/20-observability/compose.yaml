@@ -37,7 +37,7 @@ services:
     volumes:
       - /mnt/fast/appdata/vm-labor:/storage
       - ./config/scrape-labor.yml:/etc/vm/scrape-labor.yml:ro
-    secrets: [konsole-status-token]
+      - /mnt/fast/secrets/vm-labor:/run/secrets:ro   # Lese-Token der Konsole (/metrics), von bao-agent (24-openbao)
     networks: [obs, edge-obs]
     mem_limit: 512m
     restart: unless-stopped
@@ -111,14 +111,17 @@ services:
 
   grafana:
     image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    # Das Image übergeht eine fehlende Datei hinter __FILE; auf leerer Datenbank gälte dann admin/admin.
+    entrypoint: ["/bin/sh", "-ec"]
+    command: ["test -s /run/secrets/admin-password; test -s /run/secrets/oidc-client-secret; exec /run.sh"]
     environment:
       GF_SERVER_ROOT_URL: https://grafana.${LAB_DOMAIN}
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin-password   # Dateien von bao-agent (24-openbao, config/secrets.yaml)
       GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
       GF_AUTH_GENERIC_OAUTH_NAME: Keycloak
       GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
-      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${GRAFANA_OIDC_CLIENT_SECRET}
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET__FILE: /run/secrets/oidc-client-secret
       GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
       GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://auth.appsfab.org/realms/AppsFab/protocol/openid-connect/auth
       GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://auth.appsfab.org/realms/AppsFab/protocol/openid-connect/token
@@ -135,6 +138,7 @@ services:
       GF_AUTH_GENERIC_OAUTH_AUTO_LOGIN: "true"
     volumes:
       - /mnt/fast/appdata/grafana:/var/lib/grafana    # grafana.db = migrierte Dashboards
+      - /mnt/fast/secrets/grafana:/run/secrets:ro
       - ./config/grafana-datasources.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro   # VM + Loki deklarativ
       - ./config/grafana-dashboards.yaml:/etc/grafana/provisioning/dashboards/provider.yaml:ro        # Dashboard-Provider (IaC)
       - ./config/dashboards:/etc/dashboards:ro                                                        # Dashboard-JSONs (IaC): community/ + homelab/
@@ -242,22 +246,21 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36             # busybox-Variante (sh nötig fürs Rendern unten)
-    # Alertmanager kann keine Env-Variablen in der Config -> beim Start aus dem Template rendern.
+    # Alertmanager kann keine Env-Variablen in der Config -> beim Start aus dem Template rendern, Werte aus den Dateien von
+    # bao-agent. Ohne hc-watchdog-url startet er trotzdem (Platzhalter), ohne die anderen nicht.
     # $$ = literales $ für Compose (sonst interpoliert Compose selbst).
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
-        sed -e "s|__TELEGRAM_BOT_TOKEN__|$$TELEGRAM_BOT_TOKEN|" -e "s|__TELEGRAM_CHAT_ID__|$$TELEGRAM_CHAT_ID|"
-        -e "s|__N8N_ALERT_WEBHOOK_TOKEN__|$$N8N_ALERT_WEBHOOK_TOKEN|" -e "s|__HC_WATCHDOG_URL__|$${HC_WATCHDOG_URL:-http://127.0.0.1:9/unset}|"
-        /etc/alertmanager/alertmanager.tmpl.yml > /tmp/alertmanager.yml &&
+        cd /run/secrets && test -s telegram-bot-token && test -s telegram-chat-id && test -s n8n-webhook-token &&
+        { hc=$$(cat hc-watchdog-url) && test -n "$$hc" || hc=http://127.0.0.1:9/unset; } &&
+        sed -e "s|__TELEGRAM_BOT_TOKEN__|$$(cat telegram-bot-token)|" -e "s|__TELEGRAM_CHAT_ID__|$$(cat telegram-chat-id)|"
+        -e "s|__N8N_ALERT_WEBHOOK_TOKEN__|$$(cat n8n-webhook-token)|" -e "s|__HC_WATCHDOG_URL__|$$hc|"
+        /etc/alertmanager/alertmanager.tmpl.yml > /tmp/alertmanager.yml && cd /alertmanager &&
         exec /bin/alertmanager --config.file=/tmp/alertmanager.yml
         --storage.path=/alertmanager --web.external-url=http://alertmanager:9093
-    environment:
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
-      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
-      N8N_ALERT_WEBHOOK_TOKEN: ${N8N_ALERT_WEBHOOK_TOKEN}
-      HC_WATCHDOG_URL: ${HC_WATCHDOG_URL}
     volumes:
+      - /mnt/fast/secrets/alertmanager:/run/secrets:ro
       - ./config/alertmanager.tmpl.yml:/etc/alertmanager/alertmanager.tmpl.yml:ro
       # Silences + Notification-Log. Image läuft als nobody -> Verzeichnis einmalig anlegen:
       #   install -d -o 65534 -g 65534 /mnt/fast/appdata/alertmanager
@@ -292,10 +295,6 @@ services:
   #   networks: [obs, edge-obs]
   #   mem_limit: 256m
   #   restart: unless-stopped
-
-secrets:
-  # Monitoring-3: Lese-Token der Konsole (/metrics, /api/status), derselbe wie in 31-labor-konsole.
-  konsole-status-token: {environment: LABOR_KONSOLE_STATUS_TOKEN}
 
 networks:
   edge-obs:

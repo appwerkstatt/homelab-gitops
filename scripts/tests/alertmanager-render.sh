@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rendert die Alertmanager-Config genau wie der Container-Start in compose.yaml (sed-Befehl),
-# einmal ohne HC_WATCHDOG_URL: Fehlt die Variable in Arcane, darf Alertmanager nicht in eine
+# einmal ohne hc-watchdog-url: Fehlt die Datei, darf Alertmanager nicht in eine
 # Crash-Schleife laufen (url: "" ist ungültig) — sonst kommen gar keine Alarme mehr.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
@@ -18,12 +18,22 @@ fi
 python3 - "$tmp" <<'PY'
 import sys, yaml
 c = yaml.safe_load(open("stacks/20-observability/compose.yaml"))["services"]["alertmanager"]["command"][0]
-c = c.replace("$$", "$").split("&&")[0]
-c = c.replace("/etc/alertmanager/alertmanager.tmpl.yml", "stacks/20-observability/config/alertmanager.tmpl.yml")
+c = c.replace("$$", "$").split("&& cd /alertmanager")[0]
+assert "/tmp/alertmanager.yml" in c
+import os
+c = c.replace("/run/secrets", sys.argv[1] + "/s")
+c = c.replace("/etc/alertmanager/alertmanager.tmpl.yml", os.getcwd() + "/stacks/20-observability/config/alertmanager.tmpl.yml")
 c = c.replace("/tmp/alertmanager.yml", sys.argv[1] + "/am.yml")
 open(sys.argv[1] + "/render.sh", "w").write(c + "\n")
 PY
-env -i PATH="$PATH" TELEGRAM_BOT_TOKEN=000:x TELEGRAM_CHAT_ID=-1 N8N_ALERT_WEBHOOK_TOKEN=x sh "$tmp/render.sh" \
-  || { echo "FAIL: Rendern scheitert"; exit 1; }
-check >/dev/null 2>&1 || { echo "FAIL: ohne HC_WATCHDOG_URL ungültige Config:"; check; exit 1; }
+mkdir "$tmp/s"
+printf 000:x >"$tmp/s/telegram-bot-token"; printf %s -1 >"$tmp/s/telegram-chat-id"; printf x >"$tmp/s/n8n-webhook-token"
+render() { env -i PATH="$PATH" sh "$tmp/render.sh" 2>/dev/null; }
+render || { echo "FAIL: Rendern scheitert"; exit 1; }
+check >/dev/null 2>&1 || { echo "FAIL: ohne hc-watchdog-url ungültige Config:"; check; exit 1; }
+printf https://hc.example/abc >"$tmp/s/hc-watchdog-url"
+render
+grep -q 'url: "https://hc.example/abc"' "$tmp/am.yml" || { echo "FAIL: hc-watchdog-url kommt nicht an"; exit 1; }
+: >"$tmp/s/telegram-bot-token"
+! render || { echo "FAIL: leeres Bot-Token muss den Start verhindern"; exit 1; }
 echo ok

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Benutzerdatei von vmauth: bao-agent mit der echten agent.hcl gegen ein echtes OpenBao (dev), Ergebnis geprüft mit vmauth -dryRun.
+# Benutzerdatei von vmauth und Middleware-Datei von Traefik: bao-agent mit der echten agent.hcl gegen ein echtes OpenBao (dev), Ergebnis geprüft mit vmauth -dryRun.
 # Braucht docker oder die Binaries BAO_BIN und VMAUTH_BIN, sonst übersprungen (in der CI ist das ein Fehler).
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
@@ -79,6 +79,25 @@ put nas/data/andere '{"wert":"zwei"}'
 warte "ohne nas/vmauth und obs kommen Änderungen nicht an" datei andere/wert zwei
 [ ! -e "$auth" ] || fail "Benutzerdatei ohne Zugänge"
 
+# --- Middleware von Traefik: ohne Wert keine Datei, Sonderzeichen bleiben erhalten, ein leerer Wert ändert nichts ---
+sso=$tmp/secrets/traefik-dynamic/n8n-sso.yml
+[ ! -e "$sso" ] || fail "Middleware-Datei ohne Wert"
+header() { [ "$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["http"]["middlewares"]["n8n-sso-secret"]["headers"]["customRequestHeaders"]["X-N8n-Sso-Secret"])' "$sso" 2>/dev/null)" = "$1" ]; }
+put nas/data/traefik '{"n8n-sso-secret":"a: \"b\" #c","cf-dns-api-token":"cf"}'
+warte "Middleware von Traefik" header 'a: "b" #c'
+put nas/data/traefik '{"n8n-sso-secret":"sso-wert","cf-dns-api-token":"cf"}'
+warte "neuer Wert in der Middleware" header sso-wert
+put nas/data/traefik '{"n8n-sso-secret":"","cf-dns-api-token":"cf2"}'
+warte "leerer Wert hält die Gruppe auf" datei traefik/cf-dns-api-token cf2
+sleep 2; header sso-wert || fail "leerer Wert hat die Middleware geändert"
+# Zerstörte Version: früher ein Fehler im Template, der alle Gruppen anhielt
+v=$(api GET nas/metadata/traefik | jq .data.current_version); api PUT nas/destroy/traefik "{\"versions\":[$v]}"
+put nas/data/vmauth '{"n8n-read-token":"x"}'; api PUT nas/destroy/vmauth '{"versions":[1]}'; sleep 2
+put nas/data/andere '{"wert":"trotzdem"}'
+warte "zerstörte Version hält die anderen Gruppen auf" datei andere/wert trotzdem
+header sso-wert || fail "zerstörte Version hat die Middleware geändert"
+api DELETE nas/metadata/vmauth; rm -f "$auth"
+
 # --- Nur n8n, obs leer. Das frühere gemeinsame Schreib-Token (labor-write-token) gibt keinen Zugang mehr. ---
 api POST sys/mounts/obs "$kv"; sleep 1
 put nas/data/vmauth '{"n8n-read-token":"n8n-lesen","labor-write-token":"labor-schreiben"}'
@@ -134,5 +153,5 @@ api PUT sys/policies/acl/nas-agent "$(grep -v '^path "obs/' stacks/24-openbao/po
 put nas/data/andere '{"wert":"drei"}'
 warte "ohne Rechte auf obs kommen andere Werte nicht an" datei andere/wert drei
 tokens "n8n-lesen" || fail "ohne Rechte auf obs ist die Benutzerdatei geändert"
-! grep -qE 'a-neu|b-neu|n8n-lesen|labor-schreiben' <<<"$(log)" || fail "Token im Log"
+! grep -qE 'a-neu|b-neu|n8n-lesen|labor-schreiben|sso-wert' <<<"$(log)" || fail "Token im Log"
 echo ok

@@ -7,7 +7,7 @@
 | **Login** | Dashboard hinter `sso-admin@docker` (nur `lab-admins`) |
 | **Daten** | `fast/appdata/traefik` (nur `acme.json`) |
 | **Backup** | Tier 2 (Snapshots + Replika); Zertifikate sind ohnehin neu holbar |
-| **Abhängig von** | Cloudflare-API-Token (`CF_DNS_API_TOKEN`) für DNS-01 |
+| **Abhängig von** | Cloudflare-API-Token für DNS-01, als Datei aus [OpenBao](openbao.md) (Gruppe `traefik`) |
 | **Quelle** | [`stacks/00-traefik/compose.yaml`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/00-traefik/compose.yaml) |
 
 ## Aufbau

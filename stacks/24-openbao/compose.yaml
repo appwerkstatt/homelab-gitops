@@ -40,6 +40,7 @@ services:
     user: "0:0"                         # /mnt/fast/secrets gehört root (0700)
     environment:
       BAO_ADDR: http://openbao:8200
+      AGENT_CONFIG_REV: "1"             # hochzählen, wenn sich config/agent.hcl ändert: der Agent liest sie nur beim Start
     volumes:
       - ./config:/config:ro
       - /mnt/fast/secrets:/secrets

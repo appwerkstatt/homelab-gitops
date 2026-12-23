@@ -97,7 +97,7 @@ Unbekanntes mit 404 (`stacks/12-cloudflared/config.yml`).
 
 ## TLS
 
-- Traefik holt Zertifikate bei **Let's Encrypt per DNS-01** über die Cloudflare-API (`CF_DNS_API_TOKEN`).
+- Traefik holt Zertifikate bei **Let's Encrypt per DNS-01** über die Cloudflare-API (Token als Datei aus [OpenBao](../dienste/openbao.md)).
   Das Wildcard `*.lab.appsfab.org` deckt alle internen Hosts ab; die öffentlichen Hosts bekommen eigene Zertifikate.
 - Weil das Netz DNS abfängt (Split-Horizon), ist der lokale Propagations-Check aus; Traefik wartet fest 90 s.
 - Zwischen Cloudflare und Traefik läuft ebenfalls TLS (`originServerName` je Host in `config.yml`).

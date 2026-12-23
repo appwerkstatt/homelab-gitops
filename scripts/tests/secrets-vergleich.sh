@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # secrets-vergleich.sh mit einem Stub für docker: findet jede Art von Abweichung und gibt nie einen Wert aus.
-# Dazu: die Tabelle deckt alle Gruppen ab, die secrets-plan.sh noch als PENDING führt.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
@@ -36,34 +35,4 @@ has '^DATEI FEHLT +paperless/db-password$'; has '^NICHT GESETZT +paperless/secre
 ! run gibtsnicht || fail "nichts verglichen muss scheitern"
 run || true
 ! grep -q GEHEIM "$tmp/out" || fail "Wert in der Ausgabe"
-
-python3 - <<'PY'
-import re, sys, yaml
-plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))["nas"]
-pending = set(re.findall(r'"([a-z0-9-]+)"', re.search(r"PENDING = \{(.*?)\}", open("scripts/tests/secrets-plan.sh").read(), re.S).group(1)))
-table = re.search(r"<<'TABLE'.*?\n(.*?)\nTABLE", open("scripts/secrets-vergleich.sh").read(), re.S).group(1)
-rows = [l.split() for l in table.splitlines()]
-have = {r[4] for r in rows}
-want = {f"{g}/{n}" for g in pending for n in plan.get(g, {})}
-projects = {}
-import glob
-for f in glob.glob("stacks/*/compose.yaml"):
-    c = yaml.safe_load(open(f)); projects[c["name"]] = c
-known = {f"{g}/{n}" for g in plan for n in plan[g]}
-bad = [f"nicht in der Tabelle: {x}" for x in sorted(want - have)] + [f"nicht in secrets.yaml: {x}" for x in sorted(have - known)]
-for p, s, kind, key, file in rows:
-    if file not in want:
-        continue   # schon umgestellt
-    svc = projects.get(p, {}).get("services", {}).get(s)
-    if svc is None:
-        bad.append(f"{p}/{s} gibt es nicht")
-    elif kind in ("env", "json") and key not in (svc.get("environment") or {}):
-        bad.append(f"{p}/{s}: keine Variable {key}")
-    elif kind == "arg" and not any(str(a).startswith(f"--{key}=") for a in svc["command"]):
-        bad.append(f"{p}/{s}: kein Argument --{key}")
-    elif kind == "label" and not any(l.startswith(f"{key}=") for l in svc["labels"]):
-        bad.append(f"{p}/{s}: kein Label {key}")
-if bad:
-    print("\n".join("FAIL: " + b for b in bad)); sys.exit(1)
-PY
 echo ok

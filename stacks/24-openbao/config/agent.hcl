@@ -1,6 +1,6 @@
 # bao-agent: schreibt jeden Wert aus nas/<gruppe> als Datei nach /mnt/fast/secrets/<gruppe>/<name>.
 # Ein Template für alle Gruppen: ein neuer Wert in secrets.yaml braucht hier keine Änderung.
-# Dazu die Benutzerdatei von vmauth (vmauth/auth) aus nas/vmauth und obs/.
+# Dazu die Benutzerdatei von vmauth (vmauth/auth) aus nas/vmauth und obs/ und die Middleware von Traefik (traefik-dynamic/n8n-sso.yml).
 # Die Dateien bleiben liegen, wenn OpenBao oder der Agent fehlt. Gelöscht wird nie eine.
 
 log_level = "warn"   # sonst zwei Zeilen je Minute für verteilen.sh
@@ -54,8 +54,8 @@ template {
   contents    = <<-EOT
     {{- define "users" }}
     {{- $token := "^[A-Za-z0-9._~+/=-]+$" }}{{ $seen := sprig_dict }}
-    {{- range $g := secrets "nas/metadata/" }}{{ if eq $g "vmauth" }}{{ with secret "nas/data/vmauth" }}
-    {{- $n8n := printf "%v" (index .Data.data "n8n-read-token") }}
+    {{- range $g := secrets "nas/metadata/" }}{{ if eq $g "vmauth" }}{{ with secret "nas/data/vmauth" }}{{ with .Data.data }}
+    {{- $n8n := printf "%v" (index . "n8n-read-token") }}
     {{- if regexMatch $token $n8n }}{{ $_ := sprig_set $seen $n8n true }}
       # n8n: nur lesen
       - bearer_token: {{ $n8n | toJSON }}
@@ -65,7 +65,7 @@ template {
           - src_paths: ["/loki/api/v1/query", "/loki/api/v1/query_range", "/loki/api/v1/labels", "/loki/api/v1/label/[^/]+/values"]
             url_prefix: http://loki:3100
     {{- end }}
-    {{- end }}{{ end }}{{ end }}
+    {{- end }}{{ end }}{{ end }}{{ end }}
     {{- range $a := secrets "obs/metadata/" }}{{ if regexMatch "^[A-Za-z0-9._-]+$" $a }}
     {{- /* Eine gelöschte Version hielte das ganze Template an: erst in den Metadaten nachsehen. */}}
     {{- with secret (printf "obs/metadata/%s" $a) }}{{ with index .Data.versions (printf "%v" .Data.current_version) }}{{ if and (not .destroyed) (not .deletion_time) }}
@@ -91,6 +91,23 @@ template {
   EOT
   exec {
     command = ["sh", "/config/verteilen.sh", "/render/vmauth", "/secrets"]
+    timeout = "30s"
+  }
+}
+
+template {
+  # Datei für den File-Provider von Traefik (00-traefik): die Middleware mit dem geheimen Header vor n8n (13-n8n). Als Label stünde
+  # der Wert in `docker inspect`. `with .Data.data` ist nötig: Bei einer zerstörten Version ist es leer, und ein Fehler hier hielte alle Templates an. Eigener Ordner, damit Traefik nichts anderes als Konfiguration liest.
+  destination = "/render/traefik"
+  perms       = "0600"
+  contents    = <<-EOT
+    # {{ timestamp "unix" }}
+    {{- range $g := secrets "nas/metadata/" }}{{ if eq $g "traefik" }}{{ with secret "nas/data/traefik" }}{{ with .Data.data }}{{ with index . "n8n-sso-secret" }}
+    traefik-dynamic n8n-sso.yml {{ printf "http:\n  middlewares:\n    n8n-sso-secret:\n      headers:\n        customRequestHeaders:\n          X-N8n-Sso-Secret: %s\n" (. | toJSON) | base64Encode }}
+    {{- end }}{{ end }}{{ end }}{{ end }}{{ end }}
+  EOT
+  exec {
+    command = ["sh", "/config/verteilen.sh", "/render/traefik", "/secrets"]
     timeout = "30s"
   }
 }

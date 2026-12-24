@@ -25,6 +25,8 @@ services:
       - --providers.docker.endpoint=tcp://socket-proxy:2375    # statt direktem Socket
       - --providers.docker.exposedbydefault=false
       # kein globales providers.docker.network: jeder geroutete Dienst setzt traefik.docker.network=edge-<stack>
+      # Middlewares mit geheimen Werten kommen als Dateien von bao-agent (24-openbao, config/agent.hcl), heute n8n-sso-secret@file
+      - --providers.file.directory=/etc/traefik/dynamic
       - --entrypoints.web.address=:80
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
@@ -58,11 +60,13 @@ services:
       - --certificatesresolvers.le.acme.storage=/data/acme.json
       - --api.dashboard=true
     environment:
-      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN}
+      CF_DNS_API_TOKEN_FILE: /run/secrets/cf-dns-api-token   # Datei von bao-agent (24-openbao, config/secrets.yaml)
     # KEIN ports:-Mapping — Traefik hört auf 80/443 seiner EIGENEN macvlan-IP (.48),
     # damit kein Konflikt mit der TrueNAS-Web-UI auf .50:80/443.
     volumes:
       - /mnt/fast/appdata/traefik:/data        # nur acme.json
+      - /mnt/fast/secrets/traefik:/run/secrets:ro
+      - /mnt/fast/secrets/traefik-dynamic:/etc/traefik/dynamic:ro
     labels:
       - traefik.enable=true
       - traefik.http.routers.dashboard.rule=Host(`traefik.${LAB_DOMAIN}`)

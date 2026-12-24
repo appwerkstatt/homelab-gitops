@@ -21,5 +21,7 @@ printf 'g1 a\n../x c %s\ng1 b x %s\ng1 ../../y %s\ng1 b @@kaputt@@\ng2 c %s\n' "
 [ "$(cat "$w/g1/b")" = neu ] || fail "kaputter Wert hat die Datei überschrieben"
 [ "$(cat "$w/g2/c")" = ok ] || fail "ein Fehler hält die anderen Gruppen auf"
 [ "$(find "$t" -type f | sort | tr "\n" " ")" = "$t/log $w/g1/a $w/g1/b $w/g2/c " ] || fail "unerwartete Dateien: $(find "$t" -type f)"
+printf 'g2 d.yml %s\ng2 e.yaml %s\ng2 .yml %s\ng2 f.yml.yml %s\ng2.yml g %s\n' "$(b y)" "$(b x)" "$(b x)" "$(b x)" "$(b x)" | lauf
+[ "$(find "$w" -type f | sort | tr "\n" " ")" = "$w/g1/a $w/g1/b $w/g2/c $w/g2/d.yml " ] || fail "Endung: $(find "$w" -type f)"
 ! grep -qF -e alt -e neu -e zeile <(sed 's/alte Datei bleibt//' "$t/log") || fail "Wert im Log"
 echo ok

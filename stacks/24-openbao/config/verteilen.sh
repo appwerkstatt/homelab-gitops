@@ -14,9 +14,10 @@ mkdir -p "$root/_agent" && chmod 0700 "$root/_agent"
 rm -f "$root"/_agent/neu.*   # sicher, weil der Agent die Aufrufe beider Templates nacheinander ausführt
 while read -r group name value; do
   case "$group" in ""|"#") continue ;; esac
-  case "$group$name" in *[!a-z0-9-]*) echo "verteilen: ungültiger Name übersprungen" >&2; rc=1; continue ;; esac
+  # Die Endung .yml ist erlaubt: Traefik lädt aus seinem Ordner nur Dateien mit Endung.
+  case "$group${name%.yml}" in *[!a-z0-9-]*) echo "verteilen: ungültiger Name übersprungen" >&2; rc=1; continue ;; esac
   case "$group" in -*) continue ;; esac
-  [ -n "$name" ] && [ -n "$value" ] || { echo "verteilen: $group/$name ist leer, alte Datei bleibt" >&2; rc=1; continue; }
+  [ -n "${name%.yml}" ] && [ -n "$value" ] || { echo "verteilen: $group/$name ist leer, alte Datei bleibt" >&2; rc=1; continue; }
   # z. B. ein Schlüssel mit Leerzeichen; base64 von busybox überliest fremde Zeichen
   case "$value" in *[!A-Za-z0-9+/=]*) echo "verteilen: $group/$name ist ungültig, alte Datei bleibt" >&2; rc=1; continue ;; esac
   dir=$root/$group

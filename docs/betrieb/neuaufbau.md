@@ -27,9 +27,9 @@ Ziel: Aus GitHub, 1Password und Backblaze B2 ein funktionierendes NAS machen. Re
 2. `restic-b2.env` aus 1Password nach `/mnt/fast/appdata/_secrets/`, Daten aus B2 holen
    ([Restore aus B2](../backup/restore.md#5-aus-backblaze-b2-restic)): Dumps, Paperless, Homes, Plane-Uploads.
 3. Datei-Secrets aus 1Password zurücklegen (`credentials.json`, `htpasswd`, `wipe-ssh.key`, `jwt/private.pem`).
-4. Arcane und **traefik** wie in Fall A, Schritt 3 und 4. Dataset `fast/secrets` anlegen. OpenBao holt beim ersten Start die
-   Discovery-URL von Keycloak, und Keycloak liest seine Secrets aus Dateien, die sonst OpenBao liefert. Deshalb diese Dateien einmal
-   vom Mac aus 1Password legen: `scripts/secrets-von-hand.sh keycloak keycloak-db keycloak-config zot`. Dann **keycloak** deployen
+4. Dataset `fast/secrets` anlegen, Arcane wie in Fall A, Schritt 3. OpenBao holt beim ersten Start die
+   Discovery-URL über Traefik von Keycloak, und beide lesen ihre Secrets aus Dateien, die sonst OpenBao liefert. Deshalb diese Dateien einmal
+   vom Mac aus 1Password legen: `scripts/secrets-von-hand.sh traefik keycloak keycloak-db keycloak-config zot`. Dann **traefik** und **keycloak** deployen
    (Dump einspielen, siehe Schritt 5), danach **openbao**: Snapshot aus `dumps/openbao/` einspielen
    ([Restore](../dienste/openbao.md#backup-und-restore)), `scripts/secrets-einrichten.sh`.
    `bao-agent` schreibt damit alle Secrets der Dienste neu, erst dann die übrigen Stacks (Fall A, Schritt 4 und 5).

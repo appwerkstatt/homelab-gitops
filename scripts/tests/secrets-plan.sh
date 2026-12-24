@@ -37,6 +37,7 @@ GROUPS = {
     ("02-keycloak", "keycloak"): ("keycloak", set()),
     ("02-keycloak", "keycloak-db"): ("keycloak-db", set()),
     ("02-keycloak", "keycloak-config-cli"): ("keycloak-config", set()),
+    ("00-traefik", "traefik"): ("traefik", {"n8n-sso-secret"}),   # Traefik liest ihn aus traefik-dynamic/, gebaut von bao-agent
 }
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
@@ -44,11 +45,9 @@ VMAUTH = "/mnt/fast/secrets/vmauth:/etc/vmauth:ro"
 # Zugänge, mit denen die Konsole Zugänge je Aufbau verwaltet: legt scripts/secrets-einrichten.sh an, sie stehen nicht in secrets.yaml.
 KONSOLE = "/mnt/fast/secrets/_konsole:/run/konsole:ro"
 KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
-EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
-# E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
-PENDING = {
-    "traefik",
-}
+# Middlewares mit geheimen Werten, baut bao-agent (config/agent.hcl). Auch hier der Ordner, damit Traefik Änderungen sieht.
+TRAEFIK = "/mnt/fast/secrets/traefik-dynamic:/etc/traefik/dynamic:ro"
+EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE), ("00-traefik", "traefik", TRAEFIK)}
 errors = []
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 plan = yaml.safe_load(open("stacks/24-openbao/config/secrets.yaml"))
@@ -98,12 +97,8 @@ for (stack, service), (group, extra) in GROUPS.items():
     if have - want:
         errors.append(f"{stack}/{service}: liest niemand, Gruppe {group}: {sorted(have - want)}")
 used = {g for g, _ in GROUPS.values()} | {"vmauth"}
-for g in sorted(PENDING & used):
-    errors.append(f"nas/{g}: umgestellt, steht aber noch in PENDING")
-for g in sorted(set(plan["nas"]) - PENDING - used):
-    errors.append(f"nas/{g}: bindet kein Container ein, steht nicht in PENDING")
-for g in sorted(PENDING - set(plan["nas"])):
-    errors.append(f"nas/{g}: steht in PENDING, fehlt aber in secrets.yaml")
+for g in sorted(set(plan["nas"]) - used):
+    errors.append(f"nas/{g}: bindet kein Container ein")
 # Jedes Secret aus der Arcane-Env muss es auch als Datei geben. OPENBAO_* bleibt außerhalb (Spec E2 §9).
 fields = {src["onepassword"] for v in plan["nas"].values() for src in v.values() if "onepassword" in src}
 for var, ref in sorted(env.items()):
@@ -114,9 +109,13 @@ if VMAUTH not in vmauth["volumes"] or "-auth.config=/etc/vmauth/auth" not in vma
     errors.append(f"20-observability/vmauth: liest nicht /etc/vmauth/auth aus {VMAUTH}")
 if not any(c.startswith("-configCheckInterval=") for c in vmauth["command"]):
     errors.append("20-observability/vmauth: ohne -configCheckInterval wirkt ein neues Token erst nach einem Neustart")
-want = set(re.findall(r'index \.Data\.data "([a-z0-9-]+)"', open("stacks/24-openbao/config/agent.hcl").read()))
-if want != set(plan["nas"].get("vmauth", {})):
-    errors.append(f"nas/vmauth: agent.hcl liest {sorted(want)}, secrets.yaml hat {sorted(plan['nas'].get('vmauth', {}))}")
+want = set(re.findall(r'index \. "([a-z0-9-]+)"', open("stacks/24-openbao/config/agent.hcl").read()))
+have = set(plan["nas"].get("vmauth", {})) | (set(plan["nas"].get("traefik", {})) & {"n8n-sso-secret"})
+if want != have:
+    errors.append(f"agent.hcl liest {sorted(want)}, secrets.yaml hat in vmauth und traefik {sorted(have)}")
+traefik = yaml.safe_load(open("stacks/00-traefik/compose.yaml"))["services"]["traefik"]
+if TRAEFIK not in traefik["volumes"] or "--providers.file.directory=/etc/traefik/dynamic" not in traefik["command"]:
+    errors.append(f"00-traefik/traefik: liest nicht /etc/traefik/dynamic aus {TRAEFIK}")
 konsole = yaml.safe_load(open("stacks/31-labor-konsole/compose.yaml"))["services"]["konsole"]
 have = {m for v in konsole["environment"].values() for m in re.findall(r"^/run/konsole/(.+)$", str(v))}
 if have != KONSOLE_FILES or KONSOLE not in konsole["volumes"]:

@@ -83,12 +83,11 @@ for mount, groups in plan.items():
             if not ok:
                 errors.append(f"{where}: ungültige Quelle")
 
-env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
 for (stack, service), (group, extra) in GROUPS.items():
     svc = yaml.safe_load(open(f"stacks/{stack}/compose.yaml"))["services"][service]
     mounted = f"/mnt/fast/secrets/{group}:/run/secrets:ro" in (svc.get("volumes") or [])
-    if bool(svc.get("secrets")) == mounted:
-        errors.append(f"{stack}/{service}: braucht entweder secrets: aus der Env oder /mnt/fast/secrets/{group}")
+    if svc.get("secrets") or not mounted:
+        errors.append(f"{stack}/{service}: braucht /mnt/fast/secrets/{group} und kein secrets:")
     text = yaml.safe_dump({k: svc.get(k) for k in ("entrypoint", "command", "environment")}, width=10**6)
     want = set(re.findall(r"/run/secrets/([a-z0-9-]+)", text)) | extra
     have = set(plan["nas"].get(group, {}))
@@ -99,11 +98,21 @@ for (stack, service), (group, extra) in GROUPS.items():
 used = {g for g, _ in GROUPS.values()} | {"vmauth"}
 for g in sorted(set(plan["nas"]) - used):
     errors.append(f"nas/{g}: bindet kein Container ein")
-# Jedes Secret aus der Arcane-Env muss es auch als Datei geben. OPENBAO_* bleibt außerhalb (Spec E2 §9).
-fields = {src["onepassword"] for v in plan["nas"].values() for src in v.values() if "onepassword" in src}
-for var, ref in sorted(env.items()):
-    if ref not in fields and var not in ("OPENBAO_UNSEAL_KEY", "OPENBAO_BACKUP_SECRET_ID"):
-        errors.append(f".env.example: {var} zeigt auf {ref}, das fehlt in secrets.yaml")
+# Kein Secret mehr in der Arcane-Env. Was OpenBao selbst zum Start braucht, legt scripts/secrets-openbao.sh an; außer OpenBao sieht das niemand.
+for n, line in enumerate(open(".env.example"), 1):
+    if re.match(r"[A-Z0-9_]+=op://", line) or re.match(r"[A-Z0-9_]*(SECRET|PASSWORD|TOKEN|UNSEAL)[A-Z0-9_]*=", line):
+        errors.append(f".env.example:{n}: Secret in der Arcane-Env")
+OPENBAO = "/mnt/fast/secrets/_openbao:/run/secrets:ro"
+bao = yaml.safe_load(open("stacks/24-openbao/compose.yaml"))["services"]
+if OPENBAO not in bao["openbao"]["volumes"]:
+    errors.append(f"24-openbao/openbao: liest nicht {OPENBAO}")
+for service, svc in bao.items():
+    if any(v.startswith("/mnt/fast/secrets:") for v in svc["volumes"]) and "/secrets/_openbao:mode=0000" not in (svc.get("tmpfs") or []):
+        errors.append(f"24-openbao/{service}: sieht den Unseal-Schlüssel")
+want = set(re.findall(r"/run/secrets/([a-z-]+)", open("stacks/24-openbao/config/config.hcl").read()))
+have = set(re.search(r'^namen="(.*)"$', open("scripts/secrets-openbao.sh").read(), re.M).group(1).split())
+if want != have:
+    errors.append(f"config.hcl liest {sorted(want)}, secrets-openbao.sh legt {sorted(have)} an")
 vmauth = yaml.safe_load(open("stacks/20-observability/compose.yaml"))["services"]["vmauth"]
 if VMAUTH not in vmauth["volumes"] or "-auth.config=/etc/vmauth/auth" not in vmauth["command"]:
     errors.append(f"20-observability/vmauth: liest nicht /etc/vmauth/auth aus {VMAUTH}")

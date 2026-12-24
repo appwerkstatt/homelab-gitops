@@ -23,7 +23,8 @@ Ein neuer Stack kommt nur dazu, wenn
       `<name>.${LAB_DOMAIN}`, `entrypoints=websecure`, `tls.certresolver=le`.
 - [ ] **Login**: OIDC-Client im Realm **oder** `sso@docker` + Callback beim Client `oauth2-proxy`;
       `KCC_REALM_REV` hochzählen ([Login & SSO](../sicherheit/sso.md#neuen-dienst-anbinden)).
-- [ ] **Secrets**: jede Variable in `.env.example`, Secrets als `op://AppsFab/homelab-<name>/<feld>`.
+- [ ] **Secrets**: Gruppe in `stacks/24-openbao/config/secrets.yaml`, im `compose.yaml` nur
+      `/mnt/fast/secrets/<gruppe>:/run/secrets:ro` ([Secrets](../sicherheit/secrets.md#neues-secret)). Übrige Variablen in `.env.example`.
 - [ ] **Monitoring**: Health-Probe in `stacks/20-observability/config/scrape.yml` und blackbox im
       `compose.yaml` von observability an `edge-<name>` hängen.
 - [ ] **Backup**: Daten auf `fast/appdata/<name>` liegen automatisch in Tier 2. Hat der Dienst Postgres, einen
@@ -35,12 +36,13 @@ Ein neuer Stack kommt nur dazu, wenn
 
 ## Auf dem NAS und in den Werkzeugen (nach dem Merge)
 
-1. 1Password-Item `homelab-<name>` anlegen (auf dem Mac).
+1. 1Password-Item `homelab-<name>` anlegen, **vor** dem Merge. Höchstens 17 min nach dem Merge liegen die Dateien in
+   `/mnt/fast/secrets/<gruppe>/`. Erst dann den Stack deployen, sonst legt Docker einen leeren Ordner an und der Dienst startet nicht.
 2. Dataset bzw. Ordner anlegen, z. B. `zfs create fast/appdata/<name>`, Rechte passend zum Container-User.
 3. Arcane: **traefik** deployen (neues Netz).
 4. Arcane: **keycloak** deployen (neuer Client / Callback).
 5. Arcane: neue **Gitsync-App** auf `stacks/<nn>-<name>`, Name exakt `<name>`;
-   Env mit `scripts/render-env.sh <name>` setzen; deployen.
+   Env nur mit unkritischen Werten (`LAB_DOMAIN` …, siehe `.env.example`); deployen.
 6. Arcane: **observability** und **homepage** deployen.
 7. Backup-Skript aufs NAS kopieren, falls geändert.
 8. Prüfen: Seite lädt mit Login, Probe in *Homelab · Dienste & Erreichbarkeit* grün.

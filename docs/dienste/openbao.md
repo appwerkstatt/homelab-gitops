@@ -29,7 +29,10 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
 3. Datei für das Backup: `homelab-openbao/backup-secret-id` (nur der Wert, eine Zeile) nach
    `/mnt/fast/appdata/_secrets/openbao-backup-secret-id`, `chmod 600`, Besitzer root.
 4. Arcane: **traefik** (Netz `edge-openbao`), **keycloak** (Client `openbao`),
-   dann neue Gitsync-App `openbao` auf `stacks/24-openbao`, Env per `scripts/render-env.sh openbao`, deployen.
+   dann neue Gitsync-App `openbao` auf `stacks/24-openbao`, Env nur `LAB_DOMAIN`. **Vorher** das Dataset
+   `fast/secrets` anlegen ([Dateien für die NAS-Dienste](#dateien-fur-die-nas-dienste), Schritt 1) und auf dem Mac `scripts/secrets-openbao.sh` starten.
+   Ohne den Ordner `_openbao` starten weder OpenBao noch `bao-agent` und `bao-sync` (sie legen ein tmpfs darüber). Arcane deployt jeden Merge
+   auf `main` sofort: Eine Änderung, die hier eine neue Datei braucht, erst nach dem Skript mergen.
    Danach **observability** und **homepage**. Dann die [Dateien für die NAS-Dienste](#dateien-fur-die-nas-dienste) einrichten,
    erst danach **labor-konsole** und **labor-boot**.
 5. Backup-Skript aufs NAS kopieren (`docs/nas-backup/backup-offsite.sh`).
@@ -55,7 +58,7 @@ sind harmlos.
 docker exec openbao-openbao-1 bao status        # Projekt heißt "openbao", Container openbao-openbao-1
 ```
 
-Startet das NAS neu, ist OpenBao sofort entsiegelt (Seal `static`, Schlüssel aus dem Compose-Secret), kein manuelles
+Startet das NAS neu, ist OpenBao sofort entsiegelt (Seal `static`, Schlüssel aus dem Dateimount `_openbao`), kein manuelles
 Unseal. Health: `GET /v1/sys/health` (200 = initialisiert, entsiegelt, active); die Probe steht in
 *Homelab · Dienste & Erreichbarkeit*.
 
@@ -78,9 +81,6 @@ flowchart LR
 - **`bao-agent`** schreibt je Wert eine Datei, nur bei Änderung und atomar (`config/verteilen.sh`). Die Dateien bleiben liegen: Nach einem Neustart des NAS starten die Dienste
   auch ohne OpenBao.
 - Ein Container bindet nur den Ordner seiner Gruppe ein, z. B. `/mnt/fast/secrets/labor-boot:/run/secrets:ro`.
-- **Übergang E2c:** `secrets.yaml` enthält schon alle Werte der übrigen Stacks, viele Dienste lesen sie aber noch aus der
-  Arcane-Env. Ändert sich ein solcher Wert, muss er bis zur Umstellung auch dort geändert werden. Ob beide gleich sind, zeigt
-  `ssh root@<nas> 'bash -s' < scripts/secrets-vergleich.sh` (nur Namen, nie Werte).
 - **Werte, die ein Dienst nur beim Start liest, wirken erst nach seinem Neustart.** Das sind die meisten.
 - Ein entfernter Eintrag bleibt als Datei und in OpenBao stehen und wird von Hand gelöscht: erst in OpenBao, dann die Datei.
   Einzelner Wert: in der UI eine neue Version ohne diesen Schlüssel anlegen. Ganze Gruppe: *Delete metadata and all
@@ -124,8 +124,8 @@ Ein unvollständiger Eintrag wird übersprungen, ein doppeltes Token steht nur e
 Fehlt `bao-agent` das Recht auf `obs/` (403), bleibt nur diese Datei stehen, die anderen Werte kommen weiter an.
 `delete_version_after` darf an `obs/` nicht gesetzt sein: solche Einträge überspringt das Template.
 
-**Nach einer Änderung an `config/agent.hcl` `openbao-bao-agent-1` neu starten**, Arcane tut das nicht. Vor dem ersten Deploy von
-20-observability mit dieser Datei: Skript starten, `bao-agent` neu starten, dann prüfen, dass `vmauth/auth` da ist und den
+**Bei einer Änderung an `config/agent.hcl` `AGENT_CONFIG_REV` im `compose.yaml` hochzählen**, sonst läuft der Agent mit der alten
+weiter. Vor dem ersten Deploy von 20-observability prüfen, dass `vmauth/auth` da ist und den
 Zugang von n8n enthält (`grep -c bearer_token` gibt mindestens 1). Ohne die Datei startet vmauth nicht.
 
 Mounts, Policies, Rolle und Dateien legt `scripts/secrets-einrichten.sh` an. **Nach einer Änderung in `policies/` neu starten**,
@@ -133,8 +133,9 @@ sonst gilt der alte Stand.
 
 ## Unseal
 
-`seal "static"` mit 32 Byte als 64 Hex-Zeichen in `OPENBAO_UNSEAL_KEY`, `current_key_id` mit Datum
-(`20261221-1`). Der Schlüssel liegt nur in 1Password und in der Arcane-Env, nie im Ordner `fast/appdata/openbao`.
+`seal "static"` mit 32 Byte als 64 Hex-Zeichen in `/mnt/fast/secrets/_openbao/unseal-key`, `current_key_id` mit Datum
+(`20261221-1`). Der Schlüssel liegt nur in 1Password und in dieser Datei (`scripts/secrets-openbao.sh`),
+nie im Ordner `fast/appdata/openbao`. `fast/secrets` hat keine Snapshots und keine Replikation; `bao-agent` und `bao-sync` sehen den Ordner nicht.
 Wer Raft-Daten und Schlüssel hat, liest alles. **Den Schlüssel nie neu erzeugen**: ohne ihn sind Daten und jeder
 Snapshot unlesbar (siehe [Secrets](../sicherheit/secrets.md#secrets-die-man-nie-neu-erzeugt)).
 
@@ -156,8 +157,8 @@ Restore:
 
 ## Rotation
 
-- **AppRole-Secret-ID** `backup`: neuen Wert erzeugen, in 1Password ändern, `render-env` für
-  `openbao` neu setzen, Stack neu deployen. Der Self-Init läuft nur beim ersten Start; auf einer
+- **AppRole-Secret-ID** `backup`: neuen Wert erzeugen, in 1Password ändern, dann
+  `scripts/secrets-openbao.sh --ersetzen backup-secret-id`. Der Self-Init läuft nur beim ersten Start; auf einer
   bestehenden Instanz die neue Secret-ID zusätzlich einmal per
   `bao write auth/approle/role/<role>/custom-secret-id secret_id=-` setzen und die alte per
   `.../secret-id-accessor/destroy` löschen. Die Backup-Datei auf dem NAS gleichzeitig ersetzen.
@@ -169,7 +170,7 @@ Restore:
 - **Garage-Token der Konsole**: `scripts/secrets-einrichten.sh --rotate garage`.
 - **Token von `nas-sync`** (1Password-Zugang von `bao-sync`): Service Account in 1Password löschen,
   `/mnt/fast/secrets/_bootstrap/onepassword-token` löschen, `scripts/secrets-einrichten.sh`, `bao-sync` neu starten.
-- **OIDC-Client-Secret**: in 1Password ändern, Env von `openbao` neu setzen, `KCC_REALM_REV` hochzählen, beide deployen, dann
+- **OIDC-Client-Secret**: in 1Password ändern, `scripts/secrets-openbao.sh --ersetzen oidc-client-secret`, `KCC_REALM_REV` hochzählen, deployen, dann
   `auth/oidc/config` mit dem neuen Wert aktualisieren (der Self-Init überschreibt eine bestehende Instanz nicht).
 - **Unseal-Schlüssel**: nur mit Key-Wechsel (`previous_key` in `config.hcl`), nie ersatzlos.
 
@@ -179,7 +180,7 @@ Restore:
 |---|---|
 | `permission denied` auf `vault.db` | Volume nicht unter `/openbao/file` oder Besitzer des Ordners nicht `100:1000` |
 | Login per OIDC scheitert | Keycloak neu deployt? Alias `auth.appsfab.org` an `edge-openbao`? Benutzer ist nicht `christian` (`bound_claims`) |
-| Instanz bleibt `sealed` | Unseal-Schlüssel in der Env fehlt oder ist nicht der ursprüngliche |
+| Instanz bleibt `sealed` | `_openbao/unseal-key` fehlt oder ist nicht der ursprüngliche |
 | Probe rot, Status 503 | sealed oder nicht initialisiert; 429 = Standby (gibt es bei einem Node nicht) |
 | Self-Init hat nichts angelegt | Daten waren schon vorhanden; ohne Daten (`fast/appdata/openbao` leeren) neu initialisieren, vor dem Gate unkritisch |
 | `BaoSyncStale` | 1Password oder OpenBao nicht erreichbar, Token von `nas-sync` ungültig oder Tageslimit erreicht (`op service-account ratelimit`) |

@@ -39,10 +39,11 @@ sequenceDiagram
 
 | Fall | Was zu tun ist |
 |---|---|
-| neue oder geänderte Env-Variable | `scripts/render-env.sh <stack>` → Arcane → Environment → Redeploy |
+| neue oder geänderte Env-Variable | Zeile aus `.env.example` → Arcane → Environment → Redeploy |
+| Secret in 1Password geändert | Datei kommt nach höchstens 17 min von selbst, dann den Dienst neu starten ([Secrets](../sicherheit/secrets.md#ablaufe)) |
 | neuer Stack | Gitsync-App von Hand anlegen, Name = `name:` im compose |
 | nur eine gemountete Datei geändert | Zähler hochzählen (`KCC_REALM_REV`, `CF_INGRESS_REV`) oder Container von Hand neu starten |
-| `agent.hcl` (24-openbao) geändert | `openbao-bao-agent-1` von Hand neu starten |
+| `agent.hcl` (24-openbao) geändert | `AGENT_CONFIG_REV` hochzählen |
 | Grafana-Provisioning geändert | Grafana neu starten |
 | Backup-Skripte geändert | auf das NAS kopieren ([Backup](../backup/index.md#anderungen-ausrollen)) |
 | n8n-Workflow geändert | in n8n neu importieren ([Workflows](../dienste/n8n.md#workflows-im-repo)) |

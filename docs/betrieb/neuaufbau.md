@@ -13,8 +13,8 @@ Ziel: Aus GitHub, 1Password und Backblaze B2 ein funktionierendes NAS machen. Re
    (System → General → Manage Configuration). Das bringt u. a. den Schlüssel für den Pool `backup`, Shares, Cronjobs.
    Ohne Export: `bash /mnt/backup/scripts/nas-backup/deploy.sh` legt Snapshot-, Replikations- und Cronjobs neu an.
 3. **Arcane** als TrueNAS-App installieren (App-Pool `fast`), dieses Repo als GitOps-Quelle eintragen.
-4. **Stacks** anlegen und deployen, jeweils mit Env aus `scripts/render-env.sh <stack>`:
-   traefik → forgejo + keycloak → oauth2-proxy → Rest (siehe [Startreihenfolge](../architektur/index.md#startreihenfolge)).
+4. **Stacks** anlegen und deployen, Env mit den unkritischen Werten aus `.env.example`:
+   traefik → openbao → forgejo + keycloak → oauth2-proxy → Rest (siehe [Startreihenfolge](../architektur/index.md#startreihenfolge)).
    Gitsync-Apps genauso benennen wie vorher (Slugs wie `garages3`, `registryzot`, `plane`).
 5. Registry-Credentials in Arcane: `127.0.0.1:5000` mit Benutzer `pull`.
 6. VM `n8n-sandbox` und Bridge `br88` prüfen (stecken in der Konfig), sonst nach
@@ -30,7 +30,7 @@ Ziel: Aus GitHub, 1Password und Backblaze B2 ein funktionierendes NAS machen. Re
 4. Dataset `fast/secrets` anlegen, Arcane wie in Fall A, Schritt 3. OpenBao holt beim ersten Start die
    Discovery-URL über Traefik von Keycloak, und beide lesen ihre Secrets aus Dateien, die sonst OpenBao liefert. Deshalb diese Dateien einmal
    vom Mac aus 1Password legen: `scripts/secrets-von-hand.sh traefik keycloak keycloak-db keycloak-config zot`. Dann **traefik** und **keycloak** deployen
-   (Dump einspielen, siehe Schritt 5), danach **openbao**: Snapshot aus `dumps/openbao/` einspielen
+   (Dump einspielen, siehe Schritt 5), danach `scripts/secrets-openbao.sh` und **openbao**: Snapshot aus `dumps/openbao/` einspielen
    ([Restore](../dienste/openbao.md#backup-und-restore)), `scripts/secrets-einrichten.sh`.
    `bao-agent` schreibt damit alle Secrets der Dienste neu, erst dann die übrigen Stacks (Fall A, Schritt 4 und 5).
    `bao-sync` startet noch nicht: Sein Image liegt in Zot und muss neu gebaut werden.

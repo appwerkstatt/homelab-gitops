@@ -1,47 +1,39 @@
 # Secrets (1Password)
 
-**1Password, Vault `AppsFab`, ist die einzige Quelle der Wahrheit.** Das Repo sagt nur, *welche* Secrets es
-gibt und *wo* sie in 1Password liegen. Die Arcane-Env ist nur die Laufzeit-Kopie.
-
-!!! info "Umstellung auf OpenBao läuft"
-    `30-labor-boot`, `31-labor-konsole` und vmauth (`20-observability`) lesen ihre Secrets schon als Dateien
-    aus OpenBao. Welcher Wert woher kommt, steht in `stacks/24-openbao/config/secrets.yaml`, der Ablauf unter [OpenBao](../dienste/openbao.md#dateien-fur-die-nas-dienste). Die übrigen
-    Stacks folgen einzeln. Bis dahin gilt für sie diese Seite.
+**1Password, Vault `AppsFab`, ist die einzige Quelle der Wahrheit.** OpenBao holt die Werte von dort und legt sie als Dateien auf
+das NAS. Im Repo und in der Arcane-Env steht kein Secret.
 
 ```mermaid
 flowchart LR
-  op[(1Password<br/>AppsFab)] -->|scripts/render-env.sh stack| env[Text in der Zwischenablage]
-  env -->|einfügen| arcane[Arcane → Stack → Environment]
-  arcane -->|Redeploy| c[Container]
-  repo[.env.example<br/>op://-Referenzen] -.-> op
+  op[(1Password<br/>AppsFab)] -->|bao-sync, alle 15 min| bao[(OpenBao)]
+  bao -->|bao-agent| f["/mnt/fast/secrets/gruppe/name"]
+  f -->|/run/secrets| c[Container]
+  repo[secrets.yaml<br/>nur Verweise] -.-> bao
 ```
 
 ## Bestandteile
 
-- **[`.env.example`](https://github.com/appwerkstatt/homelab-gitops/blob/main/.env.example)** listet jede Variable, die ein `compose.yaml` per `${VAR}` liest:
-  Secrets als `op://AppsFab/<item>/<feld>`, unkritische Werte im Klartext.
-- **`scripts/check-env.sh`** (CI): schlägt fehl, wenn ein Stack eine Variable nutzt, die dort fehlt.
-- **`scripts/render-env.sh <stack>`**: gibt genau die Variablen eines Stacks mit aufgelösten Werten aus.
-  Braucht die 1Password-CLI `op`, die nur auf Christians Mac angemeldet ist.
+- **[`secrets.yaml`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/24-openbao/config/secrets.yaml)** sagt je Datei, woher der Wert kommt.
+  Betrieb: [OpenBao](../dienste/openbao.md#dateien-fur-die-nas-dienste).
+- **[`.env.example`](https://github.com/appwerkstatt/homelab-gitops/blob/main/.env.example)** listet die unkritischen Variablen, die ein `compose.yaml` per `${VAR}` liest.
+- **CI**: `scripts/check-env.sh` meldet fehlende Variablen, `scripts/tests/secrets-plan.sh` prüft, dass jeder Container genau die
+  Dateien bekommt, die er liest, und dass kein Secret in `.env.example` steht.
+- **Ausnahme OpenBao**: seine eigenen drei Secrets legt `scripts/secrets-openbao.sh` an.
 
 ## Abläufe
 
-**Env eines Stacks setzen**
+**Secret rotieren**: nur in 1Password ändern, höchstens 17 min auf die neue Datei warten, Dienst neu starten. Datenbank-Passwörter
+zuerst in der Datenbank ändern (`ALTER USER`), Client-Secrets nach [Keycloak](../dienste/keycloak.md#realm-andern).
 
-```bash
-scripts/render-env.sh keycloak | pbcopy   # auf dem Mac
-```
+### Neues Secret
 
-Dann in Arcane → Stack → *Environment* einfügen → *Redeploy*. Nie in eine Datei im Repo umleiten.
+1. Feld in 1Password anlegen, Item `homelab-<dienst>`.
+2. Zeile in `secrets.yaml`, Gruppe je Container, damit er nichts anderes sieht.
+3. Im `compose.yaml` den Ordner nach `/run/secrets` einbinden. Kann das Image `*_FILE`, den Pfad setzen, sonst die Variable im
+   Start-Befehl aus der Datei lesen und bei leerer Datei abbrechen (Muster: `stacks/14-plane/compose.yaml`).
+4. Container in `scripts/tests/secrets-plan.sh` eintragen. Erst deployen, wenn die Datei da ist.
 
-**Secret rotieren**: zuerst in 1Password ändern, dann `render-env.sh` und in Arcane setzen. Nie nur in Arcane
-ändern, sonst driftet die Quelle.
-
-**Secret eines umgestellten Stacks rotieren**: nur in 1Password ändern, auf die neue Datei warten (höchstens 17 min), Dienst neu
-starten (vmauth liest seine Datei selbst neu). Liest ein anderer Stack denselben Wert noch aus der Env (Kommentar in `secrets.yaml`), auch dort setzen.
-
-**Neue Variable**: im `compose.yaml` nutzen, in `.env.example` mit `op://`-Referenz eintragen, Feld in
-1Password anlegen. Alles im selben PR.
+`docker exec` sieht Variablen aus dem Start-Befehl nicht.
 
 ## Datei-Secrets
 

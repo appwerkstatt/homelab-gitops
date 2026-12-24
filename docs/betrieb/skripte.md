@@ -6,7 +6,9 @@ Alle Hilfsskripte im Repo auf einen Blick: wo sie laufen und wofür. Details ste
 
 | Skript | Aufgabe | Mehr |
 |---|---|---|
-| [`scripts/render-env.sh <stack>`](https://github.com/appwerkstatt/homelab-gitops/blob/main/scripts/render-env.sh) | Arcane-Env eines Stacks aus `.env.example` + 1Password, Ausgabe auf stdout (`\| pbcopy`) | [Secrets](../sicherheit/secrets.md) |
+| [`scripts/secrets-einrichten.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/scripts/secrets-einrichten.sh) | Zugänge von `bao-agent`, `bao-sync` und der Labor-Konsole anlegen oder wechseln | [OpenBao](../dienste/openbao.md#dateien-fur-die-nas-dienste) |
+| [`scripts/secrets-openbao.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/scripts/secrets-openbao.sh) | die drei Secrets, die OpenBao selbst zum Start braucht, auf das NAS legen | [OpenBao](../dienste/openbao.md#unseal) |
+| [`scripts/secrets-von-hand.sh <gruppe>…`](https://github.com/appwerkstatt/homelab-gitops/blob/main/scripts/secrets-von-hand.sh) | nur beim Neuaufbau: Dateien einzelner Gruppen aus 1Password anlegen, solange OpenBao fehlt | [Neuaufbau](neuaufbau.md) |
 | [`scripts/render-n8n-workflows.sh [name]`](https://github.com/appwerkstatt/homelab-gitops/blob/main/scripts/render-n8n-workflows.sh) | n8n-Workflow-Vorlagen mit echten Telegram-Chat-IDs nach `~/Downloads/n8n-workflows/` | [n8n](../dienste/n8n.md#workflows-im-repo) |
 | [`scripts/restore-drill.sh <app>`](https://github.com/appwerkstatt/homelab-gitops/blob/main/scripts/restore-drill.sh) | neuesten Dump aus B2 in eine Wegwerf-Postgres, Kerntabelle zählen (`keycloak`, `paperless`, `n8n`, `plane`) | [Restore üben](../backup/restore.md#restore-uben) |
 | [`docs/nas-backup/restic-prune.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/restic-prune.sh) | monatliches `restic forget --prune` mit dem Prune-Key | [Backup-Skripte](../nas-backup/README.md) |

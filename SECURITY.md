@@ -21,7 +21,7 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 | 12 | Keine kontrollierte Update-Strategie | 🟢 | **Renovate** (`renovate.json`): Major nur nach Freigabe |
 | 13 | Registry ohne Vuln-Scanning | 🟢 | Zot **Trivy-CVE-Scanning** + scrub aktiviert (`zot.json`) |
 | 14 | Entschlüsselte Secrets-Datei ungeschützt | 🟡 | README: eigenes Dataset `fast/appdata/_secrets`, `chmod 600`, aus Backups ausschließen |
-| 15 | Zwei Secret-Quellen (SOPS-Datei unvollständig vs. Arcane-Env) → Drift, kein Rebuild aus Git möglich | 🟡 | 2026-11: SOPS entfernt; 1Password = einzige Quelle, `.env.example` = vollständige `op://`-Liste, CI-Check `scripts/check-env.sh` |
+| 15 | Zwei Secret-Quellen (SOPS-Datei unvollständig vs. Arcane-Env) → Drift, kein Rebuild aus Git möglich | 🟡 | 2026-11: SOPS entfernt; 1Password = einzige Quelle. 2026-12: Verteilung über OpenBao als Dateien, keine Secrets mehr in der Arcane-Env, Liste `stacks/24-openbao/config/secrets.yaml` |
 | 16 | Keycloak öffentlich (Tunnel) ohne Brute-Force-Schutz; Admin-Konsole + master-Realm aus dem Internet erreichbar | 🔴 | 2026-11: `bruteForceProtected` + Passwort-Policy im Realm-JSON; Traefik-Router `keycloak-admin` mit `ipallowlist` (nur LAN) für `/admin` und `/realms/master`. Öffentlicher Login auf `auth.appsfab.org` (Realm-`frontendUrl` = Issuer für alle Clients), `auth.lab.appsfab.org` nur noch intern |
 | 17 | Kein Alerting | 🔴 | 2026-11: vmalert + Alertmanager → Telegram, blackbox-Probes, Offsite-Backup-Alter als Metrik |
 | 18 | Anonymer LAN-Zugriff: Zot lesbar ohne Login, `mirror.lab` offener Docker-Hub-Proxy, `docs-ai`/`home` ohne SSO | 🟡 | 2026-11: Zot `anonymousPolicy: []` (UI per Keycloak-OIDC, Robots `ci`/`pull`), `mirror.lab` nur VLAN 80 + 10 (`MIRROR_ALLOWED_CIDRS`), `docs-ai` + `home` hinter `sso@docker` |
@@ -58,7 +58,7 @@ Schweregrade: 🔴 hoch · 🟡 mittel · 🟢 niedrig/Hinweis.
 
 ## Grundsätzlich gut (bestätigt)
 
-- Keine Klartext-Secrets im Repo (`${VARS}` + `op://`-Referenzen), `.gitignore` greift; Werte nur in 1Password.
+- Keine Klartext-Secrets im Repo (nur Verweise in `stacks/24-openbao/config/secrets.yaml`), `.gitignore` greift; Werte nur in 1Password.
 - Datenbanken nur in internen Netzen (kein Port-Mapping), Web-Dienste nur über Traefik.
 - Image-Pinning durchgängig (Tag), Actions per Digest; Daten getrennt von Stack-Definition (eigene Datasets).
 - IaC offsite bei GitHub → die Reproduzierbarkeit, die die Update-Katastrophe verhindert.

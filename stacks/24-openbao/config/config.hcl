@@ -1,5 +1,5 @@
 # OpenBao: Server-Konfiguration und Self-Init (einmal beim ersten Start; Spec Secrets-E1, Abschnitt 6).
-# Werte kommen als Compose-Secrets aus der Arcane-Env (/run/secrets/...), nie aus dieser Datei.
+# Werte kommen als Dateien aus /mnt/fast/secrets/_openbao (/run/secrets/...), nie aus dieser Datei.
 ui = true
 api_addr     = "https://bao.lab.appsfab.org"
 cluster_addr = "http://127.0.0.1:8201"
@@ -16,7 +16,7 @@ storage "raft" {
   node_id = "nas"
 }
 
-# Schlüssel = 32 Byte als 64 Hex-Zeichen (openssl rand -hex 32), als Datei aus dem Compose-Secret.
+# Schlüssel = 32 Byte als 64 Hex-Zeichen (openssl rand -hex 32), als Datei aus /mnt/fast/secrets/_openbao.
 # Beim Wechsel des Schlüssels current_key_id ändern (Format <YYYYMMDD>-<n>) und den alten als previous_key eintragen.
 seal "static" {
   current_key_id = "20261221-1"

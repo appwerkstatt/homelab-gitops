@@ -24,8 +24,12 @@
 2. **Im selben Commit** `KCC_REALM_REV` im `compose.yaml` hochzählen.
 3. PR, Merge; Arcane deployt, kcc läuft und endet mit Exit 0.
 
-Neue OIDC-Client-Secrets (`*_OIDC_CLIENT_SECRET`) gehören in die Arcane-Env von `keycloak` **und** des
-Consumers. Fehlt eins, setzt kcc das Secret leer. Details und Gate-Tests:
+Client-Secrets kommen als Dateien aus [OpenBao](openbao.md) (Gruppe `keycloak-config`). Ein neues braucht eine Zeile in
+`stacks/24-openbao/config/secrets.yaml`, eine im Start-Befehl von kcc und `$(env:…)` im Realm-JSON. Fehlt Datei
+oder Zeile, bricht kcc ab, ohne den Realm anzufassen. Nur Buchstaben und Ziffern verwenden: `"` und `\` brechen den Import ab.
+
+**Client-Secret wechseln:** in 1Password ändern, bis zu 17 min auf die Datei warten, dann `KCC_REALM_REV` hochzählen und deployen.
+Den Dienst danach neu starten; oauth2-proxy liest seine Datei laufend neu, dort scheitern Logins, bis kcc gelaufen ist. Details und Gate-Tests:
 [`RECONCILE.md`](https://github.com/appwerkstatt/homelab-gitops/blob/main/stacks/02-keycloak/RECONCILE.md).
 
 ## Gruppen

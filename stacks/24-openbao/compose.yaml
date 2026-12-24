@@ -74,7 +74,7 @@ services:
 # config.hcl liest sie per file:// bzw. eval_source = "file". Nie in Git, Logs oder UI.
 secrets:
   unseal-key:         {environment: OPENBAO_UNSEAL_KEY}           # openssl rand -hex 32 (64 Hex-Zeichen), nie neu erzeugen
-  oidc-client-secret: {environment: OPENBAO_OIDC_CLIENT_SECRET}   # auch in der Env von keycloak (Realm-Client openbao)
+  oidc-client-secret: {environment: OPENBAO_OIDC_CLIENT_SECRET}   # derselbe Wert wie keycloak-config/openbao-client-secret (Realm-Client openbao)
   backup-secret-id:   {environment: OPENBAO_BACKUP_SECRET_ID}     # AppRole backup (nur Raft-Snapshot)
 
 networks:

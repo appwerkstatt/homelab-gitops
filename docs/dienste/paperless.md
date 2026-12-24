@@ -195,8 +195,7 @@ freie Funktion von Paperless-ngx, nichts wird gepatcht.
 ### Rollout
 
 1. `openssl rand -base64 32 | tr -d '/+='` → 1Password `homelab-paperless`, Feld `oidc-client-secret`.
-2. `scripts/render-env.sh keycloak` in die Arcane-Env von Keycloak einfügen. Paperless bekommt den Wert als Datei
-   ([OpenBao](openbao.md), höchstens 15 min nach 1Password). Erst Keycloak deployen, dann Paperless.
+2. Keycloak und Paperless bekommen den Wert als Datei ([OpenBao](openbao.md), höchstens 15 min nach 1Password). Erst Keycloak deployen, dann Paperless.
 3. Alle vier verknüpfen ihr Konto (siehe oben). Die Konten in Paperless brauchen dafür nichts Besonderes.
 4. **Schritt 2**, wenn alle verknüpft haben: im `compose.yaml` `PAPERLESS_DISABLE_REGULAR_LOGIN` und
    `PAPERLESS_REDIRECT_LOGIN_TO_SSO` auf `"true"`. Dann springt die Login-Seite direkt zu Keycloak und das

@@ -68,9 +68,9 @@ und als **Dokument** in 1Password; die Zuordnung steht unten in `.env.example`.
 
 ## Realm-Client-Secrets
 
-`*_OIDC_CLIENT_SECRET` gehören in die Env des `keycloak`-Stacks **und** des jeweiligen Dienstes.
-keycloak-config-cli setzt sie beim Reconcile in den Realm (`$(env:…)`). Fehlt eine Variable, wird das Secret
-leer und der Login des Dienstes bricht.
+Sie liegen in 1Password und kommen über OpenBao als Dateien zu Keycloak (Gruppe `keycloak-config`) und zum jeweiligen Dienst.
+keycloak-config-cli setzt sie beim Reconcile in den Realm (`$(env:…)`). Fehlt eine Datei oder Variable,
+bricht er ab und lässt den Realm, wie er ist.
 
 !!! note "Geschichte"
     Bis 2026-11 gab es zusätzlich SOPS/age (`secrets.enc.env`). Die Datei war unvollständig und wurde von

@@ -37,6 +37,7 @@ services:
       KONSOLE_DNS_ZONE: kubernetes
       # Bedienfeld: Basis-Images, Distributionen und NAS-Dienste aus profiles.yaml (liegt neben dieser Datei).
       KONSOLE_PROFILES: /config/profiles.yaml
+      KONSOLE_PROFILES_REV: "1"          # hochzählen, wenn sich profiles.yaml ändert: die Konsole liest sie nur beim Start
       # M2a Neubau-Knopf: Katalog (Entwürfe, Profile, Bausteine) als Checkout, den git-sync unten aktuell hält.
       # Ohne KONSOLE_KATALOG bleibt die Seite "Cluster" aus. Alles Weitere liegt unter /data und entsteht von selbst:
       #   /data/ssh/konsole_ed25519(.pub)  SSH-Schlüssel der Konsole für die Nodes (beim ersten Start erzeugt)

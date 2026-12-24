@@ -1,4 +1,6 @@
 # profiles.yaml – Basis-Images, Kubernetes-Distributionen und NAS-Dienste der Labor-Konsole.
+# Braucht eine Konsole mit der Seite NAS (UX P2): Eine ältere startet mit den Feldern unter nas nicht.
+# Vor einem Rollback der Konsole deshalb zuerst diese Datei zurücksetzen.
 # Die Konsole liest die Datei über KONSOLE_PROFILES. Unbekannte Felder oder ein Tippfehler
 # sind ein Startfehler: Die Konsole startet dann nicht. Vorlage und Feldbeschreibung:
 # docs/profiles.example.yaml im Repo labor-konsole.
@@ -7,6 +9,18 @@
 #   /mnt/data/provisioning, read-only). "Bereit" heißt: Ordner existiert und ist nicht leer.
 #   Seit M2a ist das der Image-Zwischenspeicher der Konsole (KONSOLE_INSTALL_CACHE); er füllt sich
 #   mit "Image herunterladen" auf der Seite Cluster.
+#
+# nas.dienste, je Dienst (nur name ist Pflicht):
+#   detail    was es ist, klein unter dem Namen
+#   check     Adresse, die jede Minute gefragt wird; ohne check steht „nicht geprüft“ da
+#   erwartet  erlaubte HTTP-Antworten; ohne Angabe gilt jede unter 500 als „läuft“
+#   enthaelt  Text, der in den ersten 4 KiB der Antwort stehen muss
+#   fuer      wer ihn braucht: aufbau, cluster oder konsole; ohne Angabe steht er unter „Weitere“
+#   folge     was ohne ihn ausfällt, ohne Punkt am Ende
+#   ersatz    true: Es geht auch ohne ihn weiter, eine Störung ist orange statt rot
+#   logs      Name des Containers in Loki, für „Logs in Grafana“
+# nas.grafana: Adresse von Grafana, nur für die Links.
+# Als gestört gilt ein Dienst nach zwei Fehlversuchen im Abstand von 10 s.
 
 basen:
   - id: ubuntu-server
@@ -34,15 +48,97 @@ profile:
 nas:
   name: DXP4800+
   adresse: 192.168.80.50
+  grafana: https://grafana.lab.appsfab.org
   dienste:
-    # check: jede HTTP-Antwort unter 500 innerhalb 3 s zählt als "läuft"; ohne check grau.
+    # Ein Name ohne Dienst antwortet über Traefik mit 404. 404 darf deshalb nur dort als „läuft“
+    # stehen, wo kein Traefik davor ist (Netboot).
     - name: Netboot
-      detail: bootd (HTTP, .49)   # prüft nur, dass bootd antwortet; TFTP und dnsmasq nicht
+      detail: bootd und dnsmasq, geprüft wird bootd
       check: http://192.168.80.49:8080/
-    - name: Garage S3
-      check: https://s3.lab.appsfab.org/
+      erwartet: [404]
+      fuer: aufbau
+      folge: Kein Pi lässt sich neu aufbauen
+      logs: labor-boot-bootd-1
     - name: Registry
+      detail: Zot, eigene Images
       check: https://registry.lab.appsfab.org/v2/
-    # Backup bleibt ohne check (grau): Die Konsole kennt den Stand der Litestream-Sicherung nicht.
-    - name: Backup
-      detail: Litestream → Garage
+      erwartet: [200, 401]
+      fuer: aufbau
+      folge: Konsole und eigene Images nicht ladbar
+      logs: registryzot-zot-1
+    # Die Caches lassen nur bestimmte Netze zu. Von woanders kommt 403, aber nur, solange der Container läuft.
+    - name: Cache Docker Hub
+      detail: docker.io
+      check: https://mirror.lab.appsfab.org/v2/
+      erwartet: [200, 403]
+      fuer: aufbau
+      ersatz: true
+      folge: Images von docker.io kommen direkt aus dem Internet
+      logs: registry-cache-dockerhub-1
+    - name: Cache ghcr
+      detail: ghcr.io
+      check: https://ghcr-mirror.lab.appsfab.org/v2/
+      erwartet: [200, 403]
+      fuer: aufbau
+      ersatz: true
+      folge: Images von ghcr.io kommen direkt aus dem Internet
+      logs: registry-cache-ghcr-1
+    - name: Cache quay
+      detail: quay.io
+      check: https://quay-mirror.lab.appsfab.org/v2/
+      erwartet: [200, 403]
+      fuer: aufbau
+      ersatz: true
+      folge: Images von quay.io kommen direkt aus dem Internet
+      logs: registry-cache-quay-1
+    - name: Cache registry.k8s.io
+      detail: registry.k8s.io
+      check: https://k8s-mirror.lab.appsfab.org/v2/
+      erwartet: [200, 403]
+      fuer: aufbau
+      ersatz: true
+      folge: Images von registry.k8s.io kommen direkt aus dem Internet
+      logs: registry-cache-registryk8s-1
+    # Forgejo und Keycloak laufen über Cloudflare: Ohne Internet stehen sie womöglich als gestört da.
+    - name: Forgejo
+      detail: labor-katalog für Flux und Konsole
+      check: https://git.appsfab.org/api/healthz
+      erwartet: [200]
+      enthaelt: pass
+      fuer: cluster
+      folge: Keine PRs, kein Abgleichen
+      logs: forgejo-forgejo-1
+    - name: OpenBao             # versiegelt antwortet es mit 503 und gilt als gestört
+      detail: Secrets der Cluster
+      check: https://bao.lab.appsfab.org/v1/sys/health
+      erwartet: [200]
+      fuer: cluster
+      folge: Neue und geänderte Secrets kommen nicht an
+      logs: openbao-openbao-1
+    - name: Garage S3
+      detail: Backups der Datenbanken
+      check: https://s3.lab.appsfab.org/
+      erwartet: [403]
+      enthaelt: Garage
+      fuer: cluster
+      folge: Keine Backups, kein Restore
+      logs: garages3-garage-1
+    - name: Observability       # nur vmauth; Loki, VictoriaMetrics und Grafana dahinter sind ungeprüft
+      detail: Metriken, Logs und Alerts, geprüft wird der Eingang
+      check: https://obs-write.lab.appsfab.org/health
+      erwartet: [200]
+      fuer: cluster
+      folge: Lücken in Grafana, keine Alerts
+      logs: observability-vmauth-1
+    - name: Keycloak
+      detail: Login
+      check: https://auth.appsfab.org/realms/AppsFab/.well-known/openid-configuration
+      erwartet: [200]
+      enthaelt: issuer
+      fuer: konsole
+      folge: Keine neue Anmeldung
+      logs: keycloak-keycloak-1
+    - name: Backup der Konsole  # ohne check: Die Konsole kennt den Stand von Litestream nicht
+      detail: Litestream nach Garage
+      fuer: konsole
+      folge: Bei Datenverlust fehlt der letzte Stand

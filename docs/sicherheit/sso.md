@@ -55,8 +55,8 @@ Die Flow-Details stehen in [`realm/PASSKEYS.md`](https://github.com/appwerkstatt
 === "App kann OIDC"
 
     1. Client im Realm-JSON anlegen (Redirect-URIs, Gruppen-Mapper), `KCC_REALM_REV` hochzählen.
-    2. Secret erzeugen, in 1Password ablegen, als `<NAME>_OIDC_CLIENT_SECRET` in `.env.example` eintragen.
-    3. Variable in die Arcane-Env von `keycloak` **und** des Dienstes setzen, dann Keycloak deployen, danach den Dienst.
+    2. Secret erzeugen, in 1Password ablegen, in `stacks/24-openbao/config/secrets.yaml` für `keycloak-config` **und** den Dienst eintragen.
+    3. Variable im Start-Befehl von `keycloak-config-cli` ergänzen. Sobald die Dateien da sind, Keycloak deployen, danach den Dienst.
 
 === "App kann kein OIDC"
 

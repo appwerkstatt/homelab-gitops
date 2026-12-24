@@ -17,50 +17,31 @@ master admin (`christian`):
    access grants can be OFF).
 2. The new client → **Service account roles → Assign role** → "Filter by realm roles" → assign
    **`admin`** (master super-admin role; lets kcc manage the AppsFab realm).
-3. **Credentials** tab → copy the **Client secret**.
-4. In **Arcane → `keycloak` stack → Environment**, set `KCC_CLIENT_SECRET` to that value.
+3. **Client scopes** tab → **Add client scope** → `kc-admin-api` as **Default**. Since Keycloak 26.8.2 the admin API
+   answers a token without this scope with 401, and kcc fails with `HTTP 401 Unauthorized`.
+4. **Credentials** tab → copy the **Client secret**.
+5. Put that value into 1Password, item `homelab-keycloak`, field `kcc-client-secret`. `bao-sync` copies it to OpenBao within
+   15 minutes, `bao-agent` writes it to `/mnt/fast/secrets/keycloak-config/kcc-client-secret`, kcc reads it from there.
 
 Compose wires this via `KEYCLOAK_GRANTTYPE=client_credentials`,
-`KEYCLOAK_CLIENTID=keycloak-config-cli`, `KEYCLOAK_CLIENTSECRET=${KCC_CLIENT_SECRET}`,
-`KEYCLOAK_LOGINREALM=master`.
+`KEYCLOAK_CLIENTID=keycloak-config-cli`, `KEYCLOAK_LOGINREALM=master`; the start command sets `KEYCLOAK_CLIENTSECRET`.
 
-## One-time migration (do this once, before the first kcc run)
+## Client secrets
 
-The four client secrets used to be `CHANGE_ME_*` placeholders rotated by hand in the Keycloak
-UI. The live values must be set in the **Arcane environment** for this stack (the source of
-truth for env vars — `compose.yaml`'s `${...}` interpolation, including kcc's secret
-pass-throughs, resolves from it) so kcc reconciles to the **same** secret each downstream app
-already uses — otherwise kcc would overwrite the live secret with an empty value and break
-those apps' logins.
+**1Password is the source of truth** (vault `AppsFab`). `bao-sync` copies the values to OpenBao, `bao-agent` writes one file per
+value to `/mnt/fast/secrets/keycloak-config/` (`stacks/24-openbao/config/secrets.yaml`, group `keycloak-config`; see
+`docs/dienste/openbao.md`). The start command of kcc in `compose.yaml` turns them into the variables that `$(env:VAR)` in the
+realm JSON refers to. A missing or empty file aborts kcc before it touches the realm.
 
-> **1Password is the source of truth** for these values (vault `AppsFab`, references in the repo's
-> `.env.example`); the Arcane env is the runtime copy. `scripts/render-env.sh keycloak` prints the
-> complete env for this stack. The old SOPS `secrets.enc.env` was removed in 2026-11.
-
-1. Read each client's current secret. Easiest from the admin console: realm **AppsFab** →
-   **Clients** → *client* → **Credentials** tab → **Client secret**, for `grafana`, `forgejo`,
-   `netboot-console`, `oauth2-proxy`. (Or via kcadm using the service account from above — see the
-   gate-tests block for the `config credentials --client … --secret …` form, then `get clients`.)
-2. In **Arcane → the `keycloak` stack → Environment**, set the four canonical vars to those
-   values: `GRAFANA_OIDC_CLIENT_SECRET`, `FORGEJO_OIDC_CLIENT_SECRET`,
-   `NETBOOT_OIDC_CLIENT_SECRET`, `OAUTH2_PROXY_CLIENT_SECRET`. `GRAFANA_*` and `OAUTH2_PROXY_*`
-   are likely already set (the existing Grafana/oauth2-proxy stacks use them), so the new ones
-   to **add** are `FORGEJO_OIDC_CLIENT_SECRET` and `NETBOOT_OIDC_CLIENT_SECRET`. (Plus
-   `KCC_CLIENT_SECRET` from the service-account section above.) Then redeploy the stack so kcc
-   picks them up.
-
-> **Every client the realm gains needs its `$(env:VAR)` set in this Arcane env**, or kcc
-> reconciles that client's secret to empty and breaks its login. The **cluster (M4a)** clients
-> `argocd-k8s` / `grafana-k8s` / `oauth2-proxy-k8s` add three more:
-> `ARGOCD_OIDC_CLIENT_SECRET`, `GRAFANA_K8S_OIDC_CLIENT_SECRET`,
-> `OAUTH2_PROXY_K8S_OIDC_CLIENT_SECRET` — values come from the 1Password vault `AppsFab` items
-> `argocd-oidc` (field `clientSecret`), `grafana-oidc` (`client_secret`), `oauth2-proxy-k8s`
-> (`client-secret`), which are canonical on the cluster side.
+> **Every client the realm gains needs three lines:** the value in `secrets.yaml`, the variable in the start command of kcc,
+> and `$(env:VAR)` in the realm JSON. A variable that the start command does not set makes kcc abort with
+> `Cannot resolve variable`. The value has to be on the NAS **before** kcc runs: merge `secrets.yaml` first, or
+> restart kcc after the next `bao-sync` run.
 
 > **Forgejo wrinkle:** Forgejo's OIDC secret is **not** read from env at runtime — it was applied
 > once via `forgejo admin auth add-oauth ... --secret '<value>'` and lives in `gitea.db`. Use the
-> **same** `FORGEJO_OIDC_CLIENT_SECRET` value there. To rotate it later, update both the Arcane
-> env (for kcc → realm) **and** re-run Forgejo's `update-oauth` with the new value.
+> **same** value as 1Password `homelab-forgejo/oidc-client-secret` there. To rotate it later, change it in 1Password
+> (kcc → realm, on its next run) **and** re-run Forgejo's `update-oauth` with the new value.
 
 ## How a change reconciles
 
@@ -88,19 +69,19 @@ committed to avoid drift.
 ## Gate tests (run on the NAS after deploy)
 
 ```bash
-# kcadm login as the kcc service account (reused below); <KCC_CLIENT_SECRET> = the Arcane value
+# kcadm login as the kcc service account (reused below); secret = /mnt/fast/secrets/keycloak-config/kcc-client-secret
 docker exec keycloak-keycloak-1 /opt/keycloak/bin/kcadm.sh config credentials \
   --server http://localhost:8080 --realm master \
-  --client keycloak-config-cli --secret '<KCC_CLIENT_SECRET>'
+  --client keycloak-config-cli --secret "$(cat /mnt/fast/secrets/keycloak-config/kcc-client-secret)"
 
 # G1 reconcile: change displayName in the JSON + bump KCC_REALM_REV, redeploy, then:
 docker exec keycloak-keycloak-1 /opt/keycloak/bin/kcadm.sh get realms/AppsFab --fields displayName
 
-# G2 no placeholders: each client's live secret equals the Arcane env value (spot-check grafana)
+# G2 no placeholders: each client's live secret equals the file (spot-check grafana)
 gid=$(docker exec keycloak-keycloak-1 /opt/keycloak/bin/kcadm.sh get clients -r AppsFab \
         -q clientId=grafana --fields id --format csv --noquotes)
 docker exec keycloak-keycloak-1 /opt/keycloak/bin/kcadm.sh get clients/$gid/client-secret \
-  -r AppsFab --fields value --format csv --noquotes   # must equal $GRAFANA_OIDC_CLIENT_SECRET
+  -r AppsFab --fields value --format csv --noquotes   # must equal /mnt/fast/secrets/keycloak-config/grafana-client-secret
 
 # G4 idempotency: inspect the one-shot container's logs/exit on two consecutive redeploys
 docker logs keycloak-keycloak-config-cli-1 2>&1 | tail -20   # expect "updated"/"unchanged", no "created", exit 0

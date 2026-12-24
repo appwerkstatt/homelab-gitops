@@ -28,7 +28,7 @@ Reihenfolge wie in [Neuen Stack anlegen](../betrieb/neuer-stack.md):
    `docker run --rm --entrypoint id quay.io/openbao/openbao:<version> openbao`.
 3. Datei für das Backup: `homelab-openbao/backup-secret-id` (nur der Wert, eine Zeile) nach
    `/mnt/fast/appdata/_secrets/openbao-backup-secret-id`, `chmod 600`, Besitzer root.
-4. Arcane: **traefik** (Netz `edge-openbao`), **keycloak** (Client `openbao`, Env mit `OPENBAO_OIDC_CLIENT_SECRET`),
+4. Arcane: **traefik** (Netz `edge-openbao`), **keycloak** (Client `openbao`),
    dann neue Gitsync-App `openbao` auf `stacks/24-openbao`, Env per `scripts/render-env.sh openbao`, deployen.
    Danach **observability** und **homepage**. Dann die [Dateien für die NAS-Dienste](#dateien-fur-die-nas-dienste) einrichten,
    erst danach **labor-konsole** und **labor-boot**.
@@ -169,7 +169,7 @@ Restore:
 - **Garage-Token der Konsole**: `scripts/secrets-einrichten.sh --rotate garage`.
 - **Token von `nas-sync`** (1Password-Zugang von `bao-sync`): Service Account in 1Password löschen,
   `/mnt/fast/secrets/_bootstrap/onepassword-token` löschen, `scripts/secrets-einrichten.sh`, `bao-sync` neu starten.
-- **OIDC-Client-Secret**: in 1Password ändern, Env von `keycloak` und `openbao` neu setzen, beide deployen, dann
+- **OIDC-Client-Secret**: in 1Password ändern, Env von `openbao` neu setzen, `KCC_REALM_REV` hochzählen, beide deployen, dann
   `auth/oidc/config` mit dem neuen Wert aktualisieren (der Self-Init überschreibt eine bestehende Instanz nicht).
 - **Unseal-Schlüssel**: nur mit Key-Wechsel (`previous_key` in `config.hcl`), nie ersatzlos.
 

@@ -7,9 +7,10 @@ services:
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: ${KC_DB_USER}
-      POSTGRES_PASSWORD: ${KC_DB_PASSWORD}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password   # Dateien von bao-agent (24-openbao, config/secrets.yaml)
     volumes:
       - /mnt/fast/appdata/keycloak/db:/var/lib/postgresql/data
+      - /mnt/fast/secrets/keycloak-db:/run/secrets:ro
     networks: [kc-internal]
     mem_limit: 512m
     restart: unless-stopped
@@ -20,7 +21,16 @@ services:
       retries: 5
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.4@sha256:2fb894a2f22d48cecaf538fa7c552e6cbd8958dbd4f39f5c2718fbdf37778b17
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165
+    # Keycloak liest Secrets nur aus der Env: beim Start aus den Dateien setzen. Fehlt eine oder ist sie leer, startet es nicht.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        KC_DB_PASSWORD=$$(cat /run/secrets/db-password); test -n "$$KC_DB_PASSWORD"; export KC_DB_PASSWORD
+        KC_BOOTSTRAP_ADMIN_PASSWORD=$$(cat /run/secrets/bootstrap-admin-password); test -n "$$KC_BOOTSTRAP_ADMIN_PASSWORD"; export KC_BOOTSTRAP_ADMIN_PASSWORD
+        exec /opt/keycloak/bin/kc.sh "$$@"
+      - kc
     command:
       - start
       - --hostname=https://auth.${LAB_DOMAIN}
@@ -35,13 +45,12 @@ services:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: ${KC_DB_USER}
-      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD}
     volumes:
       # Realm-as-Code: greift nur bei frischem Start (DR/Neuaufbau ohne DB-Migration).
       # Nach erfolgreicher Phase-3-DB-Migration ist der Realm bereits da → Import wird übersprungen.
       - ./realm:/opt/keycloak/data/import:ro
+      - /mnt/fast/secrets/keycloak:/run/secrets:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
@@ -83,6 +92,23 @@ services:
   # mangled by Compose's own $-interpolation.
   keycloak-config-cli:
     image: adorsys/keycloak-config-cli:6.5.0-26.5.4@sha256:2d2a0663cf324379d9ffab896db8d00293cd0326151968b319cf166f6eec8fca   # tag = {kcc-version}-{keycloak-version}; Renovate-tracked
+    # OIDC client secrets — resolved into the realm by $(env:...). Read from the files bao-agent writes (24-openbao,
+    # config/secrets.yaml, group keycloak-config). A missing or empty file aborts here: kcc would otherwise reconcile that
+    # client's secret to empty and break its login.
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        KEYCLOAK_CLIENTSECRET=$$(cat /run/secrets/kcc-client-secret); test -n "$$KEYCLOAK_CLIENTSECRET"; export KEYCLOAK_CLIENTSECRET
+        GRAFANA_OIDC_CLIENT_SECRET=$$(cat /run/secrets/grafana-client-secret); test -n "$$GRAFANA_OIDC_CLIENT_SECRET"; export GRAFANA_OIDC_CLIENT_SECRET
+        FORGEJO_OIDC_CLIENT_SECRET=$$(cat /run/secrets/forgejo-client-secret); test -n "$$FORGEJO_OIDC_CLIENT_SECRET"; export FORGEJO_OIDC_CLIENT_SECRET
+        LABOR_KONSOLE_OIDC_CLIENT_SECRET=$$(cat /run/secrets/labor-konsole-client-secret); test -n "$$LABOR_KONSOLE_OIDC_CLIENT_SECRET"; export LABOR_KONSOLE_OIDC_CLIENT_SECRET
+        CLAUDE_CODE_MCP_CLIENT_SECRET=$$(cat /run/secrets/claude-code-mcp-client-secret); test -n "$$CLAUDE_CODE_MCP_CLIENT_SECRET"; export CLAUDE_CODE_MCP_CLIENT_SECRET
+        OAUTH2_PROXY_CLIENT_SECRET=$$(cat /run/secrets/oauth2-proxy-client-secret); test -n "$$OAUTH2_PROXY_CLIENT_SECRET"; export OAUTH2_PROXY_CLIENT_SECRET
+        ZOT_OIDC_CLIENT_SECRET=$$(cat /run/secrets/zot-client-secret); test -n "$$ZOT_OIDC_CLIENT_SECRET"; export ZOT_OIDC_CLIENT_SECRET
+        OPENBAO_OIDC_CLIENT_SECRET=$$(cat /run/secrets/openbao-client-secret); test -n "$$OPENBAO_OIDC_CLIENT_SECRET"; export OPENBAO_OIDC_CLIENT_SECRET
+        PLANE_OIDC_CLIENT_SECRET=$$(cat /run/secrets/plane-client-secret); test -n "$$PLANE_OIDC_CLIENT_SECRET"; export PLANE_OIDC_CLIENT_SECRET
+        PAPERLESS_OIDC_CLIENT_SECRET=$$(cat /run/secrets/paperless-client-secret); test -n "$$PAPERLESS_OIDC_CLIENT_SECRET"; export PAPERLESS_OIDC_CLIENT_SECRET
+        exec java $$JAVA_OPTS -jar /app/keycloak-config-cli.jar
     depends_on:
       keycloak:
         condition: service_started
@@ -91,12 +117,11 @@ services:
       # Auth as a dedicated master-realm service account (client_credentials), NOT a human
       # login or the bootstrap admin. Create the client once in the master realm:
       # client `keycloak-config-cli`, client authentication ON, service accounts ON,
-      # assign the master realm-role `admin`. Put its secret in the Arcane env as
-      # KCC_CLIENT_SECRET. See RECONCILE.md → "kcc service account".
+      # assign the master realm-role `admin`. Put its secret in 1Password
+      # (homelab-keycloak/kcc-client-secret). See RECONCILE.md → "kcc service account".
       KEYCLOAK_LOGINREALM: master
       KEYCLOAK_GRANTTYPE: client_credentials
       KEYCLOAK_CLIENTID: keycloak-config-cli
-      KEYCLOAK_CLIENTSECRET: ${KCC_CLIENT_SECRET}
       KEYCLOAK_AVAILABILITYCHECK_ENABLED: "true"     # poll Keycloak until ready before importing
       KEYCLOAK_AVAILABILITYCHECK_TIMEOUT: "120s"
       IMPORT_FILES_LOCATIONS: /config/AppsFab-realm.json
@@ -111,24 +136,10 @@ services:
       # Bump on every realm/ change. A changed env value forces Compose to recreate this
       # one-shot (so it re-runs), AND touching compose.yaml guarantees Arcane redeploys the
       # stack (a realm-only file edit alone may not trigger either). See RECONCILE.md.
-      KCC_REALM_REV: "23"
-      # OIDC client secrets — resolved into the realm by $(env:...). Same vars the consumers read.
-      GRAFANA_OIDC_CLIENT_SECRET: ${GRAFANA_OIDC_CLIENT_SECRET}
-      FORGEJO_OIDC_CLIENT_SECRET: ${FORGEJO_OIDC_CLIENT_SECRET}
-      LABOR_KONSOLE_OIDC_CLIENT_SECRET: ${LABOR_KONSOLE_OIDC_CLIENT_SECRET}
-      CLAUDE_CODE_MCP_CLIENT_SECRET: ${CLAUDE_CODE_MCP_CLIENT_SECRET}
-      OAUTH2_PROXY_CLIENT_SECRET: ${OAUTH2_PROXY_CLIENT_SECRET}
-      ZOT_OIDC_CLIENT_SECRET: ${ZOT_OIDC_CLIENT_SECRET}
-      OPENBAO_OIDC_CLIENT_SECRET: ${OPENBAO_OIDC_CLIENT_SECRET}
-      PLANE_OIDC_CLIENT_SECRET: ${PLANE_OIDC_CLIENT_SECRET}
-      PAPERLESS_OIDC_CLIENT_SECRET: ${PAPERLESS_OIDC_CLIENT_SECRET}
-      # cluster (M4a) OIDC client secrets — mirrored from 1Password into the Arcane env
-      ARGOCD_OIDC_CLIENT_SECRET: ${ARGOCD_OIDC_CLIENT_SECRET}
-      GRAFANA_K8S_OIDC_CLIENT_SECRET: ${GRAFANA_K8S_OIDC_CLIENT_SECRET}
-      OAUTH2_PROXY_K8S_OIDC_CLIENT_SECRET: ${OAUTH2_PROXY_K8S_OIDC_CLIENT_SECRET}
-      OAUTH2_PROXY_DEMO_K8S_OIDC_CLIENT_SECRET: ${OAUTH2_PROXY_DEMO_K8S_OIDC_CLIENT_SECRET}
+      KCC_REALM_REV: "24"
     volumes:
       - ./realm:/config:ro
+      - /mnt/fast/secrets/keycloak-config:/run/secrets:ro
     networks: [kc-internal]
     restart: "no"
     mem_limit: 512m

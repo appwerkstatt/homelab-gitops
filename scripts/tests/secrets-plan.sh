@@ -33,6 +33,10 @@ GROUPS = {
     ("13-n8n", "n8n-db"): ("n8n-db", set()),
     ("13-n8n", "searxng"): ("searxng", set()),
     ("21-garage", "garage"): ("garage", set()),
+    ("03-oauth2-proxy", "oauth2-proxy"): ("oauth2-proxy", set()),
+    ("02-keycloak", "keycloak"): ("keycloak", set()),
+    ("02-keycloak", "keycloak-db"): ("keycloak-db", set()),
+    ("02-keycloak", "keycloak-config-cli"): ("keycloak-config", set()),
 }
 # vmauth liest keine einzelnen Werte, sondern die Benutzerdatei, die bao-agent daraus baut (config/agent.hcl). Ordner statt Datei:
 # Der Agent benennt um, ein Mount der Datei bliebe auf der alten.
@@ -43,8 +47,7 @@ KONSOLE_FILES = {"openbao-secret-id", "garage-admin-token"}
 EXTRA_MOUNTS = {("20-observability", "vmauth", VMAUTH), ("31-labor-konsole", "konsole", KONSOLE)}
 # E2c: Gruppen, deren Dateien schon da sind, die aber noch kein Container einbindet. Beim Umstellen eines Stacks nach GROUPS.
 PENDING = {
-    "oauth2-proxy",
-    "keycloak", "keycloak-db", "keycloak-config", "traefik",
+    "traefik",
 }
 errors = []
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -81,15 +84,7 @@ for mount, groups in plan.items():
             if not ok:
                 errors.append(f"{where}: ungültige Quelle")
 
-# Werte, die andere Stacks noch aus der Arcane-Env lesen, müssen auf dasselbe 1Password-Feld zeigen.
-SHARED = {
-    "oidc-client-secret": "LABOR_KONSOLE_OIDC_CLIENT_SECRET",   # 02-keycloak
-}
 env = dict(re.findall(r"^([A-Z0-9_]+)=op://(\S+)", open(".env.example").read(), re.M))
-for name, var in SHARED.items():
-    src = refs("labor-konsole", name)
-    if src != ("onepassword", env.get(var)):
-        errors.append(f"nas/labor-konsole/{name}: zeigt auf {src}, {var} aber auf {env.get(var)}")
 for (stack, service), (group, extra) in GROUPS.items():
     svc = yaml.safe_load(open(f"stacks/{stack}/compose.yaml"))["services"][service]
     mounted = f"/mnt/fast/secrets/{group}:/run/secrets:ro" in (svc.get("volumes") or [])

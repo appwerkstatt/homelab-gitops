@@ -36,8 +36,9 @@ Grafana neu starten. Grafana 13 zeigt neue Ordner in der Ordneransicht manchmal 
 
 ## OIDC-Login eines Dienstes bricht nach Deploy
 
-**Ursache**: `*_OIDC_CLIENT_SECRET` fehlt in der Env von `keycloak`, kcc hat das Secret leer gesetzt.
-**Lösung**: Variable in Arcane → keycloak setzen, Keycloak neu deployen. Bei `invalid_scope`: `groups` aus den
+**Ursache**: Realm und Dienst haben verschiedene Client-Secrets, meist nach einem Wechsel in 1Password ohne neuen Lauf von kcc.
+Oder kcc brach ab: `docker logs keycloak-keycloak-config-cli-1` („Cannot resolve variable“ = Zeile im Start-Befehl fehlt).
+**Lösung**: Fehlende Zeile im `compose.yaml` von `02-keycloak` ergänzen, `KCC_REALM_REV` hochzählen, deployen. Bei `invalid_scope`: `groups` aus den
 angefragten Scopes entfernen. Bei „Invalid redirect_uri“: Callback im Realm-Client ergänzen.
 
 ## Nächtlicher Job bricht ab

@@ -69,10 +69,6 @@ keycloak keycloak-config-cli env ZOT_OIDC_CLIENT_SECRET keycloak-config/zot-clie
 keycloak keycloak-config-cli env OPENBAO_OIDC_CLIENT_SECRET keycloak-config/openbao-client-secret
 keycloak keycloak-config-cli env PLANE_OIDC_CLIENT_SECRET keycloak-config/plane-client-secret
 keycloak keycloak-config-cli env PAPERLESS_OIDC_CLIENT_SECRET keycloak-config/paperless-client-secret
-keycloak keycloak-config-cli env ARGOCD_OIDC_CLIENT_SECRET keycloak-config/argocd-client-secret
-keycloak keycloak-config-cli env GRAFANA_K8S_OIDC_CLIENT_SECRET keycloak-config/grafana-k8s-client-secret
-keycloak keycloak-config-cli env OAUTH2_PROXY_K8S_OIDC_CLIENT_SECRET keycloak-config/oauth2-proxy-k8s-client-secret
-keycloak keycloak-config-cli env OAUTH2_PROXY_DEMO_K8S_OIDC_CLIENT_SECRET keycloak-config/oauth2-proxy-demo-k8s-client-secret
 traefik traefik env CF_DNS_API_TOKEN traefik/cf-dns-api-token
 TABLE
 

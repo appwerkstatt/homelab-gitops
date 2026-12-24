@@ -9,11 +9,12 @@ cat > "$t/bin/op" <<EOF
 #!/bin/sh
 case "\$3" in */unseal-key) printf %s "\$(cat $t/schluessel)" ;; *) printf 'w:%s' "\${3##*/}" ;; esac
 EOF
+# Auf dem NAS schreibt root; der Test läuft auch ohne root, dafür braucht der Ordner Schreibrecht.
 cat > "$t/bin/ssh" <<EOF
 #!/bin/sh
 [ "\$1" != -n ] || shift
 if [ -e "$t/abbruch" ]; then case "\$2" in *"cat >"*) head -c 20 | sh -c "\$(printf %s "\$2" | sed 's#/mnt/fast/secrets#$t/nas#g')"; exit 255 ;; "test -e"*) [ ! -e "$t/abbruch-test" ] || exit 255 ;; esac; fi
-exec sh -c "\$(printf %s "\$2" | sed 's#/mnt/fast/secrets#$t/nas#g; s#/mnt/fast/appdata#$t/appdata#g')"
+exec sh -c "\$(printf %s "\$2" | sed 's#/mnt/fast/secrets#$t/nas#g; s#/mnt/fast/appdata#$t/appdata#g; s#chmod 0500#chmod 0700#')"
 EOF
 cat > "$t/bin/docker" <<EOF
 #!/bin/sh

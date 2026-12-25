@@ -43,7 +43,7 @@ services:
     networks: [edge-homebox]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    mem_limit: 512m
+    mem_limit: 384m                                    # Leerlauf rund 80 MB, mehr beim Verkleinern von Fotos
     healthcheck:
       test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:7745/api/v1/status"]
       interval: 30s

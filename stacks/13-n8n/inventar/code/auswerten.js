@@ -1,6 +1,6 @@
 // Prüft die Antworten des Sprachmodells gegen den Text der Rechnung und baut die CSV für den Homebox-Import.
-// Dem Modell wird nicht geglaubt: Seriennummern, die nicht im Text stehen, fallen weg; ein Preis, der nicht im Text
-// steht, eine Summe über dem Rechnungsbetrag oder ein Abo-Verdacht bekommt das Tag „Prüfen“.
+// Dem Modell wird nicht geglaubt: Seriennummern, die nicht im Text stehen, fallen weg; so auch Preise, die nicht im
+// Text stehen. Fehlender Preis, eine Summe über dem Rechnungsbetrag oder ein Abo-Verdacht bekommt das Tag „Prüfen“.
 // Nettopreise erkennt der Code selbst und rechnet sie um: Das Modell schreibt ab, was dasteht.
 const cfg = $('Config').first().json;
 const docs = $('Dokument').all().map(i => i.json);
@@ -14,11 +14,13 @@ const kompakt = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const heute = new Date().toISOString().slice(0, 10);
 const kategorien = cfg.kategorien.split(',').map(s => s.trim());
 
-// Alle Beträge im Text, auch „1.299,00“, „1 299,00“, „1299.00“ und „1.299,-“
+// Alle Beträge im Text, auch „1.299,00“, „1 299,00“, „1299.00“ und „1.299,-“. „2 149,00“ kann Menge und Preis oder
+// 2149 heißen: beide Lesarten zählen.
 function betraege(text) {
   const out = new Set();
-  for (const m of text.matchAll(/(\d{1,3}(?:[. ]\d{3})+|\d+)(?:,(\d{2})(?!\d)|,(?:-|–))/g)) out.add(`${m[1].replace(/[. ]/g, '')}.${m[2] || '00'}`);
-  for (const m of text.matchAll(/(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/g)) out.add(`${m[1].replace(/,/g, '')}.${m[2]}`);
+  for (const m of text.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+|\d+),(\d{2}(?!\d)|-|–)/g)) out.add(`${m[1].replace(/\./g, '')}.${/\d/.test(m[2]) ? m[2] : '00'}`);
+  for (const m of text.matchAll(/(?<![\d.,])(\d{1,3}(?: \d{3})+),(\d{2})(?!\d)/g)) out.add(`${m[1].replace(/ /g, '')}.${m[2]}`);
+  for (const m of text.matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/g)) out.add(`${m[1].replace(/,/g, '')}.${m[2]}`);
   return out;
 }
 
@@ -51,26 +53,30 @@ docs.forEach((d, i) => {
     ...g,
     menge: Math.max(1, Math.round(Number(g.menge) || 1)),
     preis: Number(g.einzelpreis) > 0 ? cent(Number(g.einzelpreis)) : null,
-    kostenlos: g.einzelpreis === 0,
+    kostenlos: g.einzelpreis === 0 && preise.has('0.00'),
+  })).map(g => ({
+    ...g,
+    erfunden: g.preis !== null && !preise.has(g.preis.toFixed(2)) && !preise.has((g.preis * g.menge).toFixed(2)),
   }));
   const roh = alle.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
   const alleNetto = betrag > 0 && roh > 0 && nah(roh * 1.19, betrag, 0.05) && !nah(roh, betrag, 0.05);
   const zeilen = alle.map(g => {
     const b = brutto(g, preise, alleNetto);
     return b ? { ...g, netto: g.preis, preis: b } : g;
-  }).filter(g => (!g.art || g.art === 'Gegenstand') && kurz(g.name, 200) && !ABO_NAME.test(g.name)
-    && (g.preis === null || g.preis >= cfg.mindestpreis));
+  }).filter(g => (!g.art || g.art === 'Gegenstand') && kurz(g.name, 200)
+    && (g.preis === null || g.erfunden || g.preis >= cfg.mindestpreis))
+    .map(g => (g.erfunden ? { ...g, preis: null } : g));
+  const luecken = alle.some(g => g.erfunden);
   const abo = ABO_TEXT.test(text);
   const summe = zeilen.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
   const zuViel = betrag > 0 && summe > betrag * 1.01 + 0.05;
   zeilen.forEach((g, n) => {
     const hinweise = [];
-    const gedruckt = g.netto ?? g.preis;
     if (g.kostenlos) hinweise.push('laut Rechnung kostenlos, Wert von Hand ergänzen');
     else if (g.preis === null) hinweise.push('kein Preis gefunden');
-    else if (!preise.has(gedruckt.toFixed(2)) && !preise.has((gedruckt * g.menge).toFixed(2))) hinweise.push('Preis steht so nicht auf der Rechnung');
+    if (luecken) hinweise.push('Rechnung schlecht lesbar, vielleicht fehlen Artikel');
     if (zuViel) hinweise.push('Summe ist höher als der Rechnungsbetrag');
-    if (abo) hinweise.push('vielleicht ein Abo');
+    if (abo || ABO_NAME.test(g.name)) hinweise.push('vielleicht ein Abo');
     if (text.length > cfg.maxZeichen) hinweise.push('lange Rechnung, nur der Anfang wurde gelesen');
     const sn = kompakt(g.seriennummer);
     const kauf = datum(r.kaufdatum), ausgestellt = datum(d.created);

@@ -55,7 +55,7 @@ check('Schreiben an', a.json.schreiben === true, a.json);
 a = werte([doc(2, 'Bohrmaschine 149,00 EUR', { custom_fields: [{ field: 1, value: 'EUR149.00' }] })],
   [antwort([g({ einzelpreis: 194, seriennummer: 'ERFUNDEN1' }), g({ name: 'Ohne', einzelpreis: null })], { kaufdatum: '2099-01-01' })]);
 e = a.json.eintraege;
-check('erfundener Preis markiert, Summe über Rechnungsbetrag markiert', e[0].hinweise.length === 2, e);
+check('erfundener Preis bleibt leer, markiert', e[0].preis === null && e[0].hinweise.join() === 'kein Preis gefunden,Rechnung schlecht lesbar, vielleicht fehlen Artikel', e);
 check('erfundene Seriennummer fällt weg', e[0].seriennummer === '', e);
 check('Kaufdatum in der Zukunft: Datum aus Paperless', e[0].kaufdatum === '2026-11-01', e);
 check('ohne Preis: bleibt drin, markiert', e[1].preis === null && e[1].hinweise[0] === 'kein Preis gefunden', e);
@@ -72,9 +72,15 @@ check('Nettopreis umgerechnet (Bruttopreis im Text oder Summe = Betrag), ohne Hi
   && a.json.eintraege.every(x => x.netto && !x.hinweise.length), a.json);
 a = werte([doc(22, 'Radio 119,00 enthaltene MwSt 19,00 netto 100,00', { custom_fields: [{ field: 1, value: 'EUR119.00' }] })], [antwort([g({ einzelpreis: 119 })])]);
 check('Bruttopreis bleibt', a.json.eintraege[0].preis === 119 && a.json.eintraege[0].netto === null, a.json);
-a = werte([doc(23, 'Plan Max 180,00 Nov 30 – Dec 30, 2026')], [antwort([g({ einzelpreis: 180 }), g({ art: 'Abo oder Software' }), g({ name: 'Cloud Abo' }), g({ einzelpreis: 0 })])]);
-check('Abos fallen weg oder werden markiert, Kostenloses markiert', a.json.eintraege.length === 2 && a.json.eintraege[0].hinweise.join() === 'vielleicht ein Abo'
-  && a.json.eintraege[1].hinweise[0].includes('kostenlos'), a.json);
+a = werte([doc(23, 'Plan Max 180,00 0,00 Nov 30 – Dec 30, 2026')], [antwort([g({ einzelpreis: 180 }), g({ art: 'Abo oder Software' }), g({ name: 'Cloud Abo', einzelpreis: 180 }), g({ einzelpreis: 0 })])]);
+check('Abos fallen weg oder werden markiert, Kostenloses markiert', a.json.eintraege.length === 3 && a.json.eintraege[0].hinweise.join() === 'vielleicht ein Abo'
+  && a.json.eintraege[2].hinweise[0].includes('kostenlos'), a.json);
+
+a = werte([doc(24, 'Uhr 145.000 489,00'), doc(25, 'Lampen 2 149,00 Sofa 1 299,00', { custom_fields: [{ field: 1, value: 'EUR149.00' }] }), doc(26, 'Kopfhörer Premium 199,00')],
+  [antwort([g({ einzelpreis: 489 })]), antwort([g({ einzelpreis: 149 }), g({ einzelpreis: 1299 })]), antwort([g({ name: 'Kopfhörer Premium', einzelpreis: 199 })])]);
+check('Zahlen nebeneinander, Tausender mit Leerzeichen, Summe über Rechnungsbetrag', a.json.eintraege.slice(0, 3).map(x => x.preis).join() === '489,149,1299'
+  && !a.json.eintraege[0].hinweise.length && a.json.eintraege[1].hinweise[0].startsWith('Summe'), a.json);
+check('Produktname mit „Premium“ bleibt, markiert', a.json.eintraege[3].hinweise.join() === 'vielleicht ein Abo', a.json);
 
 a = werte([doc(4, 'x'), doc(5, 'x'), doc(6, 'x')], [{ error: { code: 'ECONNREFUSED' } }, { message: { content: '{"kaputt' } }, antwort([])]);
 check('Fehler und leere Rechnung getrennt', a.json.fehler.map(f => f.id + ':' + f.antwort).join() === '4:false,5:true' && a.json.gelesen.join() === '6' && !a.json.schreiben, a.json);

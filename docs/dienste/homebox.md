@@ -28,14 +28,14 @@ die Gegenstände heraus und lässt Lebensmittel, Verbrauchsmaterial, Handwerker,
 Dem Modell wird nicht blind geglaubt:
 
 - Eine Seriennummer, die nicht im Text der Rechnung steht, fällt weg.
-- Steht der Preis nicht im Text, bleibt er leer. Dann, oder wenn die Summe höher als der Rechnungsbetrag ist, bekommt der Eintrag das Tag **Prüfen**
+- Fehlt der Preis, oder wenn die Summe höher als der Rechnungsbetrag ist, bekommt der Eintrag das Tag **Prüfen**
   und die Notiz sagt, warum. Ebenso bei Verdacht auf ein Abo und bei kostenlosen Artikeln, deren Wert du ergänzen musst.
 - Nettopreise rechnet der Code mit 19 % um, wenn der Bruttopreis auf der Rechnung steht oder die Summe dann zum
   Rechnungsbetrag passt. Der Nettopreis steht in der Notiz.
 
 !!! warning "Fotografierte Kassenbons"
-    Erkennt Paperless auf dem Foto die Artikel oder Preise nicht, kann das Modell sie auch nicht finden. Solche Einträge
-    tragen meist **Prüfen**, es können aber Artikel fehlen. Bei Kassenbons lohnt der Blick auf das Original.
+    Erkennt Paperless auf dem Foto die Artikel oder Preise nicht, kann das Modell sie auch nicht finden. Statt
+    erfundener Einträge kommt dann ein einziger, *Beleg von Hand prüfen*, mit Link zum Original. Die Gegenstände trägst du selbst ein.
 
 Neue Einträge stehen im Ort **Noch ohne Raum**. Raum und Fotos kennt keine Rechnung, das bleibt Handarbeit: in Homebox den
 Eintrag öffnen, Ort wählen, Foto hinzufügen (geht am Handy). Die PDF bleibt in Paperless, das Feld *Rechnung* zeigt darauf.

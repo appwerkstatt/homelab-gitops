@@ -55,10 +55,12 @@ check('Schreiben an', a.json.schreiben === true, a.json);
 a = werte([doc(2, 'Bohrmaschine 149,00 EUR', { custom_fields: [{ field: 1, value: 'EUR149.00' }] })],
   [antwort([g({ einzelpreis: 194, seriennummer: 'ERFUNDEN1' }), g({ name: 'Ohne', einzelpreis: null })], { kaufdatum: '2099-01-01' })]);
 e = a.json.eintraege;
-check('erfundener Preis bleibt leer, markiert', e[0].preis === null && e[0].hinweise.join() === 'kein Preis gefunden,Rechnung schlecht lesbar, vielleicht fehlen Artikel', e);
-check('erfundene Seriennummer fällt weg', e[0].seriennummer === '', e);
+check('erfundener Preis: ein Eintrag „von Hand prüfen“ mit den vermuteten Namen', e.length === 1 && e[0].preis === null
+  && e[0].name === 'Beleg von Hand prüfen: Rechnung 2' && e[0].hinweise[1].includes('Ding, Ohne'), e);
 check('Kaufdatum in der Zukunft: Datum aus Paperless', e[0].kaufdatum === '2026-11-01', e);
-check('ohne Preis: bleibt drin, markiert', e[1].preis === null && e[1].hinweise[0] === 'kein Preis gefunden', e);
+a = werte([doc(27, 'Lampe')], [antwort([g({ einzelpreis: null, seriennummer: 'ERFUNDEN1' })])]);
+check('erfundene Seriennummer fällt weg', a.json.eintraege[0].seriennummer === '', a.json);
+check('ohne Preis: bleibt drin, markiert', a.json.eintraege[0].name === 'Ding' && a.json.eintraege[0].hinweise.join() === 'kein Preis gefunden', a.json);
 
 a = werte([doc(3, 'Regal "Ölbild", 99,-')], [antwort([g({ name: 'Regal "Öl", groß\nneu', einzelpreis: 99, kategorie: 'Quatsch' })])]);
 const csv = Buffer.from(a.binary.csv.data, 'base64').toString('utf8');

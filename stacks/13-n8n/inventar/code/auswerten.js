@@ -60,13 +60,22 @@ docs.forEach((d, i) => {
   }));
   const roh = alle.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
   const alleNetto = betrag > 0 && roh > 0 && nah(roh * 1.19, betrag, 0.05) && !nah(roh, betrag, 0.05);
-  const zeilen = alle.map(g => {
+  let zeilen = alle.map(g => {
     const b = brutto(g, preise, alleNetto);
     return b ? { ...g, netto: g.preis, preis: b } : g;
   }).filter(g => (!g.art || g.art === 'Gegenstand') && kurz(g.name, 200)
     && (g.preis === null || g.erfunden || g.preis >= cfg.mindestpreis))
     .map(g => (g.erfunden ? { ...g, preis: null } : g));
   const luecken = alle.some(g => g.erfunden && (!g.art || g.art === 'Gegenstand'));
+  // Erfindet das Modell Preise, ist der Beleg schlecht lesbar (meist ein fotografierter Kassenbon) und auch die Namen taugen
+  // nichts: statt vieler falscher Einträge ein einziger, der auf den Beleg zeigt.
+  if (luecken) {
+    const unklar = zeilen.filter(g => g.preis === null);
+    zeilen = [...zeilen.filter(g => g.preis !== null), {
+      name: `Beleg von Hand prüfen: ${kurz(d.title, 150)}`, kategorie: '', menge: 1, preis: null,
+      vermutet: unklar.map(g => kurz(g.name, 60)).join(', '),
+    }];
+  }
   const abo = ABO_TEXT.test(text);
   const summe = zeilen.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
   const zuViel = betrag > 0 && summe > betrag * 1.01 + 0.05;
@@ -74,7 +83,7 @@ docs.forEach((d, i) => {
     const hinweise = [];
     if (g.kostenlos) hinweise.push('laut Rechnung kostenlos, Wert von Hand ergänzen');
     else if (g.preis === null) hinweise.push('kein Preis gefunden');
-    if (luecken) hinweise.push('Rechnung schlecht lesbar, vielleicht fehlen Artikel');
+    if (g.vermutet) hinweise.push(`schlecht lesbar, erkannt wurde: ${kurz(g.vermutet, 300)}`);
     if (zuViel) hinweise.push('Summe ist höher als der Rechnungsbetrag');
     if (abo || ABO_NAME.test(g.name)) hinweise.push('vielleicht ein Abo');
     if (text.length > cfg.maxZeichen) hinweise.push('lange Rechnung, nur der Anfang wurde gelesen');

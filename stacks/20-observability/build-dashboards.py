@@ -407,6 +407,16 @@ def nas():
     d.timeseries("Auslastung", [q(f"rate(node_disk_io_time_seconds_total{{{DISKS}}}[$__rate_interval])", "{{device}}")],
                  w=8, unit="percentunit", maxv=1, desc="Zeitanteil, in dem die Platte beschäftigt war.")
 
+    d.row("Plattengesundheit (SMART)")
+    d.stat("SMART-Fehler je Platte", "sum by (disk, pool) (homelab_smart_errors)", w=8, h=8, legend="{{disk}} ({{pool}})",
+           graph=False, colormode="background", text="value_and_name", th=steps("green", 1, "red"),
+           nodata="keine SMART-Metriken", desc="Defekte, wartende und nicht korrigierbare Sektoren, bei NVMe Media Errors. Soll: 0.")
+    d.stat("Letzter langer Selbsttest", 'max by (disk) (homelab_smart_selftest_age_hours{art="long"})', w=8, h=8,
+           legend="{{disk}}", graph=False, text="value_and_name", unit="h", th=steps("green", 45 * 24, "orange"),
+           desc="Betriebsstunden seit dem letzten bestandenen langen Test. Nie getestet = Alter der Platte.")
+    d.timeseries("Plattentemperatur", [q("homelab_smart_temperature_celsius", "{{disk}} ({{pool}})")], w=8, unit="celsius",
+                 desc="Alarm ab 55 °C (Festplatten) bzw. 70 °C (NVMe).")
+
     d.row("Temperaturen")
     d.timeseries("Sensoren", [q("node_hwmon_temp_celsius", "{{chip}} {{sensor}}")], w=24, unit="celsius",
                  legend="table", legend_calcs=("lastNotNull", "max"), legend_place="right",

@@ -31,7 +31,8 @@ flowchart LR
   (`https://konsole.lab.appsfab.org/`, Alias in `edge-obs`, Redirect zum Login = lebt).
   Ohne eigene Probe: Homepage, labor-boot (dnsmasq/bootd auf `.49`), cloudflared.
 - **Textfile-Metriken**: `backup-offsite.sh` schreibt Zeitstempel des letzten Offsite-Laufs und der neuesten
-  Replika-Snapshots nach `/mnt/fast/appdata/node-exporter/textfile/`.
+  Replika-Snapshots nach `/mnt/fast/appdata/node-exporter/textfile/`, `nas-smart.py` die SMART-Werte der Platten
+  ([Plattenüberwachung](../nas-smart/README.md)).
 
 ## Logs
 
@@ -50,7 +51,7 @@ Ordner **Homelab** (erzeugt von [`build-dashboards.py`](https://github.com/appwe
 | Dashboard | Inhalt |
 |---|---|
 | Homelab · Übersicht | Dienste, Alarme, Auslastung, Pools, Backup-Alter auf einen Blick |
-| Homelab · NAS-Host | CPU, RAM inkl. ZFS-ARC, Pools, Platten, Temperaturen |
+| Homelab · NAS-Host | CPU, RAM inkl. ZFS-ARC, Pools, Platten samt SMART, Temperaturen |
 | Homelab · Container & Stacks | CPU, RAM gegen `mem_limit`, Netz, Restarts, OOM je Stack |
 | Homelab · Dienste & Erreichbarkeit | Probes, Verfügbarkeit, Antwortzeiten, TLS |
 | Homelab · Alerts | Regeln, Verlauf, Zustellkette |

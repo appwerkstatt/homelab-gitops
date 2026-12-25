@@ -9,7 +9,6 @@ Stand: 2026-11-29 (nach Expert-Review 2026-11-28, Plan `docs/plans/2026-11-28-re
 | Cluster aufbauen | konfigurierbarer Pi-Cluster (k0s oder Talos über die Labor-Konsole) | Zot-Pull-Auth für k0s/Talos, `zot-pull-password` auf die Control-Freigabe ([Cluster](extern/cluster.md)) |
 | Homepage für den Cluster | Cluster-Dienste melden sich selbst (Discovery), Status aus der Konsole | Stufe 2 oder 3 aus dem [Konzept](ideas/2026-12-10-homepage-cluster.md) |
 | Nächster Restore-Drill | quartalsweise, zuletzt 2026-11-29 | um 2027-02: `scripts/restore-drill.sh` auf dem Mac, Ergebnis in [Restore üben](backup/restore.md#restore-uben) |
-| Plattenwarnung | SMART, Scrub und Temperatur melden, bevor ein Pool degradiert | TrueNAS-Alarmdienst Telegram ([Alarme](monitoring/alerts.md#truenas-eigene-alarme)); Einrichtung im Repo nicht nachvollziehbar, „Send Test Alert“ prüfen |
 | USV | sauberer Shutdown bei Stromausfall | klären, ob eine da ist; sonst NUT in TrueNAS |
 | Kante bei Cloudflare | Rate-Limit für `auth`, Geo-Filter | Regeln stehen in [cloudflared](dienste/cloudflared.md#schutz-an-der-cloudflare-kante); im Dashboard anlegen bzw. mit dem `429`-Test prüfen |
 | TrueNAS härten | 2FA, HTTPS-Umleitung, SSH ohne Passwort (`SECURITY.md` K) | in TrueNAS einschalten, Prüfschritte im Review-Plan (Teil 2) |

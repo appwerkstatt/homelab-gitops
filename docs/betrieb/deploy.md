@@ -50,6 +50,7 @@ sequenceDiagram
 | Alertmanager-Config (`alertmanager.tmpl.yml`) geändert | `observability-alertmanager-1` von Hand neu starten |
 | Plane-Patch (`patches/gitea.py`) oder n8n-Hook geändert | `plane-api` bzw. n8n von Hand neu starten |
 | NAS-Firewall-Skript geändert | aufs NAS kopieren ([NAS-Firewall](../nas-firewall/README.md#installation)) |
+| `nas-smart.py` geändert | aufs NAS kopieren ([Plattenüberwachung](../nas-smart/README.md#ausrollen)) |
 | Ordner/Datasets für einen neuen Dienst | vorher von Hand anlegen (Befehle im compose-Kommentar oder README) |
 
 ## Reihenfolge bei abhängigen Änderungen

@@ -24,9 +24,10 @@ Alle Hilfsskripte im Repo auf einen Blick: wo sie laufen und wofür. Details ste
 | `docs/nas-backup/config-export.sh` | Cron 02:30 | [Backup](../backup/index.md#nachtlicher-ablauf) |
 | `docs/nas-backup/backup-offsite.sh` | Cron 03:30 | [Backup](../backup/index.md#offsite-im-detail) |
 | `docs/nas-firewall/nas-firewall.sh` | beim Booten und alle 10 min | [NAS-Firewall](../nas-firewall/README.md) |
+| `docs/nas-smart/nas-smart.py` | Cron: Messwerte alle 30 min, Selbsttests mittwochs 05:00 | [Plattenüberwachung](../nas-smart/README.md) |
 
-Die NAS-Skripte liegen unter `/mnt/backup/scripts/nas-backup/` bzw. `/mnt/fast/appdata/nas-firewall/` und gehören
-root. Ausrollen immer über `scp` nach `/tmp` und `sudo install`.
+Die NAS-Skripte liegen unter `/mnt/backup/scripts/nas-backup/` bzw. `/mnt/fast/appdata/nas-firewall/` und
+`/mnt/fast/appdata/nas-smart/` und gehören root. Ausrollen immer über `scp` nach `/tmp` und `sudo install`.
 
 ## In der CI (`validate`)
 
@@ -37,6 +38,6 @@ root. Ausrollen immer über `scp` nach `/tmp` und `sudo install`.
 | `scripts/check-plane-patch.sh` | der Plane-Keycloak-Patch passt zu den Upstream-Dateien (`--update` nach Anpassung) |
 | `scripts/check-n8n-sso-hook.sh` (+ `.mjs`) | n8n startet mit dem SSO-Hook, Login und Negativfälle im echten Browser |
 | `scripts/check-paperless-setup.sh` (+ `.py`) | frisches Paperless, `paperless-setup.py` samt Rechten und n8n-Abfragen |
-| `scripts/tests/*.sh` | kleine Regressionstests: Alertmanager-Rendern, Renovate-Automerge-Liste, Plane-Tag mit Digest, restic-Prune-Guard und -Versionen, Restore-Drill, Watchdog überall ausgeblendet, `secrets.yaml` passt zu den Stacks, `verteilen.sh` schreibt atomar, `secrets-einrichten.sh` und die Rechte der Konsole gegen ein echtes OpenBao, Benutzerdatei von vmauth aus `bao-agent` |
+| `scripts/tests/*.sh` | kleine Regressionstests: Alertmanager-Rendern, Renovate-Automerge-Liste, Plane-Tag mit Digest, restic-Prune-Guard und -Versionen, Restore-Drill, Watchdog überall ausgeblendet, `nas-smart.py` liest SMART-Werte richtig, `secrets.yaml` passt zu den Stacks, `verteilen.sh` schreibt atomar, `secrets-einrichten.sh` und die Rechte der Konsole gegen ein echtes OpenBao, Benutzerdatei von vmauth aus `bao-agent` |
 
 Was `validate` sonst noch prüft: [Deploy & Updates](deploy.md#der-weg-einer-anderung).

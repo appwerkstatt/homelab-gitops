@@ -23,6 +23,17 @@ den alten Container in Arcane entfernen. Nach jedem Umzug eines Stacks prüfen.
 **Ursache**: macvlan, der Host kann `.48` nicht erreichen ([Netzwerk](../architektur/netzwerk.md#traefik-auf-eigener-ip-macvlan)).
 **Lösung**: vom NAS `127.0.0.1:5000` (Zot) bzw. `:5001` (Cache) nehmen oder aus einem Container testen.
 
+## Alle `*.lab`-Seiten laden ewig und brechen ab
+
+**Symptom**: Safari meldet „server unexpectedly dropped the connection“, `curl` zeigt `000` ohne TCP-Verbindung. Alle Container
+laufen, der Cloudflare-Tunnel geht weiter. Vorfall 2026-12-25 nach einem NAS-Update mit Neustart.
+**Ursache**: Traefik hängt an vielen Netzen, und seine Standardroute zeigt auf eine Docker-Bridge statt auf `192.168.80.1`.
+Antworten in andere VLANs gehen dann den falschen Weg.
+**Prüfen**: In der TrueNAS-Shell muss die erste Zeile `default via 192.168.80.1` lauten:
+`sudo nsenter -t $(sudo docker inspect -f '{{.State.Pid}}' $(sudo docker ps -q --filter name=traefik-traefik)) -n ip route`
+**Lösung**: `gw_priority: 1` am Netz `vlan80` in `00-traefik` legt die Route fest. Sofort, bis zum nächsten Start von Traefik:
+denselben `nsenter`-Befehl mit `ip route replace default via 192.168.80.1 dev <Interface mit 192.168.80.48>`.
+
 ## Änderung an einer Config-Datei wirkt nicht
 
 **Ursache**: Arcane deployt nur bei Änderungen am `compose.yaml`; manche Dienste lesen Dateien nur beim Start.

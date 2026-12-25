@@ -20,6 +20,14 @@ Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h; `info`-Alarme
 | `ZpoolUnhealthy` | critical | ZFS-Pool nicht `ONLINE` | TrueNAS → Storage, `zpool status -v`, Disk tauschen |
 | `PoolSpaceLow` / `PoolSpaceCritical` | warning / critical | Pool wird voll (Werte aus `zpool list`, täglich 03:30) | großen Verbraucher finden (`zfs list -o space`), alte Snapshots |
 | `PoolCapacityMissing` | warning | keine Pool-Kapazität seit 30 h | läuft `backup-offsite.sh` in der neuen Fassung? (`/mnt/fast/appdata/node-exporter/textfile/backup-snapshots.prom`) |
+| `SmartHealthFailed` | critical | Platte meldet selbst einen drohenden Ausfall (SMART „FAILED“ oder NVMe Critical Warning) | Backup prüfen, Platte sofort ersetzen ([Platten](../nas-smart/README.md#wenn-ein-alarm-kommt)) |
+| `SmartDiskErrors` / `SmartDiskErrorsGrowing` | warning / critical | defekte, wartende oder nicht korrigierbare Sektoren bzw. Media Errors; critical, wenn es in 7 Tagen mehr werden | Ersatz besorgen bzw. Platte ersetzen |
+| `SmartSelftestFailed` | critical | letzter SMART-Selbsttest nicht bestanden | Platte ersetzen |
+| `SmartSelftestOverdue` | warning | kurzer Test über 17 bzw. langer über 45 Tage her (in Betriebsstunden) | Cronjob `nas-smart: SMART-Selbsttests`, `smartctl -a /dev/<platte>` |
+| `SmartCrcErrorsGrowing` | warning | neue Übertragungsfehler zwischen Platte und Controller | Platte im Einschub neu einsetzen |
+| `NvmeWearHigh` | warning | NVMe zu 80 % abgenutzt | Ersatz einplanen |
+| `DiskTemperatureHigh` | warning | Festplatte über 55 °C oder NVMe über 70 °C | Lüfter, Staub, Luftweg |
+| `SmartReadFailed` / `SmartMetricsMissing` | warning | keine SMART-Werte von einer bzw. von allen Platten | Cronjob `nas-smart: SMART-Metriken`, Skript von Hand starten |
 | `HostMemoryLow` | warning | weniger als 10 % RAM frei | Dashboard *Container & Stacks*, wer frisst RAM? |
 | `ContainerRestartLoop` | warning | Container startet ständig neu | Logs des Containers, meist Konfig oder fehlende Env |
 | `ContainerOOMKilled` | warning | Container hat `mem_limit` gesprengt | Limit im `compose.yaml` anheben, wenn der Bedarf echt ist |
@@ -72,18 +80,10 @@ von Hand neu starten.
 
 ## TrueNAS-eigene Alarme
 
-vmalert sieht Pools erst, wenn sie degradiert sind (`ZpoolUnhealthy`). Frühwarnungen zu Platten kennt nur
-TrueNAS selbst: SMART-Fehler, Scrub-Ergebnisse, Temperatur, fehlgeschlagene Cron- und Replikationsjobs,
-Updates. Die gehen über TrueNAS' eigenen Alarmdienst an denselben Telegram-Chat.
-
-1. TrueNAS → *System → Alert Settings → Add*: Typ **Telegram**, Bot-Token und Chat-ID aus 1Password
-   `homelab-alerting`, Level **Warning**.
-2. *Data Protection*: SMART-Tests je Platte (kurz wöchentlich, lang monatlich) und ein Scrub-Task je Pool
-   (Schwelle 35 Tage). Keine Startzeit um 04:00 (middlewared-Neustart).
-3. Prüfen: *Send Test Alert* muss in Telegram ankommen.
-
-Besonders wichtig für den Pool `backup`: er hat nur eine Platte, ohne Frühwarnung fällt ein Ausfall erst auf,
-wenn `ReplicaBackupStale` feuert.
+Plattenfehler, Selbsttests und Temperatur melden die `Smart*`-Regeln oben ([Plattenüberwachung](../nas-smart/README.md)).
+Was nur TrueNAS weiß (Scrub-Ergebnisse, fehlgeschlagene Replikationen, Quotas, Updates), schickt sein eigener Alarmdienst
+**Telegram** ab Level *Warning* an denselben Chat, unabhängig von Alertmanager und Docker. Den Dienst legt
+`nas-smart.py einrichten` an. Prüfen: *System → Alert Settings → Telegram → Send Test Alert*.
 
 ## Labor-Cluster
 

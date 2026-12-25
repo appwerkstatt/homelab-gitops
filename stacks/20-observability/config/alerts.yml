@@ -90,6 +90,75 @@ groups:
         annotations:
           summary: "NAS hat seit 15 min weniger als 10 % RAM verfügbar ({{ $value | humanizePercentage }})"
 
+  # Platten: SMART-Werte schreibt docs/nas-smart/nas-smart.py alle 30 min als Textfile (smart.prom). TrueNAS selbst wertet
+  # Reallocated/Pending/Offline-Uncorrectable, NVMe-Verschleiß und den SMART-Gesamtstatus nicht aus (docs/nas-smart/README.md).
+  - name: platten
+    rules:
+      - alert: SmartHealthFailed
+        expr: homelab_smart_passed == 0 or homelab_smart_nvme_critical_warning > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "Platte {{ $labels.disk }} ({{ $labels.modell }}, S/N {{ $labels.seriennummer }}, Pool {{ $labels.pool }}) meldet selbst einen drohenden Ausfall — sofort ersetzen"
+
+      - alert: SmartDiskErrors
+        expr: homelab_smart_errors > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Platte {{ $labels.disk }} ({{ $labels.modell }}, S/N {{ $labels.seriennummer }}, Pool {{ $labels.pool }}): {{ $value }} Fehler ({{ $labels.art }}) — Backup prüfen, Ersatz einplanen"
+
+      - alert: SmartDiskErrorsGrowing
+        expr: homelab_smart_errors - min_over_time(homelab_smart_errors[7d]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "Platte {{ $labels.disk }} ({{ $labels.modell }}, S/N {{ $labels.seriennummer }}, Pool {{ $labels.pool }}): {{ $value }} neue Fehler ({{ $labels.art }}) in 7 Tagen — Platte ersetzen"
+
+      - alert: SmartCrcErrorsGrowing
+        expr: homelab_smart_crc_errors - min_over_time(homelab_smart_crc_errors[1d]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Platte {{ $labels.disk }} ({{ $labels.modell }}, Pool {{ $labels.pool }}): {{ $value }} neue Übertragungsfehler in 24 h — Sitz im Einschub oder Kontakt prüfen, meist nicht die Platte selbst"
+
+      - alert: SmartSelftestFailed
+        expr: homelab_smart_selftest_failed == 1
+        labels: { severity: critical }
+        annotations:
+          summary: "Platte {{ $labels.disk }} ({{ $labels.modell }}, S/N {{ $labels.seriennummer }}, Pool {{ $labels.pool }}) hat den letzten SMART-Selbsttest nicht bestanden — Platte ersetzen"
+
+      # Geplant: jeden Mittwoch 05:00, in der ersten Woche des Monats lang, sonst kurz.
+      - alert: SmartSelftestOverdue
+        expr: homelab_smart_selftest_age_hours{art="short"} > 17 * 24 or homelab_smart_selftest_age_hours{art="long"} > 45 * 24
+        for: 1d
+        labels: { severity: warning }
+        annotations:
+          summary: "Platte {{ $labels.disk }}: letzter bestandener Selbsttest ({{ $labels.art }}) ist {{ $value }} Betriebsstunden her — läuft der Cronjob nas-smart?"
+
+      - alert: NvmeWearHigh
+        expr: homelab_smart_nvme_used_ratio >= 0.8
+        labels: { severity: warning }
+        annotations:
+          summary: "NVMe {{ $labels.disk }} ({{ $labels.modell }}, Pool {{ $labels.pool }}) ist zu {{ $value | humanizePercentage }} abgenutzt — Ersatz einplanen"
+
+      - alert: DiskTemperatureHigh
+        expr: homelab_smart_temperature_celsius{disk=~"sd.*"} > 55 or homelab_smart_temperature_celsius{disk=~"nvme.*"} > 70
+        for: 45m   # mindestens zwei Messungen
+        labels: { severity: warning }
+        annotations:
+          summary: "Platte {{ $labels.disk }} ({{ $labels.modell }}, Pool {{ $labels.pool }}) hat {{ $value }} °C — Lüfter und Luftweg prüfen"
+
+      - alert: SmartReadFailed
+        expr: homelab_smart_read_ok == 0
+        for: 2h
+        labels: { severity: warning }
+        annotations:
+          summary: "Platte {{ $labels.disk }} (Pool {{ $labels.pool }}) liefert keine SMART-Werte"
+
+      - alert: SmartMetricsMissing
+        expr: time() - homelab_smart_last_run_timestamp_seconds > 3 * 3600 or absent(homelab_smart_last_run_timestamp_seconds)
+        for: 2h
+        labels: { severity: warning }
+        annotations:
+          summary: "Keine aktuellen SMART-Werte der NAS-Platten — läuft der Cronjob nas-smart?"
+
   - name: containers
     rules:
       - alert: ContainerRestartLoop

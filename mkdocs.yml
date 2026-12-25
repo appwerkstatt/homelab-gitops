@@ -17,6 +17,7 @@ not_in_nav: |
   /nas-backup/*.py
   /nas-backup/*.sh
   /nas-firewall/*.sh
+  /nas-smart/*.py
 
 exclude_docs: |
   requirements.txt
@@ -126,6 +127,7 @@ nav:
   - Monitoring:
       - monitoring/index.md
       - Alarme: monitoring/alerts.md
+      - Plattenüberwachung (SMART): nas-smart/README.md
   - Betrieb:
       - betrieb/index.md
       - Deploy & Updates: betrieb/deploy.md

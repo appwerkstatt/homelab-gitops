@@ -57,6 +57,7 @@ flowchart TB
   T --- en[edge-n8n] --- n8n
   T --- epl[edge-plane] --- plane
   T --- ed[edge-doku] --- doku[doku-web]
+  T --- ehb[edge-homebox] --- homebox
   T --- et[edge-tunnel] --- cloudflared
   T --- eo[edge-obs] --- grafana
   T --- eg[edge-garage] --- garage

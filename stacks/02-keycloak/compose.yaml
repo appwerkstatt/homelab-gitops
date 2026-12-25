@@ -108,6 +108,7 @@ services:
         OPENBAO_OIDC_CLIENT_SECRET=$$(cat /run/secrets/openbao-client-secret); test -n "$$OPENBAO_OIDC_CLIENT_SECRET"; export OPENBAO_OIDC_CLIENT_SECRET
         PLANE_OIDC_CLIENT_SECRET=$$(cat /run/secrets/plane-client-secret); test -n "$$PLANE_OIDC_CLIENT_SECRET"; export PLANE_OIDC_CLIENT_SECRET
         PAPERLESS_OIDC_CLIENT_SECRET=$$(cat /run/secrets/paperless-client-secret); test -n "$$PAPERLESS_OIDC_CLIENT_SECRET"; export PAPERLESS_OIDC_CLIENT_SECRET
+        HOMEBOX_OIDC_CLIENT_SECRET=$$(cat /run/secrets/homebox-client-secret); test -n "$$HOMEBOX_OIDC_CLIENT_SECRET"; export HOMEBOX_OIDC_CLIENT_SECRET
         exec java $$JAVA_OPTS -jar /app/keycloak-config-cli.jar
     depends_on:
       keycloak:
@@ -136,7 +137,7 @@ services:
       # Bump on every realm/ change. A changed env value forces Compose to recreate this
       # one-shot (so it re-runs), AND touching compose.yaml guarantees Arcane redeploys the
       # stack (a realm-only file edit alone may not trigger either). See RECONCILE.md.
-      KCC_REALM_REV: "24"
+      KCC_REALM_REV: "25"
     volumes:
       - ./realm:/config:ro
       - /mnt/fast/secrets/keycloak-config:/run/secrets:ro

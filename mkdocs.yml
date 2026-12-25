@@ -105,6 +105,7 @@ nav:
       - "13 n8n: Fahrtenbuch": dienste/fahrtenbuch.md
       - 14 Plane: dienste/plane.md
       - 15 Handbuch: dienste/doku.md
+      - 16 Homebox (Inventar): dienste/homebox.md
       - 20 Observability: dienste/observability.md
       - 21 Garage (S3): dienste/garage.md
       - 22 Zot (Registry): dienste/zot.md

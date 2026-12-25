@@ -26,7 +26,7 @@ flowchart LR
 | Stufe | Datasets | Snapshots | Lokale Replika | Offsite |
 |---|---|---|---|---|
 | **Tier 1** unersetzlich | `data/paperless`, `data/homes`, `backup/HomeFolders`, `backup/dumps` | 00:00 + 12:00, 2 Wochen; sonntags 05:00, 8 Wochen | ja (außer Datasets auf `backup`) | ja |
-| **Tier 2** wichtig | `fast/appdata` (alle App-Daten und DBs), `data/makerlab` | 03:00, 1 Woche; sonntags 05:00, 4 Wochen | ja | DB-Dumps + Plane-Uploads |
+| **Tier 2** wichtig | `fast/appdata` (alle App-Daten und DBs), `data/makerlab` | 03:00, 1 Woche; sonntags 05:00, 4 Wochen | ja | DB-Dumps + Plane-Uploads + Homebox-Fotos |
 | **Tier 3** reproduzierbar | `data/provisioning`, `data/media` | 03:00, 1 Woche | nein | nein |
 | **ohne** | `data/garage`, `data/harbor` (Zot), `data/registry-cache`, `fast/vm`, `fast/ix-apps` | – | – | – |
 
@@ -54,10 +54,10 @@ was es merged, deployt Arcane sofort.
 
 `backup-offsite.sh` läuft als TrueNAS-Cron und macht:
 
-1. **App-konsistente Dumps** nach `/mnt/backup/dumps/<app>/`: `pg_dump` von Keycloak, Paperless, Plane, n8n
-   und `forgejo dump`, gepackt mit `zstd --rsyncable` (dedupliziert gut). Lokal 14 Tage aufbewahrt.
+1. **App-konsistente Dumps** nach `/mnt/backup/dumps/<app>/`: `pg_dump` von Keycloak, Paperless, Plane, n8n,
+   SQLite-Kopie von Homebox und `forgejo dump`, gepackt mit `zstd --rsyncable` (dedupliziert gut). Lokal 14 Tage aufbewahrt.
 2. **restic** (als Einmal-Container) sichert Dumps (inkl. Konfig-Export), Paperless-`media` und -`export`,
-   `data/homes`, `backup/HomeFolders` und Plane-Uploads nach B2.
+   `data/homes`, `backup/HomeFolders`, Plane-Uploads und Homebox-Fotos nach B2.
 3. **Aufbewahrung**: 14 täglich, 8 wöchentlich, 12 monatlich (gruppiert nach Host + Tag). Das Aufräumen
    (`forget --prune`) läuft **nicht** auf dem NAS, sondern monatlich vom Mac mit
    [`restic-prune.sh`](https://github.com/appwerkstatt/homelab-gitops/blob/main/docs/nas-backup/restic-prune.sh):

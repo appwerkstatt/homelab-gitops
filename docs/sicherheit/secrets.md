@@ -54,6 +54,7 @@ und als **Dokument** in 1Password; die Zuordnung steht unten in `.env.example`.
 |---|---|
 | `homelab-n8n/encryption-key` | alle gespeicherten n8n-Credentials unlesbar |
 | `homelab-plane/secret-key` | Sitzungen weg, gespeicherte Login-Secrets in Plane unlesbar |
+| `homelab-homebox/api-key-pepper` | alle Homebox-API-Keys ungültig (n8n-Credential *Homebox* neu anlegen) |
 | restic-Passwort (`restic-b2.env`) | **Offsite-Backup nicht mehr lesbar** |
 | `homelab-openbao/unseal-key` | OpenBao-Daten und jeder Snapshot unlesbar. Snapshot ohne diesen Schlüssel wertlos; Restore nur in eine Wegwerf-Instanz ([OpenBao](../dienste/openbao.md#backup-und-restore)) |
 | Schlüssel des Pools `backup` | lokale Replika nicht entsperrbar (steckt im nächtlichen Konfig-Export) |

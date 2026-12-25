@@ -82,7 +82,7 @@ GitHub (dieses Repo)
          └─> 00-traefik         (legt die Netze edge-<stack> an, TLS via DNS-01)
              24-openbao         (schreibt die Secrets der Dienste nach /mnt/fast/secrets)
                └─> 01-forgejo + 02-keycloak   (Identität)
-                     └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku
+                     └─> 03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku · 16-homebox
                          20-observability · 21-garage · 22-harbor (Zot) · 23-registry-cache
                          30-labor-boot · 31-labor-konsole · 40-homepage
 ```

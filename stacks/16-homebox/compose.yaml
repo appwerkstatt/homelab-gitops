@@ -1,0 +1,57 @@
+# 16-homebox — Hausinventar für die Versicherung (Homebox, Go + SQLite) unter inventar.lab.appsfab.org, Login über Keycloak.
+# Neue Einträge legt der n8n-Workflow „Inventar aus Rechnungen“ an (stacks/13-n8n/inventar/), Räume und Fotos kommen von Hand.
+name: homebox
+
+services:
+  homebox:
+    image: ghcr.io/sysadminsmedia/homebox:0.27.1-rootless@sha256:6bb4472e91d3084d292ce654772e26df765d01aa0d38aa7077a7bb07b7d44ac7   # läuft als 65532:65532
+    # Homebox liest Secrets nur aus der Env (die *_FILE-Varianten gibt es erst nach 0.27.1).
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        HBOX_OIDC_CLIENT_SECRET=$$(cat /run/secrets/oidc-client-secret); test -n "$$HBOX_OIDC_CLIENT_SECRET"
+        HBOX_AUTH_API_KEY_PEPPER=$$(cat /run/secrets/api-key-pepper); test -n "$$HBOX_AUTH_API_KEY_PEPPER"
+        export HBOX_OIDC_CLIENT_SECRET HBOX_AUTH_API_KEY_PEPPER
+        exec /app/api /data/config.yml
+    environment:
+      TZ: ${TZ}
+      HBOX_OPTIONS_HOSTNAME: inventar.${LAB_DOMAIN}
+      HBOX_OPTIONS_TRUST_PROXY: "true"
+      HBOX_OPTIONS_ALLOW_ANALYTICS: "false"
+      HBOX_OPTIONS_GITHUB_RELEASE_CHECK: "false"       # Updates meldet Renovate
+      HBOX_WEB_MAX_UPLOAD_SIZE: "50"                   # MB, für Handyfotos
+      # Nur Keycloak. Server-Calls an auth.appsfab.org gehen über den Traefik-Alias im Netz edge-homebox.
+      HBOX_OPTIONS_ALLOW_REGISTRATION: "false"
+      HBOX_OPTIONS_ALLOW_LOCAL_LOGIN: "false"
+      HBOX_OIDC_ENABLED: "true"
+      HBOX_OIDC_ISSUER_URL: https://auth.appsfab.org/realms/AppsFab
+      HBOX_OIDC_CLIENT_ID: homebox
+      HBOX_OIDC_ALLOWED_GROUPS: family
+      HBOX_OIDC_BUTTON_TEXT: Mit Keycloak anmelden
+      # Nicht abschalten: Homebox ordnet Konten nach E-Mail zu (CVE-2026-144598, bis 0.27.1 ohne Fix).
+      HBOX_OIDC_VERIFY_EMAIL: "true"
+    volumes:
+      - /mnt/fast/appdata/homebox:/data                # homebox.db + Fotos; Besitzer 65532:65532
+      - /mnt/fast/secrets/homebox:/run/secrets:ro      # Dateien von bao-agent (24-openbao, config/secrets.yaml)
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=edge-homebox
+      - traefik.http.routers.homebox.rule=Host(`inventar.${LAB_DOMAIN}`)
+      - traefik.http.routers.homebox.entrypoints=websecure
+      - traefik.http.routers.homebox.tls.certresolver=le
+      - traefik.http.services.homebox.loadbalancer.server.port=7745
+    networks: [edge-homebox]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m                                    # Leerlauf rund 80 MB, mehr beim Verkleinern von Fotos
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:7745/api/v1/status"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+networks:
+  edge-homebox:
+    external: true   # von 00-traefik angelegt; Traefik und blackbox teilen es mit diesem Stack

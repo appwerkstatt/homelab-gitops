@@ -29,6 +29,7 @@ GROUPS = {
     ("11-paperless", "paperless"): ("paperless", set()),
     ("11-paperless", "paperless-db"): ("paperless-db", set()),
     ("11-paperless", "paperless-ai"): ("paperless-ai", set()),
+    ("16-homebox", "homebox"): ("homebox", set()),
     ("13-n8n", "n8n"): ("n8n", set()),
     ("13-n8n", "n8n-db"): ("n8n-db", set()),
     ("13-n8n", "searxng"): ("searxng", set()),

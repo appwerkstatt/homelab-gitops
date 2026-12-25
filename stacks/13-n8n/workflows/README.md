@@ -12,7 +12,7 @@ drei Chats. Die `chatId` steht im Node **Config** bzw. **Telegram**; der Platzha
 |---|---|---|---|
 | **Admin** (nur Christian) | `telegram-chat-id` | `TELEGRAM_CHAT_ID` | Tagesbericht, Backup-Wochenbericht, GitHub-PRs, Alert-Erklärer, Alertmanager, Fahrtenbuch (Belege, eigener Bot) |
 | **Familie** (Gruppe mit allen) | `telegram-family-chat-id` | `TELEGRAM_FAMILY_CHAT_ID` | Morgenbrief, Lokalnachrichten, Fahrtenbuch |
-| **Haushalt** (Christian + Frau) | `telegram-household-chat-id` | `TELEGRAM_HOUSEHOLD_CHAT_ID` | Paperless-Fristen, Paperless-Monatsbericht |
+| **Haushalt** (Christian + Frau) | `telegram-household-chat-id` | `TELEGRAM_HOUSEHOLD_CHAT_ID` | Paperless-Fristen, Paperless-Monatsbericht, Inventar aus Rechnungen |
 
 Haushalt passt zum Rechtekonzept: Paperless-Rechnungen und -Verträge sehen nur Christian und seine Frau, nicht die Kinder.
 Homelab-Meldungen und Alerts bleiben im Admin-Chat.
@@ -281,3 +281,10 @@ so verdrängt der Trigger keinen anderen; nur aus dem Admin-Chat). **Nicht im JS
 (`python3 stacks/13-n8n/fahrtenbuch/build-workflow.py`), die CI prüft das (`scripts/tests/fahrtenbuch.sh`).
 Rechnung, Einrichtung und Anleitung für die Kurzbefehle: Handbuch → Dienste → 13 n8n: Fahrtenbuch
 (`docs/dienste/fahrtenbuch.md`).
+
+## inventar.json: Inventar aus Rechnungen
+
+Täglich um 20:30: neue Rechnungen aus Paperless, Ollama (`qwen2.5:14b`) sucht die Gegenstände heraus, n8n legt sie in Homebox
+an und meldet sie im Haushalt-Chat. **Nicht im JSON bearbeiten**: Es wird aus `stacks/13-n8n/inventar/` gebaut
+(`python3 stacks/13-n8n/inventar/build-workflow.py`), die CI prüft das (`scripts/tests/inventar.sh`).
+Einrichtung und Testlauf: Handbuch → Dienste → 16 Homebox (`docs/dienste/homebox.md`).

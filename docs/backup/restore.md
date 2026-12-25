@@ -56,6 +56,7 @@ zstd -dc /mnt/backup/dumps/keycloak/<ts>.sql.zst | docker exec -i keycloak-keycl
 | Paperless | `paperless-paperless-db-1` | Dokumente kommen aus `data/paperless` |
 | Plane | `plane-plane-db-1` | Uploads aus `fast/appdata/plane/uploads` |
 | n8n | `n8n-n8n-db-1` | Credentials nur mit dem originalen `encryption-key` lesbar |
+| Homebox | – | SQLite: Stack stoppen, `zstd -d` des Dumps nach `fast/appdata/homebox/homebox.db`, alte `homebox.db-wal`/`-shm` löschen, Besitzer 65532. Fotos aus der Replika oder aus restic (`/data/homebox`) |
 | Forgejo | – | `forgejo dump`-Archiv (`tar.zst`), Restore nach Forgejo-Doku |
 
 ## 5. Aus Backblaze B2 (restic)

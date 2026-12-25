@@ -357,6 +357,35 @@
       "defaultClientScopes": ["profile", "email", "roles", "web-origins"]
     },
     {
+      "clientId": "homebox",
+      "name": "Homebox (Hausinventar)",
+      "description": "Homebox login (stacks/16-homebox), only group family",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "secret": "$(env:HOMEBOX_OIDC_CLIENT_SECRET)",
+      "redirectUris": ["https://inventar.lab.appsfab.org/api/v1/users/login/oidc/callback"],
+      "webOrigins": ["https://inventar.lab.appsfab.org"],
+      "attributes": { "pkce.code.challenge.method": "S256" },
+      "defaultClientScopes": ["profile", "email", "roles", "web-origins"],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "oauth2-proxy",
       "name": "Traefik ForwardAuth (oauth2-proxy)",
       "enabled": true,

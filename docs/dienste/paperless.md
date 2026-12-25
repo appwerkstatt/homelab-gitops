@@ -32,7 +32,7 @@ Paperless (auch bei Renovate) ein frisches Paperless und prüft das Skript samt 
 flowchart LR
     S[Scanner / Mac<br>SMB consume/] --> P[Paperless]
     M[iCloud-Ordner<br>Paperless] -->|alle 10 min| P
-    A[iPhone<br>Swift Paperless] --> P
+    A[iPhone / MacBook<br>Swift Paperless] --> P
     P -->|Workflows| W[Besitzer, Tags,<br>Felder, Freigabe]
     P -->|API, Benutzer n8n| N[n8n] -->|08:00 Fristen<br>1. Monatsbericht| T[Telegram]
 ```
@@ -122,6 +122,10 @@ später den Tag setzt. Vorhandene Werte in Feldern überschreiben sie nicht. Die
 - **iPhone:** App **Swift Paperless** (App Store), Server `https://docs.lab.appsfab.org`, Anmeldung mit einem
   **API-Token** (Profil → API-Token) statt Passwort; der Keycloak-Login gilt nur im Browser. `docs.lab` ist nur im
   Heimnetz erreichbar, unterwegs nur über VPN. Hochladen über das Teilen-Menü (Fotos, PDFs, Scans der Dateien-App).
+- **MacBook (Apple-Chip):** dieselbe App **Swift Paperless** aus dem App Store, gleicher Server und API-Token. Den
+  vorhandenen Token kopieren, nicht neu erzeugen: Sonst verlieren alle Geräte und Skripte mit dem alten Token den
+  Zugriff. Danach Datei im Finder → Rechtsklick → *Teilen* → Swift Paperless (getestet 2026-12-25). Fehlt der Eintrag,
+  in den Systemeinstellungen bei den Erweiterungen fürs Teilen einschalten.
 
 ### Mail-Import (iCloud)
 

@@ -40,7 +40,7 @@ for (const id of ids) {
   if (a.fehler.length) console.log('  FEHLER', JSON.stringify(antwort).slice(0, 300));
   else {
     const roh = JSON.parse(antwort.message.content).gegenstaende.length;
-    if (!a.eintraege.length) console.log(`  nichts fürs Inventar (${roh} unter ${cfg.mindestpreis} €)`);
+    if (!a.eintraege.length) console.log(`  nichts fürs Inventar (${roh} Zeilen aussortiert)`);
   }
-  for (const e of a.eintraege) console.log(`  ${e.menge} × ${e.name} | ${e.preis ?? '?'} € | ${e.kategorie} | ${e.haendler} | ${e.kaufdatum} | SN ${e.seriennummer || '-'}${e.hinweise.length ? ` | PRÜFEN: ${e.hinweise.join(', ')}` : ''}`);
+  for (const e of a.eintraege) console.log(`  ${e.menge} × ${e.name} | ${e.preis ?? '?'} €${e.netto ? ` (netto ${e.netto})` : ''} | ${e.kategorie} | ${e.haendler} | ${e.kaufdatum} | SN ${e.seriennummer || '-'}${e.hinweise.length ? ` | PRÜFEN: ${e.hinweise.join(', ')}` : ''}`);
 }

@@ -12,10 +12,14 @@ Nicht aufnehmen:
 - Versand, Verpackung, Pfand, Rabatte, Garantieverlängerungen, stornierte oder zurückgegebene Artikel
 
 Regeln:
+- art: zuerst entscheiden, was die Zeile ist. "Gegenstand" nur für Dinge zum Anfassen aus der Liste oben. Abos, Tarife,
+  KI-Dienste, Software, Domains und Mitgliedschaften sind "Abo oder Software", auch wenn sie nach einem Produkt klingen.
 - Eine Zeile je Artikel. Mehrere gleiche Artikel sind eine Zeile mit passender menge.
 - name: kurz und verständlich auf Deutsch, Art des Gegenstands zuerst, z. B. "Akkuschrauber Bosch GSR 18V-55".
-- einzelpreis: Bruttopreis für EIN Stück in Euro nach Rabatt auf den Artikel, als Zahl mit Punkt (149.99).
-  Steht nur ein Nettopreis da, rechne die Mehrwertsteuer dazu. Steht kein Preis da: null.
+- kategorie: nach dem Gegenstand, nicht nach dem Händler. Jacken, Hosen und Schuhe sind Kleidung, auch für Arbeit oder
+  Sport. "Fahrrad" nur für Fahrräder und Fahrradteile. Passt nichts: Sonstiges.
+- einzelpreis: Preis für EIN Stück in Euro nach Rabatt auf den Artikel, möglichst brutto, als Zahl mit Punkt (149.99).
+  Schreib den Preis so ab, wie er dasteht, nicht umrechnen. Kostenlos: 0. Steht kein Preis da: null.
 - seriennummer, hersteller, modell: nur wenn sie im Text stehen, sonst "". Artikel-, Bestell-, Rechnungs-, Kunden- und
   EAN-Nummern sind keine Seriennummern. Nichts erfinden.
 - haendler: Name des Verkäufers, kurz, ohne Rechtsform. kaufdatum: Rechnungsdatum als JJJJ-MM-TT, sonst "".

@@ -12,8 +12,9 @@ const schema = {
       type: 'array',
       items: {
         type: 'object',
-        required: ['name', 'kategorie', 'hersteller', 'modell', 'seriennummer', 'menge', 'einzelpreis'],
+        required: ['art', 'name', 'kategorie', 'hersteller', 'modell', 'seriennummer', 'menge', 'einzelpreis'],
         properties: {
+          art: { type: 'string', enum: ['Gegenstand', 'Verbrauchsmaterial oder Lebensmittel', 'Abo oder Software', 'Dienstleistung oder Gebühr', 'Einbau oder Baumaterial', 'Anderes'] },
           name: text,
           kategorie: { type: 'string', enum: cfg.kategorien.split(',').map(s => s.trim()) },
           hersteller: text,

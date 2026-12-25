@@ -66,6 +66,16 @@ check('CSV: Anführungszeichen verdoppelt, Umbruch weg, Preis 99,- erkannt', csv
   && !csv.includes('Prüfen'), csv);
 check('unbekannte Kategorie: letzte der Liste', a.json.eintraege[0].kategorie === 'Sonstiges', a.json);
 
+a = werte([doc(20, 'Jacke 178,10 zzgl. MwSt 33,84 gesamt 211,94'), doc(21, 'Bohrer 100,00 Säge 60,00', { custom_fields: [{ field: 1, value: 'EUR190.40' }] })],
+  [antwort([g({ einzelpreis: 178.1 })]), antwort([g({}), g({ einzelpreis: 60 })])]);
+check('Nettopreis umgerechnet (Bruttopreis im Text oder Summe = Betrag), ohne Hinweis', a.json.eintraege.map(x => x.preis).join() === '211.94,119,71.4'
+  && a.json.eintraege.every(x => x.netto && !x.hinweise.length), a.json);
+a = werte([doc(22, 'Radio 119,00 enthaltene MwSt 19,00 netto 100,00', { custom_fields: [{ field: 1, value: 'EUR119.00' }] })], [antwort([g({ einzelpreis: 119 })])]);
+check('Bruttopreis bleibt', a.json.eintraege[0].preis === 119 && a.json.eintraege[0].netto === null, a.json);
+a = werte([doc(23, 'Plan Max 180,00 Nov 30 – Dec 30, 2026')], [antwort([g({ einzelpreis: 180 }), g({ art: 'Abo oder Software' }), g({ name: 'Cloud Abo' }), g({ einzelpreis: 0 })])]);
+check('Abos fallen weg oder werden markiert, Kostenloses markiert', a.json.eintraege.length === 2 && a.json.eintraege[0].hinweise.join() === 'vielleicht ein Abo'
+  && a.json.eintraege[1].hinweise[0].includes('kostenlos'), a.json);
+
 a = werte([doc(4, 'x'), doc(5, 'x'), doc(6, 'x')], [{ error: { code: 'ECONNREFUSED' } }, { message: { content: '{"kaputt' } }, antwort([])]);
 check('Fehler und leere Rechnung getrennt', a.json.fehler.map(f => f.id + ':' + f.antwort).join() === '4:false,5:true' && a.json.gelesen.join() === '6' && !a.json.schreiben, a.json);
 

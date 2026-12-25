@@ -1,6 +1,7 @@
 // Prüft die Antworten des Sprachmodells gegen den Text der Rechnung und baut die CSV für den Homebox-Import.
 // Dem Modell wird nicht geglaubt: Seriennummern, die nicht im Text stehen, fallen weg; ein Preis, der nicht im Text
-// steht, oder eine Summe über dem Rechnungsbetrag bekommt das Tag „Prüfen“.
+// steht, eine Summe über dem Rechnungsbetrag oder ein Abo-Verdacht bekommt das Tag „Prüfen“.
+// Nettopreise erkennt der Code selbst und rechnet sie um: Das Modell schreibt ab, was dasteht.
 const cfg = $('Config').first().json;
 const docs = $('Dokument').all().map(i => i.json);
 const antworten = $input.all().map(i => i.json);
@@ -21,6 +22,18 @@ function betraege(text) {
   return out;
 }
 
+const cent = n => Math.round(n * 100) / 100;
+const nah = (a, b, tol) => Math.abs(a - b) <= tol;
+// Preise netto? Ja, wenn alle Zeilen plus 19 % den Rechnungsbetrag ergeben oder der Bruttopreis der Zeile im Text steht.
+function brutto(g, preise, alleNetto) {
+  if (!g.preis) return null;
+  const kandidaten = [cent(g.preis * 1.19), cent(g.preis * g.menge * 1.19)];
+  const imText = kandidaten.some(k => [-0.01, 0, 0.01].some(d => preise.has((k + d).toFixed(2))));
+  return alleNetto || imText ? kandidaten[0] : null;
+}
+const ABO_NAME = /\b(abo|abonnement|subscription|mitgliedschaft|lizenz|license|domain|hosting|cloud|premium|tarif)\b/i;
+const ABO_TEXT = /\b(abonnement|subscription|abrechnungszeitraum|leistungszeitraum|billing period|pro monat|monatlich|per month|monthly)\b|\b[A-Z][a-z]{2,8} \d{1,2}(, \d{4})? ?[–-] ?[A-Z][a-z]{2,8} \d{1,2}, \d{4}/i;
+
 const eintraege = [], gelesen = [], fehler = [];
 docs.forEach((d, i) => {
   const a = antworten[i] || {};
@@ -34,18 +47,30 @@ docs.forEach((d, i) => {
   const text = String(d.content || '');
   const preise = betraege(text), textKompakt = kompakt(text);
   const betrag = zahl(feld(d, 'Betrag'));
-  const zeilen = r.gegenstaende.map(g => ({
+  const alle = r.gegenstaende.map(g => ({
     ...g,
     menge: Math.max(1, Math.round(Number(g.menge) || 1)),
-    preis: Number(g.einzelpreis) > 0 ? Math.round(Number(g.einzelpreis) * 100) / 100 : null,
-  })).filter(g => kurz(g.name, 200) && (g.preis === null || g.preis >= cfg.mindestpreis));
+    preis: Number(g.einzelpreis) > 0 ? cent(Number(g.einzelpreis)) : null,
+    kostenlos: g.einzelpreis === 0,
+  }));
+  const roh = alle.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
+  const alleNetto = betrag > 0 && roh > 0 && nah(roh * 1.19, betrag, 0.05) && !nah(roh, betrag, 0.05);
+  const zeilen = alle.map(g => {
+    const b = brutto(g, preise, alleNetto);
+    return b ? { ...g, netto: g.preis, preis: b } : g;
+  }).filter(g => (!g.art || g.art === 'Gegenstand') && kurz(g.name, 200) && !ABO_NAME.test(g.name)
+    && (g.preis === null || g.preis >= cfg.mindestpreis));
+  const abo = ABO_TEXT.test(text);
   const summe = zeilen.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
   const zuViel = betrag > 0 && summe > betrag * 1.01 + 0.05;
   zeilen.forEach((g, n) => {
     const hinweise = [];
-    if (g.preis === null) hinweise.push('kein Preis gefunden');
-    else if (!preise.has(g.preis.toFixed(2)) && !preise.has((g.preis * g.menge).toFixed(2))) hinweise.push('Preis steht so nicht auf der Rechnung');
+    const gedruckt = g.netto ?? g.preis;
+    if (g.kostenlos) hinweise.push('laut Rechnung kostenlos, Wert von Hand ergänzen');
+    else if (g.preis === null) hinweise.push('kein Preis gefunden');
+    else if (!preise.has(gedruckt.toFixed(2)) && !preise.has((gedruckt * g.menge).toFixed(2))) hinweise.push('Preis steht so nicht auf der Rechnung');
     if (zuViel) hinweise.push('Summe ist höher als der Rechnungsbetrag');
+    if (abo) hinweise.push('vielleicht ein Abo');
     if (text.length > cfg.maxZeichen) hinweise.push('lange Rechnung, nur der Anfang wurde gelesen');
     const sn = kompakt(g.seriennummer);
     const kauf = datum(r.kaufdatum), ausgestellt = datum(d.created);
@@ -58,6 +83,7 @@ docs.forEach((d, i) => {
       seriennummer: sn.length >= 5 && textKompakt.includes(sn) ? kurz(g.seriennummer, 200) : '',
       menge: g.menge,
       preis: g.preis,
+      netto: g.netto ?? null,
       haendler: kurz(r.haendler, 200),
       kaufdatum: kauf && kauf <= heute ? kauf : ausgestellt,
       garantie: datum(feld(d, 'Garantie bis')),
@@ -82,7 +108,7 @@ const spalten = [
   ['HB.model_number', e => e.modell],
   ['HB.serial_number', e => e.seriennummer],
   ['HB.warranty_expires', e => e.garantie],
-  ['HB.notes', e => [`Automatisch angelegt aus „${e.titel}“.`, ...e.hinweise.map(h => `Prüfen: ${h}.`)].join(' ')],
+  ['HB.notes', e => [`Automatisch angelegt aus „${e.titel}“.`, ...(e.netto ? [`Netto ${e.netto.toFixed(2)} €, umgerechnet mit 19 % MwSt.`] : []), ...e.hinweise.map(h => `Prüfen: ${h}.`)].join(' ')],
   ['HB.field.Rechnung', e => e.url],
 ];
 const datei = [spalten.map(s => csv(s[0])), ...eintraege.map(e => spalten.map(s => csv(s[1](e))))].map(z => z.join(',')).join('\n') + '\n';

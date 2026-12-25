@@ -26,6 +26,7 @@ was nicht in der TrueNAS-Konfiguration oder auf den Datenpools steht. Deshalb li
 | `fast/appdata/paperless`, `fast/appdata/paperless-ai` | Paperless-Postgres/Redis/Index, paperless-ai (ChromaDB) | Tier 2 + Offsite-Dump |
 | `fast/appdata/n8n` | n8n-Daten und -Postgres | Tier 2 + Offsite-Dump |
 | `fast/appdata/plane` | Plane-Postgres, Uploads (MinIO) | Tier 2 + Offsite-Dump + Uploads offsite |
+| `fast/appdata/homebox` | Homebox (SQLite, Fotos und Anhänge), Besitzer 65532 | Tier 2 + Offsite-Dump + Fotos offsite |
 | `fast/appdata/{vm,loki,grafana,alertmanager,node-exporter}` | Observability | Tier 2 |
 | `fast/appdata/labor-konsole` | Labor-Konsole (SQLite-Ereignis-Log, Litestream → Garage) | Tier 2 |
 | `fast/appdata/garage/meta` | Garage-Metadaten (LMDB) | Tier 2 |

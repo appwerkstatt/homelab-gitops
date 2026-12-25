@@ -93,7 +93,7 @@ Zum Import `scripts/render-n8n-workflows.sh [name]` auf dem Mac ausführen: Es s
 ein und legt importfertige Dateien in `~/Downloads/n8n-workflows/` ab (danach löschen, echte IDs). Vor einem Update den
 alten Workflow gleichen Namens in n8n löschen.
 Telegram hat drei Chats: **Admin** (Homelab, Alerts), **Familie** (Morgenbrief, Lokalnachrichten) und **Haushalt**
-(Christian + Frau: Paperless-Fristen und -Monatsbericht), siehe README → *Telegram-Chats*.
+(Christian + Frau: Paperless-Fristen und -Monatsbericht, Inventar), siehe README → *Telegram-Chats*.
 
 | Workflow | Was er tut |
 |---|---|
@@ -102,6 +102,7 @@ Telegram hat drei Chats: **Admin** (Homelab, Alerts), **Familie** (Morgenbrief, 
 | `alert-erklaerer.json` | holt bei jedem Alarm die Logs aus Loki und lässt LM Studio erklären, Antwort als zweite Telegram-Nachricht |
 | `paperless-fristen.json` | 08:00 Telegram: fällige/überfällige Rechnungen (7 Tage) und Vertragsfristen aus Paperless, nur wenn etwas ansteht |
 | `paperless-monatsbericht.json` | am 1. um 08:15: Rechnungen des Vormonats mit Summe, offene Rechnungen, Fristen in 90 Tagen, Steuer-Stand |
+| `inventar.json` | 20:30: liest neue Rechnungen aus Paperless, Ollama sucht die Gegenstände heraus, Eintrag in Homebox und Nachricht in den Haushalt-Chat ([Homebox](homebox.md#inventar-aus-rechnungen)) |
 | `lokalnachrichten.json` | 07:00 Telegram: neue Meldungen über Ramelsloh und Seevetal (Google News, SearXNG, harburg-aktuell.de), von LM Studio nach Themen zusammengefasst |
 | `morgenbrief.json` | werktags 06:15 (Wochenende 08:00): Wetter Ramelsloh, DWD-Warnungen, Autobahn A1/A7/A39/A253, S-Bahn ab Harburg (DB OpenBoards API), ein Satz von LM Studio (`qwen2.5-14b-instruct`) |
 | `backup-wochenbericht.json` | sonntags 09:00: restic → B2, ZFS-Snapshots und Replikation, Pools, nächster Restore-Drill |

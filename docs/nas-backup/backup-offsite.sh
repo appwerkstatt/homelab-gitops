@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Offsite backup (NAS backup, Phase 3): app-consistent DB dumps + restic -> Backblaze B2.
 # Backs up the Tier-1 set (DB dumps + TrueNAS config-export, paperless docs, homes,
-# HomeFolders) to an encrypted, deduplicated restic repo on B2 = Copy 3 (offsite) of 3-2-1.
+# HomeFolders, Homebox photos) to an encrypted, deduplicated restic repo on B2 = Copy 3 (offsite) of 3-2-1.
 # Run by a TrueNAS cron at 03:30 daily. Idempotent; safe to re-run.
 set -euo pipefail
 
@@ -15,6 +15,13 @@ set -a; . "$SECRETS"; set +a
 RESTIC_IMAGE="restic/restic:0.20.0"   # Renovate-tracked
 DUMPS=/mnt/backup/dumps
 ts="$(date +%Y-%m-%d_%H-%M)"
+# Homebox-Fotos nur einbinden, wenn es den Ordner gibt: docker -v würde ihn sonst als root anlegen.
+HOMEBOX_DIR=/mnt/fast/appdata/homebox
+HOMEBOX_MOUNT=(); HOMEBOX_SRC=()
+if [ -d "$HOMEBOX_DIR" ]; then
+  HOMEBOX_MOUNT=(-v "$HOMEBOX_DIR":/data/homebox:ro)
+  HOMEBOX_SRC=(/data/homebox --exclude '/data/homebox/homebox.db*')   # DB kommt als Dump, siehe unten
+fi
 
 hc() { [ -n "${HC_PING_URL:-}" ] && curl -fsS -m 10 "${HC_PING_URL}${1:-}" >/dev/null 2>&1 || true; }
 
@@ -27,6 +34,7 @@ restic_run() {   # one-shot restic container with B2 env + the Tier-1 sources (r
     -v /mnt/data/homes:/data/homes:ro \
     -v /mnt/backup/HomeFolders:/data/HomeFolders:ro \
     -v /mnt/fast/appdata/plane/uploads:/data/plane-uploads:ro \
+    "${HOMEBOX_MOUNT[@]}" \
     "$RESTIC_IMAGE" "$@"
 }
 
@@ -71,7 +79,7 @@ trap 'hc /fail' ERR        # ping the dead-man's-switch on any failure (if confi
 find "$DUMPS" -type f -name '.*.tmp' -mtime +1 -delete 2>/dev/null || true
 
 # --- 1) app-consistent DB dumps -> $DUMPS/<app>/<ts> (also snapshotted+replicated locally) ---
-mkdir -p "$DUMPS/keycloak" "$DUMPS/paperless" "$DUMPS/forgejo" "$DUMPS/plane" "$DUMPS/n8n" "$DUMPS/openbao"
+mkdir -p "$DUMPS/keycloak" "$DUMPS/paperless" "$DUMPS/forgejo" "$DUMPS/plane" "$DUMPS/n8n" "$DUMPS/openbao" "$DUMPS/homebox"
 
 dump_pg() {   # $1=container  $2=app  — uses the container's own POSTGRES_USER/DB (local trust)
   local tmp="$DUMPS/$2/.${ts}.sql.zst.tmp"
@@ -88,6 +96,18 @@ fi
 # der DB. Ohne N8N_ENCRYPTION_KEY (1Password homelab-n8n) sind die Credentials im Dump unlesbar.
 if docker inspect -f '{{.State.Running}}' n8n-n8n-db-1 2>/dev/null | grep -q true; then
   dump_pg n8n-n8n-db-1 n8n
+fi
+
+# Arcane-App "homebox" (stacks/16-homebox): SQLite im laufenden Betrieb über die Backup-API kopieren (ein cp ohne WAL
+# wäre unvollständig). Fotos und Anhänge liegen daneben und gehen direkt nach restic (HOMEBOX_MOUNT oben).
+if [ -f "$HOMEBOX_DIR/homebox.db" ]; then
+  htmp="$DUMPS/homebox/.${ts}.db.tmp"
+  python3 -I -c 'import sqlite3, sys
+src, dst = sqlite3.connect(sys.argv[1]), sqlite3.connect(sys.argv[2])
+src.backup(dst); dst.close(); src.close()' "$HOMEBOX_DIR/homebox.db" "$htmp"
+  zstd -qc --rsyncable "$htmp" > "$DUMPS/homebox/.${ts}.db.zst.tmp"
+  mv "$DUMPS/homebox/.${ts}.db.zst.tmp" "$DUMPS/homebox/${ts}.db.zst"
+  rm -f -- "$htmp"
 fi
 
 # Arcane-App "openbao" (stacks/24-openbao): Raft-Snapshot per AppRole "backup" (Policy nur sys/storage/raft/snapshot).
@@ -128,13 +148,13 @@ docker exec -u git forgejo-forgejo-1 forgejo dump --type tar --quiet --file - | 
 mv "$ftmp" "$DUMPS/forgejo/${ts}.tar.zst"
 
 # local dump retention: keep 14 days (offsite retention is restic's, below)
-find "$DUMPS" -type f \( -name '*.sql.zst' -o -name '*.tar.zst' -o -name '*.snap' \) -mtime +14 -delete
+find "$DUMPS" -type f \( -name '*.sql.zst' -o -name '*.tar.zst' -o -name '*.db.zst' -o -name '*.snap' \) -mtime +14 -delete
 
 # --- 2) restic -> B2 (init the repo on first run) ---
 restic_run snapshots >/dev/null 2>&1 || restic_run init
 # --json: die letzte Zeile (message_type summary) liefert Größe und Dauer für den Wochenbericht.
 backup_json="$(restic_run backup --json --host nas --tag nas-offsite \
-  /data/dumps /data/paperless-media /data/paperless-export /data/homes /data/HomeFolders /data/plane-uploads)"
+  /data/dumps /data/paperless-media /data/paperless-export /data/homes /data/HomeFolders /data/plane-uploads "${HOMEBOX_SRC[@]}")"
 summary="$(printf '%s\n' "$backup_json" | grep '"message_type":"summary"' | tail -1 || true)"
 # Kein forget/prune hier: der B2-Key des NAS hat absichtlich kein deleteFiles, damit ein
 # kompromittiertes NAS das Offsite-Backup nicht löschen kann (Review 2026-11-28, #1).

@@ -8,6 +8,10 @@
         icon: paperless-ngx.png
         href: https://docs.lab.appsfab.org
         description: Dokumentenarchiv · eigene Dokumente
+    - Inventar:
+        icon: homebox.png
+        href: https://inventar.lab.appsfab.org
+        description: Was uns gehört, für die Versicherung
     - Mein Konto:
         icon: keycloak.png
         href: https://auth.appsfab.org/realms/AppsFab/account

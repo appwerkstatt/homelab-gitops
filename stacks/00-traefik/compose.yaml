@@ -95,17 +95,21 @@ services:
       edge-keycloak: { aliases: *traefik_aliases }
       edge-sso: { aliases: *traefik_aliases }
       edge-paperless: { aliases: *traefik_aliases }
-      # edge-n8n zusätzlich docs.lab: die Paperless-Workflows (Fristen, Monatsbericht) lesen die Paperless-API über
+      # edge-n8n zusätzlich docs.lab: die Paperless-Workflows (Fristen, Monatsbericht, Inventar) lesen die Paperless-API über
       # Traefik (Benutzer n8n, nur Lesen). Ohne Alias zeigt docs.lab auf .48 -> Hairpin -> "host unreachable".
+      # inventar.lab: der Inventar-Workflow schreibt in Homebox (16-homebox).
       edge-n8n:
         aliases:
           - traefik
           - auth.${LAB_DOMAIN}
           - auth.appsfab.org
           - docs.${LAB_DOMAIN}
+          - inventar.${LAB_DOMAIN}
       # edge-plane: die Plane-API holt Token und Benutzer des Keycloak-Logins serverseitig über auth.appsfab.org.
       edge-plane: { aliases: *traefik_aliases }
       edge-doku: { aliases: *traefik_aliases }
+      # edge-homebox: Homebox holt Discovery/Token/JWKS des Keycloak-Logins serverseitig über auth.appsfab.org.
+      edge-homebox: { aliases: *traefik_aliases }
       edge-tunnel: { aliases: *traefik_aliases }
       # edge-obs zusätzlich n8n.lab: Alertmanager schickt den Alert-Erklärer-Webhook über Traefik (Router n8n-webhook);
       # konsole.lab: blackbox-Probe der Labor-Konsole (macvlan .47, nur über Traefik erreichbar).
@@ -136,6 +140,7 @@ services:
           - s3.${LAB_DOMAIN}
           - n8n.${LAB_DOMAIN}
           - bao.${LAB_DOMAIN}
+          - inventar.${LAB_DOMAIN}
       socket: {}
     mem_limit: 256m
     restart: unless-stopped
@@ -156,6 +161,8 @@ networks:
     name: edge-plane          # 14-plane
   edge-doku:
     name: edge-doku          # 15-doku (Handbuch)
+  edge-homebox:
+    name: edge-homebox          # 16-homebox
   edge-tunnel:
     name: edge-tunnel          # 12-cloudflared
     # Feste Range: Tunnel-Traffic muss AUSSERHALB von 192.168/16 + 10/8 liegen, sonst hielte das

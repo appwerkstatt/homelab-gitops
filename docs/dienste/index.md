@@ -14,6 +14,7 @@ Versionen stehen bewusst nur im jeweiligen `compose.yaml`.
 | [13-n8n](n8n.md) | Workflow-Automatisierung | `n8n.lab`, **`hooks.appsfab.org`** (nur Webhooks) | SSO-Devs, dann automatisch ins n8n-Konto (Hook) | `fast/appdata/n8n` |
 | [14-plane](plane.md) | Projekte, Issues, Kanban | `plane.lab` | SSO + Keycloak-Login (Patch), God Mode SSO-Admin | `fast/appdata/plane` |
 | [15-doku](doku.md) | dieses Handbuch als Website | `doku.lab` | SSO | – |
+| [16-homebox](homebox.md) | Hausinventar für die Versicherung | `inventar.lab` | Keycloak (OIDC), nur `family` | `fast/appdata/homebox` |
 | [20-observability](observability.md) | Metriken, Logs, Dashboards, Alarme | `grafana.lab` | Keycloak (OIDC), nur `lab-admins` | `fast/appdata/{vm,loki,grafana,alertmanager}` |
 | [21-garage](garage.md) | S3-Objektspeicher | `s3.lab` | S3-Keys | `fast/appdata/garage/meta`, `data/garage` |
 | [22-harbor](zot.md) | Zot, private OCI-Registry | `registry.lab` | Keycloak (UI), API-Key (CLI), htpasswd (Robots) | `data/harbor/zot` |

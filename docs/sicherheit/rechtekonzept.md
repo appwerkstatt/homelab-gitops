@@ -44,6 +44,7 @@ Zugriff auf Infrastruktur, kommt er hinter `sso-admin@docker`.
 | Admin-Startseite `admin.lab` | `sso-admin` | ✓ | – | – |
 | Plane | `sso` + Keycloak-Login (Patch), God Mode `sso-admin` | Instanz-Admin | Member im Familien-Workspace | Member |
 | Paperless | Keycloak-OIDC auf verknüpftes Paperless-Konto | Superuser, `haushalt` | Frau: eigene + `haushalt`; Tochter: nur eigene | nur eigene |
+| Homebox (`inventar.lab`) | Keycloak-OIDC, nur `family` | Eigentümer der Sammlung | nur nach Einladung in die Sammlung (Frau) | leere eigene Sammlung |
 | Keycloak-Konto | – | ✓ | ✓ (Passkeys, Passwort) | ✓ |
 | Forgejo | OIDC, nur `devs` | Site-Admin (`lab-admins`) | – | eigenes Konto, nur freigegebene Repos |
 | n8n | `sso-devs`, dann automatisch ins n8n-Konto mit gleicher E-Mail (Hook) | Owner | – | Member |

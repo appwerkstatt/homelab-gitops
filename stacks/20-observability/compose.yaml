@@ -280,7 +280,7 @@ services:
       - ./config/blackbox.yml:/etc/blackbox/blackbox.yml:ro
     # Einziger Backend-Container mit Zugang zu mehreren Stack-Netzen: probt die Dienste direkt
     # (ohne Traefik). Nur ausgehende Probes, kein Traefik-Router.
-    networks: [obs, edge-obs, edge-keycloak, edge-forgejo, edge-sso, edge-garage, edge-openbao, edge-zot, edge-mirror, edge-paperless, edge-n8n, edge-plane, edge-doku]
+    networks: [obs, edge-obs, edge-keycloak, edge-forgejo, edge-sso, edge-garage, edge-openbao, edge-zot, edge-mirror, edge-paperless, edge-n8n, edge-plane, edge-doku, edge-homebox]
     mem_limit: 64m
     restart: unless-stopped
 
@@ -321,6 +321,8 @@ networks:
   edge-plane:
     external: true
   edge-doku:
+    external: true
+  edge-homebox:
     external: true
   obs:
   logs-socket:

@@ -6,7 +6,7 @@ Dienste vertrauen Keycloak auf zwei Wegen:
 ```mermaid
 flowchart LR
   user[Browser] --> traefik[Traefik]
-  traefik -->|OIDC-fähig| app1[Grafana · Forgejo · Zot · Netboot · Paperless]
+  traefik -->|OIDC-fähig| app1[Grafana · Forgejo · Zot · Netboot · Paperless · Homebox]
   app1 -->|OIDC| kc[Keycloak<br/>auth.appsfab.org]
   traefik -->|"sso@docker"| o2p[oauth2-proxy]
   o2p -->|OIDC| kc

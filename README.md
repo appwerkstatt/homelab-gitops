@@ -24,7 +24,7 @@ GitHub (dieses Repo)
    └─> Arcane (TrueNAS-App, manuell installiert)
          └─> 00-traefik         (legt die Netze "edge-<stack>" an, TLS via DNS-01)
                └─> 01-forgejo + 02-keycloak   (Identity/Infra-Fundament)
-                     └─> Rest:  03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku · 20-observability
+                     └─> Rest:  03-oauth2-proxy · 11-paperless · 12-cloudflared · 13-n8n · 14-plane · 15-doku · 16-homebox · 20-observability
                                 21-garage · 22-harbor (= Zot) · 23-registry-cache · 24-openbao · 30-labor-boot · 31-labor-konsole · 40-homepage
 ```
 
@@ -49,6 +49,7 @@ Versionen stehen bewusst **nicht** hier, sondern nur im jeweiligen `compose.yaml
 | `13-n8n` | n8n + Postgres 17 + SearXNG; LLMs über Ollama und LM Studio auf dem Mac Studio (`192.168.80.30`, `docs/mac-studio-llm.md`), Code-Sandbox in der VM `n8n-sandbox` | LAN (`n8n`, Editor hinter SSO-Devs + Keycloak-Hook; `/webhook*` ohne SSO); **Internet** nur `hooks.appsfab.org/webhook/` + `/webhook-test/` (Tunnel) | `fast/appdata/n8n` |
 | `14-plane` | Plane CE (Projekte/Issues/Kanban) + Postgres 17 + Valkey + RabbitMQ + MinIO (Silo); Login per SSO + Keycloak über den Gitea-Provider-Patch (CE ohne OIDC), `stacks/14-plane/README.md` | LAN (`plane`, hinter SSO; God Mode SSO-Admin) | `fast/appdata/plane` |
 | `15-doku` | Homelab-Handbuch (MkDocs Material, aus `docs/` dieses Repos, baut `main` alle 5 min neu) + nginx | LAN (`doku`, hinter SSO) | – (Build im Docker-Volume) |
+| `16-homebox` | Homebox (Hausinventar für die Versicherung, SQLite); neue Einträge kommen per n8n aus den Paperless-Rechnungen | LAN (`inventar`, Keycloak-OIDC, nur `family`) | `fast/appdata/homebox` |
 | `20-observability` | VictoriaMetrics + Loki (Dateisystem, Container-Logs via Alloy) + Grafana + node-exporter + cadvisor + vmalert + Alertmanager (→ Telegram) + blackbox-exporter | LAN (`grafana`, Keycloak-OIDC, nur `lab-admins`) | `fast/appdata/{vm,loki,grafana,alertmanager}` |
 | `21-garage` | Garage (S3; Buckets: velero, artifacts, k3s-etcd-backups, longhorn-backup; `loki` ungenutzt) | LAN (`s3`) | `fast/appdata/garage/meta`, `data/garage/data` |
 | `22-harbor` | **Zot** (OCI-Registry). Ordnername historisch (Arcane-Pfad), Harbor wird nicht genutzt | LAN (`registry`); UI per Keycloak-SSO, CLI per API-Key, Robots `ci`/`pull` per htpasswd; kein anonymer Pull | `data/harbor/zot` |

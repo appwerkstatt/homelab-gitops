@@ -66,7 +66,7 @@ docs.forEach((d, i) => {
   }).filter(g => (!g.art || g.art === 'Gegenstand') && kurz(g.name, 200)
     && (g.preis === null || g.erfunden || g.preis >= cfg.mindestpreis))
     .map(g => (g.erfunden ? { ...g, preis: null } : g));
-  const luecken = alle.some(g => g.erfunden);
+  const luecken = alle.some(g => g.erfunden && (!g.art || g.art === 'Gegenstand'));
   const abo = ABO_TEXT.test(text);
   const summe = zeilen.reduce((s, g) => s + g.menge * (g.preis || 0), 0);
   const zuViel = betrag > 0 && summe > betrag * 1.01 + 0.05;

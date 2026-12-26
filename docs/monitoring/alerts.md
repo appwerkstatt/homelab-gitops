@@ -28,7 +28,7 @@ Gruppierung nach `alertname` + `instance`, Wiederholung alle 12 h; `info`-Alarme
 | `NvmeWearHigh` | warning | NVMe zu 80 % abgenutzt | Ersatz einplanen |
 | `DiskTemperatureHigh` | warning | Festplatte über 55 °C oder NVMe über 70 °C | Lüfter, Staub, Luftweg |
 | `SmartReadFailed` / `SmartMetricsMissing` | warning | keine SMART-Werte von einer bzw. von allen Platten | Cronjob `nas-smart: SMART-Metriken`, Skript von Hand starten |
-| `HostMemoryLow` | warning | weniger als 10 % RAM frei | Dashboard *Container & Stacks*, wer frisst RAM? |
+| `HostMemoryLow` | warning | weniger als 10 % RAM verfügbar (freigebbarer ZFS-Cache zählt als verfügbar) | Dashboard *Container & Stacks*, wer frisst RAM? |
 | `ContainerRestartLoop` | warning | Container startet ständig neu | Logs des Containers, meist Konfig oder fehlende Env |
 | `ContainerOOMKilled` | warning | Container hat `mem_limit` gesprengt | Limit im `compose.yaml` anheben, wenn der Bedarf echt ist |
 | `OffsiteBackupStale` | critical | seit 36 h kein erfolgreiches Offsite-Backup | Cron-Log in TrueNAS, `backup-offsite.sh` von Hand starten |

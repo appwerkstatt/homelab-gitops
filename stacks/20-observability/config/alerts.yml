@@ -83,8 +83,10 @@ groups:
         annotations:
           summary: "Keine Pool-Kapazität aus zpool list — läuft backup-offsite.sh (neue Version) per Cron?"
 
+      # MemAvailable zählt den ZFS-Lesecache (ARC) als belegt, obwohl ZFS ihn bei Bedarf freigibt. Deshalb kommt der Teil
+      # über dem ARC-Minimum dazu, sonst feuert die Regel nach jedem größeren Lesevorgang (z.B. Zot-Prüflauf).
       - alert: HostMemoryLow
-        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        expr: (node_memory_MemAvailable_bytes + clamp_min(node_zfs_arc_size - node_zfs_arc_c_min, 0)) / node_memory_MemTotal_bytes < 0.10
         for: 15m
         labels: { severity: warning }
         annotations:

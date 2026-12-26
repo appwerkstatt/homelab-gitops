@@ -12,7 +12,9 @@ Container `registryzot-zot-1`). Umbenennen hieße: Arcane-App neu anlegen, sonst
 - **Zugang:** kein anonymer Zugriff (Ausnahmen: `library/labor-operator`, `library/cnpg-timescaledb` und `library/netzdemo-grid`, siehe unten). Menschen per Keycloak-SSO (UI) bzw. Zot-API-Key (CLI),
   Robots per htpasswd (`/mnt/fast/appdata/registry/htpasswd`, Original als 1Password-Dokument
   `homelab-zot-htpasswd`): `ci` = Push aus CI, `pull` = nur Lesen (NAS über Arcane-Registry-Credentials,
-  k3s über `registries.yaml` im Cluster-Repo).
+  k3s über `registries.yaml` im Cluster-Repo), `labor` = nur `library/netzdemo-*` lesen ([Labor-Cluster](#robot-labor-für-die-labor-cluster)).
+- **Rechte prüfen:** `scripts/tests/zot-zugriff.sh` startet dieselbe Zot-Version mit `zot.json` und Wegwerf-Passwörtern und
+  prüft, wer was lesen und pushen darf.
 - **Monitoring:** blackbox-Probe `probe-registry` (`/v2/` → 401 = lebt).
 - **Speicher-Grenze (Retention, 2026-12):** CI pusht bei jedem Merge ein neues Git-SHA-Tag, ohne Aufräumen
   wächst `data/harbor/zot` endlos (Ordner, kein Dataset, also keine Quota). `zot.json` → `storage.retention`
@@ -58,6 +60,32 @@ Extension ein. Es enthält nur TimescaleDB aus den öffentlichen Debian-Paketen 
 
 **Ausnahme (2026-12-25):** `library/netzdemo-grid` ebenso. Der Baustein `grid` (Demo-App für Stromnetze) läuft auf den Labor-Clustern, die keine
 Zugangsdaten für die Registry haben. Das Image enthält keine Secrets. Rollback: Eintrag `library/netzdemo-grid` entfernen.
+
+## Robot `labor` für die Labor-Cluster
+
+Die Labor-Cluster melden sich mit dem Robot `labor` an. Er liest nur `library/netzdemo-*`. Zugangsdaten: 1Password, Vault `Labor`, Eintrag
+`registry-pull` → `bao-sync` → OpenBao `labor/registry-pull` → Mount des Aufbaus → Pull-Secret im Baustein `grid`.
+
+Einrichten, **vor** dem Merge des Eintrags in `secrets.yaml` (sonst meldet `bao-sync` einen fehlenden Wert). Kein Befehl enthält das Passwort,
+es steht also auch nicht in der Shell-History:
+
+1. 1Password, Vault `Labor`: neuer Eintrag `registry-pull` mit den Feldern `username` (Wert `labor`) und `password` (dort erzeugen lassen, 32 Zeichen, ohne Sonderzeichen).
+2. Robot anhängen. `op read` gibt das Passwort direkt an `htpasswd` weiter:
+   ```sh
+   op read --no-newline op://Labor/registry-pull/password | htpasswd -niB labor | sed '/^$/d' \
+     | ssh truenas.server 'sudo tee -a /mnt/fast/appdata/registry/htpasswd >/dev/null'
+   ```
+   Vorher mit `ssh truenas.server "sudo cut -d: -f1 /mnt/fast/appdata/registry/htpasswd"` prüfen, dass es `labor` noch nicht gibt. Danach das
+   Dokument `homelab-zot-htpasswd` in 1Password durch die neue Datei ersetzen.
+3. Merge. Zot liest das htpasswd beim Start, der Deploy startet es neu.
+4. Prüfen, erwartet ist 200:
+   ```sh
+   op read --no-newline op://Labor/registry-pull/password | sed 's/.*/user = "labor:&"/' \
+     | curl -s -K - -o /dev/null -w '%{http_code}\n' https://registry.lab.appsfab.org/v2/library/netzdemo-grid/tags/list
+   ```
+
+Der Eintrag `library/netzdemo-*` wiederholt die Policies von `**`, weil in Zot das längste passende Muster allein gilt. Aus demselben Grund
+nennt auch `library/netzdemo-grid` den Robot, solange es die Ausnahme gibt: Wer sich anmeldet, bekommt die anonymen Rechte nicht dazu.
 
 ## Web-UI-Login über Keycloak (OIDC, #124)
 

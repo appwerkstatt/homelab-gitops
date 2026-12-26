@@ -74,4 +74,4 @@ services:
 
 networks:
   edge-forgejo:
-    external: true   # von 00-traefik angelegt; nur Traefik teilt es mit diesem Stack
+    external: true   # von 00-traefik angelegt; Traefik und katalog-sync (31-labor-konsole) teilen es mit diesem Stack

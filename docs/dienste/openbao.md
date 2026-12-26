@@ -81,6 +81,8 @@ flowchart LR
 - **`bao-agent`** schreibt je Wert eine Datei, nur bei Änderung und atomar (`config/verteilen.sh`). Die Dateien bleiben liegen: Nach einem Neustart des NAS starten die Dienste
   auch ohne OpenBao.
 - Ein Container bindet nur den Ordner seiner Gruppe ein, z. B. `/mnt/fast/secrets/labor-boot:/run/secrets:ro`.
+- **War OpenBao länger aus, brauchen die Cluster danach etwa eine Viertelstunde** (gemessen am 2026-12-26 nach 17 Minuten Pause).
+  So lange steht `secrets-openbao` auf „reconciling“ und was davon abhängt auf „waiting“. Laufen die Pods, ist nichts kaputt.
 - **Werte, die ein Dienst nur beim Start liest, wirken erst nach seinem Neustart.** Das sind die meisten.
 - Ein entfernter Eintrag bleibt als Datei und in OpenBao stehen und wird von Hand gelöscht: erst in OpenBao, dann die Datei.
   Einzelner Wert: in der UI eine neue Version ohne diesen Schlüssel anlegen. Ganze Gruppe: *Delete metadata and all

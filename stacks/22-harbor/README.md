@@ -9,7 +9,7 @@ Container `registryzot-zot-1`). Umbenennen hieße: Arcane-App neu anlegen, sonst
 - **Erreichbar:** `https://registry.lab.appsfab.org` (LAN, über Traefik) und NAS-lokal `127.0.0.1:5000`
   (der NAS-Host erreicht Traefik `.48` wegen macvlan-Hairpin nicht).
 - **Daten:** `/mnt/data/harbor/zot`. **Extras:** UI, Suche, Trivy-CVE-Scan, scrub.
-- **Zugang:** kein anonymer Zugriff (Ausnahmen: `library/labor-operator`, `library/cnpg-timescaledb` und `library/netzdemo-grid`, siehe unten). Menschen per Keycloak-SSO (UI) bzw. Zot-API-Key (CLI),
+- **Zugang:** kein anonymer Zugriff (Ausnahmen: `library/labor-operator` und `library/cnpg-timescaledb`, siehe unten). Menschen per Keycloak-SSO (UI) bzw. Zot-API-Key (CLI),
   Robots per htpasswd (`/mnt/fast/appdata/registry/htpasswd`, Original als 1Password-Dokument
   `homelab-zot-htpasswd`): `ci` = Push aus CI, `pull` = nur Lesen (NAS über Arcane-Registry-Credentials,
   k3s über `registries.yaml` im Cluster-Repo), `labor` = nur `library/netzdemo-*` lesen ([Labor-Cluster](#robot-labor-für-die-labor-cluster)).
@@ -58,9 +58,6 @@ Alle anderen Repos bleiben gesperrt. Rollback: Eintrag `library/labor-operator` 
 **Ausnahme (2026-12-24):** `library/cnpg-timescaledb` ebenso. Die Postgres-Server der Klasse `timeseries` binden das Image als
 Extension ein. Es enthält nur TimescaleDB aus den öffentlichen Debian-Paketen samt Lizenzen. Rollback: Eintrag entfernen.
 
-**Ausnahme (2026-12-25):** `library/netzdemo-grid` ebenso. Der Baustein `grid` (Demo-App für Stromnetze) läuft auf den Labor-Clustern, die keine
-Zugangsdaten für die Registry haben. Das Image enthält keine Secrets. Rollback: Eintrag `library/netzdemo-grid` entfernen.
-
 ## Robot `labor` für die Labor-Cluster
 
 Die Labor-Cluster melden sich mit dem Robot `labor` an. Er liest nur `library/netzdemo-*`. Zugangsdaten: 1Password, Vault `Labor`, Eintrag
@@ -84,8 +81,7 @@ es steht also auch nicht in der Shell-History:
      | curl -s -K - -o /dev/null -w '%{http_code}\n' https://registry.lab.appsfab.org/v2/library/netzdemo-grid/tags/list
    ```
 
-Der Eintrag `library/netzdemo-*` wiederholt die Policies von `**`, weil in Zot das längste passende Muster allein gilt. Aus demselben Grund
-nennt auch `library/netzdemo-grid` den Robot, solange es die Ausnahme gibt: Wer sich anmeldet, bekommt die anonymen Rechte nicht dazu.
+Der Eintrag `library/netzdemo-*` wiederholt die Policies von `**`, weil in Zot das längste passende Muster allein gilt.
 
 ## Web-UI-Login über Keycloak (OIDC, #124)
 

@@ -61,5 +61,5 @@ erwarte "labor pusht labor-konsole" "$(push labor library/labor-konsole)" 403
 erwarte "ohne Anmeldung labor-konsole" "$(lies - library/labor-konsole)" 401
 erwarte "ohne Anmeldung netzdemo-grid-solver" "$(lies - library/netzdemo-grid-solver)" 401
 erwarte "ohne Anmeldung labor-operator" "$(lies - library/labor-operator)" 200
-erwarte "ohne Anmeldung netzdemo-grid" "$(lies - library/netzdemo-grid)" 200
+erwarte "ohne Anmeldung netzdemo-grid" "$(lies - library/netzdemo-grid)" 401
 echo ok

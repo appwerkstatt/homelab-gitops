@@ -75,16 +75,6 @@
             { "groups": ["lab-admins"], "actions": ["read", "create", "update", "delete"] },
             { "groups": ["devs"], "actions": ["read"] }
           ]
-        },
-        "library/netzdemo-grid": {
-          "anonymousPolicy": ["read"],
-          "policies": [
-            { "users": ["ci"], "actions": ["read", "create", "update"] },
-            { "users": ["pull"], "actions": ["read"] },
-            { "users": ["labor"], "actions": ["read"] },
-            { "groups": ["lab-admins"], "actions": ["read", "create", "update", "delete"] },
-            { "groups": ["devs"], "actions": ["read"] }
-          ]
         }
       }
     }

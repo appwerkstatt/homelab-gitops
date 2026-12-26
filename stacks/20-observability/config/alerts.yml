@@ -191,9 +191,10 @@ groups:
           summary: "Kein Backup-Status vom Offsite-Job — läuft backup-offsite.sh (neue Version) per Cron?"
 
       # backup-offsite.sh schreibt pro Replika den Zeitpunkt des neuesten Snapshots auf backup/replica
-      # (Textfile backup-replica.prom). Replikation läuft täglich 04:30, gemessen wird 03:30.
+      # (Textfile backup-replica.prom). Snapshot 00:00, Replikation 04:30, gemessen wird erst am nächsten Tag 03:30:
+      # Im Normalbetrieb steigt das Alter bis 51,5 h. 54 h meldet also schon die erste ausgefallene Replikation.
       - alert: ReplicaBackupStale
-        expr: time() - homelab_backup_last_success_timestamp_seconds{backup=~"replica-.*"} > 50 * 3600
+        expr: time() - homelab_backup_last_success_timestamp_seconds{backup=~"replica-.*"} > 54 * 3600
         labels: { severity: warning }
         annotations:
           summary: "Lokale Replika {{ $labels.backup }}: neuester Snapshot ist {{ $value | humanizeDuration }} alt"

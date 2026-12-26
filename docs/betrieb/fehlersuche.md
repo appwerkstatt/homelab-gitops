@@ -31,7 +31,9 @@ laufen, der Cloudflare-Tunnel geht weiter. Vorfall 2026-12-25 nach einem NAS-Upd
 Antworten in andere VLANs gehen dann den falschen Weg.
 **Prüfen**: In der TrueNAS-Shell muss die erste Zeile `default via 192.168.80.1` lauten:
 `sudo nsenter -t $(sudo docker inspect -f '{{.State.Pid}}' $(sudo docker ps -q --filter name=traefik-traefik)) -n ip route`
-**Lösung**: `gw_priority: 1` am Netz `vlan80` in `00-traefik` legt die Route fest. Sofort, bis zum nächsten Start von Traefik:
+**Lösung**: `gw_priority: 1` am Netz `vlan80` und `net.ipv6.conf.all.disable_ipv6` in `00-traefik` legen die Route zusammen
+fest. `gw_priority` allein reicht nicht: Docker vor 29.4.1 bevorzugt jedes Netz mit IPv4 und IPv6, und TrueNAS gibt allen
+Bridges IPv6 ([moby #51999](https://github.com/moby/moby/issues/51999)). Sofort, bis zum nächsten Start von Traefik:
 denselben `nsenter`-Befehl mit `ip route replace default via 192.168.80.1 dev <Interface mit 192.168.80.48>`.
 
 ## Änderung an einer Config-Datei wirkt nicht

@@ -76,11 +76,15 @@ services:
       - traefik.http.routers.dashboard.tls.domains[0].sans=*.${LAB_DOMAIN}
       - traefik.http.routers.dashboard.service=api@internal
       - traefik.http.routers.dashboard.middlewares=sso-admin@docker   # Admin-Werkzeug: nur Gruppe lab-admins (Stack 03)
+    # Kein IPv6 im Container, sonst greift gw_priority unten nicht: TrueNAS gibt allen Bridges IPv6, und Docker vor
+    # 29.4.1 nimmt immer das erste Netz mit IPv4 und IPv6 als Standardroute (moby #51999). vlan80 hat nur IPv4.
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
     networks:
       vlan80:
         ipv4_address: 192.168.80.48   # eigene VLAN-IP; *.lab.appsfab.org zeigt hierauf
-        # Standardroute fest über das LAN-Gateway. Ohne das wählt Docker eines der Netze selbst, nach dem NAS-Neustart
-        # am 2026-12-25 war es eine edge-Bridge: Antworten ins VLAN 10 gingen verloren, alle *.lab-Seiten waren weg.
+        # Standardroute fest über das LAN-Gateway, nur zusammen mit sysctls oben. Nach dem NAS-Neustart am 2026-12-25
+        # war es eine edge-Bridge: Antworten ins VLAN 10 gingen verloren, alle *.lab-Seiten waren weg.
         gw_priority: 1
       # Netze pro Stack (SECURITY.md G): Traefik ist der EINZIGE Container in allen (plus blackbox für
       # Probes), Backends sehen sich gegenseitig nicht. Die FQDN-Aliase lösen das macvlan-Hairpin-Problem:
